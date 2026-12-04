@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Клиенты</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Дизайн взят из прототипа (index.html): список клиентов слева, вкладки и карточка справа. */
+:root{
+  --line2:#b8c3c7;
+  --bg:#f4f5f3; --surface:#ffffff; --ink:#18232b; --muted:#5d6b75; --line:#dde2e0; --sel:#e8eff1;
+  --accent:#1c5566; --accent-ink:#ffffff; --accent-soft:#e1eef1;
+  --crit:#b3261e; --crit-soft:#fbe7e5;
+  --warn:#8a5a00; --warn-soft:#fbefd2;
+  --tb-violet:#F1EEFA; --ta-violet:#7B68C9;
+  --font:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --line2:#4a5b64; --bg:#11181d; --surface:#192228; --ink:#e7edf0; --muted:#98a7b0; --line:#2a373f; --sel:#203038;
+    --accent:#6fb7c9; --accent-ink:#0c1a20; --accent-soft:#1d3640;
+    --crit:#ff8c84; --crit-soft:#3a1f1d;
+    --warn:#f0c36a; --warn-soft:#3a2f14;
+    --tb-violet:#262238; --ta-violet:#a897ee;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+[hidden]{display:none!important}
+.app{height:100%;display:flex;flex-direction:column;background:var(--surface)}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:700;font-size:17px;letter-spacing:-.01em}
+.tools{display:flex;gap:8px;align-items:center;margin-left:auto}
+.stat{font-size:12.5px;color:var(--muted)}
+.body{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
+.left{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+.lt{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--accent-soft)}
+.btn.small{padding:4px 10px;font-size:13px;border-radius:6px}
+.btn.danger{color:var(--crit);border:1px solid var(--crit);background:transparent}
+.btn.danger:hover{background:var(--crit-soft)}
+.newrow{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--accent-soft)}
+.newrow label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;margin-bottom:8px}
+.newrow input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.newbtns{display:flex;gap:8px;margin-top:4px}
+.list{flex:1;overflow-y:auto}
+.item{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 14px;cursor:pointer}
+.item:hover{background:var(--sel)}
+.item.active{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}
+.nm{font-weight:600}
+.empty{padding:24px 14px;color:var(--muted);font-size:14px}
+.center{display:flex;flex-direction:column;min-height:0;min-width:0}
+.tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--bg)}
+.tab{display:flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;position:relative;top:1px}
+.tab .dot{color:var(--warn);font-size:10px}
+.scroll{flex:1;overflow-y:auto;padding:20px 24px}
+.client-title{margin:0 0 14px;font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px 14px 16px;background:var(--tb-violet);border-left:4px solid var(--ta-violet);margin-bottom:12px}
+.box h4{margin:0 0 10px;font-size:14px;font-weight:600}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
+.g2 label{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;font-size:13px;font-weight:600;min-width:0}
+.g2 .full{grid-column:1/-1}
+.inl{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:7px 9px;min-width:0;width:100%;font-weight:400}
+.inl.bad{border-color:var(--crit);background:var(--crit-soft)}
+.hint{font-weight:400;font-size:12px;color:var(--muted)}
+.hint.bad{color:var(--crit);font-weight:600}
+.tail{margin-top:18px;display:flex;gap:8px;align-items:center}
+.savebar{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 24px;border-top:1px solid var(--line);background:var(--surface)}
+.savebar .sbmsg{margin-right:auto;font-size:14px;color:var(--warn);font-weight:600}
+.savebar .btn{padding:10px 24px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80;max-width:92vw}
+.toast.show{opacity:1}
+/* Вход */
+.login{position:fixed;inset:0;z-index:70;background:var(--bg);display:grid;place-items:center;padding:16px}
+.login form{width:min(360px,100%);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.login h1{margin:0 0 4px;font-size:20px}
+.login label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.login .err{color:var(--crit);font-size:13px;font-weight:600;min-height:18px}
+.mnav{display:none}
+@media (max-width:1100px){.body{grid-template-columns:300px minmax(0,1fr)}}
+@media (max-width:760px){
+  .app{height:100vh;height:100dvh}
+  .top{padding:8px 12px;gap:8px}
+  .mnav{display:inline-block;margin-left:auto}
+  .tools{margin-left:0}
+  .body{display:block;flex:1;min-height:0}
+  .left,.center{height:100%}.left{border-right:0}
+  body:not([data-mv="list"]) .left{display:none}
+  body[data-mv="list"] .center{display:none}
+  .scroll{padding:14px 12px}.savebar{padding:10px 12px}
+  .btn,.inl,input{font-size:16px}.btn{min-height:42px}.btn.small{min-height:36px}
+  .toast{bottom:84px}
+}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body data-mv="list">
+
+<div class="login" id="login" hidden>
+  <form id="loginForm" autocomplete="on">
+    <h1>Вход в CRM</h1>
+    <label>E-mail<input class="inl" type="email" id="lEmail" autocomplete="username" required></label>
+    <label>Пароль<input class="inl" type="password" id="lPass" autocomplete="current-password" required></label>
+    <div class="err" id="lErr" role="alert"></div>
+    <button class="btn" type="submit" id="lBtn">Войти</button>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <div class="top">
+    <span class="logo">Клиенты</span>
+    <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
+    <span class="tools">
+      <span class="stat" id="stat"></span>
+      <button class="btn small ghost" id="outBtn" type="button">Выйти</button>
+    </span>
+  </div>
+  <div class="body">
+    <aside class="left" aria-label="Клиенты">
+      <div class="lt">
+        <button class="btn" id="addBtn" type="button">+ Новый клиент</button>
+      </div>
+      <div id="newBox" hidden></div>
+      <div class="list" id="list"></div>
+    </aside>
+    <main class="center">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
+      </div>
+      <div class="scroll" id="main"></div>
+      <div class="savebar" id="savebar" role="region" aria-label="Сохранение карточки" hidden>
+        <span class="sbmsg">Есть несохранённые изменения</span>
+        <button class="btn ghost" type="button" id="cancelBtn">Отменить</button>
+        <button class="btn" type="button" id="saveBtn">Сохранить</button>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<datalist id="countries">
+  <option value="Россия"><option value="Украина"><option value="Беларусь"><option value="Казахстан"><option value="Молдова">
+  <option value="Грузия"><option value="Армения"><option value="Азербайджан"><option value="Узбекистан"><option value="Киргизия">
+  <option value="Таджикистан"><option value="Латвия"><option value="Литва"><option value="Эстония"><option value="Польша">
+  <option value="Германия"><option value="Великобритания"><option value="Соединенные Штаты"><option value="Израиль"><option value="Турция">
+</datalist>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  'use strict';
+  var SB_URL='https://ijbvfrasngqsilelmhyq.supabase.co',SB_KEY='sb_publishable_V4m4BQZHhybEDgjL9ALKyA_6TljZJxh';
+  var TABLE='crm_clients';
+  var LATIN=/^[A-Z][A-Z .'-]*$/;
+
+  // Поля вкладки «Данные клиентов» — в том же порядке, что в таблице клиентки.
+  var FIELDS=[
+    {k:'client_no',l:'№',t:'text'},
+    {k:'first_name',l:'Имя',t:'text',latin:true},
+    {k:'last_name',l:'Фамилия',t:'text',latin:true},
+    {k:'phone',l:'Телефон',t:'tel'},
+    {k:'phone_es',l:'Телефон испанский',t:'tel'},
+    {k:'passport_no',l:'Паспорт',t:'text'},
+    {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date'},
+    {k:'birth_date',l:'Дата рождения',t:'date'},
+    {k:'nie',l:'NIE',t:'text'},
+    {k:'address',l:'Адрес',t:'text',full:true},
+    {k:'email',l:'E-mail',t:'email'},
+    {k:'country',l:'Страна',t:'text',list:'countries'},
+    {k:'people_count',l:'Кол-во чел',t:'number'},
+    {k:'children_count',l:'Детей',t:'number'},
+    {k:'bank_account',l:'Номер счёта',t:'text'},
+    {k:'mother',l:'Мама',t:'text'},
+    {k:'father',l:'Папа',t:'text'},
+    {k:'birth_place',l:'Место рождения',t:'text'}
+  ];
+
+  var $=function(id){return document.getElementById(id)};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show')},3200)}
+
+  var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
+  var clients=[],selId=null,draft=null,saved=null,busy=false,delArmed=false;
+
+  /* ---------- вход ---------- */
+  function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
+  function showApp(){$('login').hidden=true;$('app').hidden=false;}
+  $('loginForm').addEventListener('submit',function(e){
+    e.preventDefault();$('lErr').textContent='';$('lBtn').disabled=true;
+    sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value}).then(function(r){
+      $('lBtn').disabled=false;
+      if(r.error){$('lErr').textContent='Неверный e-mail или пароль';return;}
+      $('lPass').value='';start();
+    });
+  });
+  $('outBtn').addEventListener('click',function(){
+    if(isDirty()&&!confirmLoss())return;
+    sb.auth.signOut().then(function(){clients=[];selId=null;draft=saved=null;showLogin('')});
+  });
+  function confirmLoss(){toast('Сначала сохраните или отмените изменения');return false}
+
+  /* ---------- данные ---------- */
+  function start(){
+    showApp();
+    sb.from(TABLE).select('*').order('last_name').order('first_name').then(function(r){
+      if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return}
+      clients=r.data||[];
+      if(!clients.length)selId=null;
+      else if(!clients.some(function(c){return c.id===selId}))selId=clients[0].id;
+      select(selId,true);
+    });
+  }
+  function byId(id){for(var i=0;i<clients.length;i++)if(clients[i].id===id)return clients[i];return null}
+  function nameOf(c){return (c.last_name+' '+c.first_name).trim()}
+
+  function isDirty(){
+    if(!draft||!saved)return false;
+    for(var i=0;i<FIELDS.length;i++){var k=FIELDS[i].k;if(norm(draft[k])!==norm(saved[k]))return true}
+    return false;
+  }
+  function norm(v){return v==null?'':String(v)}
+  function cloneRow(c){var o={};FIELDS.forEach(function(f){o[f.k]=c[f.k]==null?'':String(c[f.k])});return o}
+
+  function select(id,force){
+    if(!force&&isDirty()){confirmLoss();return}
+    selId=id;delArmed=false;
+    var c=id!=null?byId(id):null;
+    saved=c?cloneRow(c):null;draft=c?cloneRow(c):null;
+    renderList();renderCard();updateBar();
+    document.body.setAttribute('data-mv',c?'card':'list');
+  }
+
+  /* ---------- список ---------- */
+  function renderList(){
+    $('stat').textContent=clients.length?('Клиентов: '+clients.length):'';
+    if(!clients.length){$('list').innerHTML='<div class="empty">Клиентов пока нет. Нажмите «+ Новый клиент».</div>';return}
+    $('list').innerHTML=clients.map(function(c){
+      return '<button class="item'+(c.id===selId?' active':'')+'" type="button" data-id="'+c.id+'"><span class="nm">'+esc(nameOf(c))+'</span></button>';
+    }).join('');
+  }
+  $('list').addEventListener('click',function(e){
+    var b=e.target.closest('.item');if(!b)return;
+    var id=Number(b.getAttribute('data-id'));
+    if(id===selId){document.body.setAttribute('data-mv','card');return}
+    select(id);
+  });
+  $('mList').addEventListener('click',function(){
+    document.body.setAttribute('data-mv',document.body.getAttribute('data-mv')==='list'?'card':'list');
+  });
+
+  /* ---------- карточка ---------- */
+  function fieldHtml(f){
+    var v=draft[f.k];
+    var attrs=' class="inl" data-f="'+f.k+'" type="'+f.t+'" value="'+esc(v)+'"';
+    if(f.t==='number')attrs+=' min="0" step="1" inputmode="numeric"';
+    if(f.list)attrs+=' list="'+f.list+'"';
+    if(f.latin)attrs+=' autocapitalize="characters" autocomplete="off" spellcheck="false"';
+    var hint=f.latin?'<span class="hint" data-h="'+f.k+'">Латиницей, как в паспорте</span>':'';
+    return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+'<input'+attrs+'>'+hint+'</label>';
+  }
+  function renderCard(){
+    var m=$('main');
+    if(!draft){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';return}
+    m.innerHTML='<h1 class="client-title" id="ctitle">'+esc(nameOf(byId(selId)))+'</h1>'
+      +'<section class="box"><h4>Данные клиентов</h4><div class="g2">'+FIELDS.map(fieldHtml).join('')+'</div></section>'
+      +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">Удалить клиента</button></div>';
+    FIELDS.forEach(function(f){if(f.latin)checkLatin(f.k)});
+  }
+  function checkLatin(k){
+    var inp=document.querySelector('[data-f="'+k+'"]'),h=document.querySelector('[data-h="'+k+'"]');
+    if(!inp)return true;
+    var v=norm(draft[k]).trim(),ok=LATIN.test(v);
+    var empty=!v;
+    inp.classList.toggle('bad',!ok);
+    if(h){h.classList.toggle('bad',!ok);h.textContent=ok?'Латиницей, как в паспорте':(empty?'Обязательное поле':'Только латинские буквы (A–Z)')}
+    return ok;
+  }
+  function allValid(){return FIELDS.every(function(f){return !f.latin||LATIN.test(norm(draft[f.k]).trim())})}
+  function updateBar(){
+    var d=isDirty();
+    $('savebar').hidden=!d;$('tabDot').hidden=!d;
+    $('saveBtn').disabled=busy||!allValid();
+  }
+  $('main').addEventListener('input',function(e){
+    var k=e.target.getAttribute('data-f');if(!k||!draft)return;
+    var f=FIELDS.filter(function(x){return x.k===k})[0];
+    if(f.latin){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(_){}}
+    draft[k]=e.target.value;
+    if(f.latin)checkLatin(k);
+    updateBar();
+  });
+  $('main').addEventListener('click',function(e){
+    if(e.target.id!=='delBtn')return;
+    var b=e.target;
+    if(!delArmed){delArmed=true;b.textContent='Точно удалить? Нажмите ещё раз';setTimeout(function(){if(b.isConnected){delArmed=false;b.textContent='Удалить клиента'}},4000);return}
+    b.disabled=true;
+    sb.from(TABLE).delete().eq('id',selId).then(function(r){
+      if(r.error){b.disabled=false;toast(errText(r.error));return}
+      clients=clients.filter(function(c){return c.id!==selId});
+      toast('Клиент удалён');
+      select(clients.length?clients[0].id:null,true);
+      document.body.setAttribute('data-mv','list');
+    });
+  });
+  $('cancelBtn').addEventListener('click',function(){draft=cloneRow(byId(selId));saved=cloneRow(byId(selId));renderCard();updateBar()});
+  $('saveBtn').addEventListener('click',save);
+
+  function errText(e){
+    if(e&&e.code==='42501')return 'Нет доступа: этот пользователь не добавлен в сотрудники';
+    if(e&&e.code==='23514')return 'Имя и фамилия — только латиницей';
+    return 'Ошибка: '+(e&&e.message||'не удалось сохранить');
+  }
+  function payload(){
+    var o={};
+    FIELDS.forEach(function(f){
+      var v=norm(draft[f.k]).trim();
+      if(f.latin)v=v.replace(/\s+/g,' ');
+      if(f.t==='number')o[f.k]=v===''?null:parseInt(v,10);
+      else o[f.k]=v===''?null:v;
+    });
+    return o;
+  }
+  function save(){
+    if(busy||!draft||!allValid())return;
+    var p=payload();
+    if(p.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){toast('Проверьте e-mail');return}
+    busy=true;updateBar();
+    sb.from(TABLE).update(p).eq('id',selId).select().single().then(function(r){
+      busy=false;
+      if(r.error){updateBar();toast(errText(r.error));return}
+      var i=clients.findIndex(function(c){return c.id===selId});clients[i]=r.data;
+      clients.sort(function(a,b){return nameOf(a)<nameOf(b)?-1:1});
+      draft=cloneRow(r.data);saved=cloneRow(r.data);
+      renderList();renderCard();updateBar();toast('Сохранено');
+    });
+  }
+
+  /* ---------- новый клиент ---------- */
+  $('addBtn').addEventListener('click',function(){
+    if(isDirty()){confirmLoss();return}
+    var nb=$('newBox');
+    if(!nb.hidden){nb.hidden=true;return}
+    nb.innerHTML='<div class="newrow"><label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+      +'<label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+      +'<span class="hint" id="nHint">Латиницей, как в паспорте</span>'
+      +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
+    nb.hidden=false;$('nLast').focus();
+  });
+  $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
+  $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
+  $('newBox').addEventListener('click',function(e){
+    if(e.target.id==='nNo')$('newBox').hidden=true;
+    if(e.target.id==='nOk')create();
+  });
+  function create(){
+    var l=$('nLast').value.trim().replace(/\s+/g,' '),f=$('nFirst').value.trim().replace(/\s+/g,' ');
+    if(!LATIN.test(l)||!LATIN.test(f)){$('nHint').textContent='Фамилия и имя обязательны, только латинские буквы (A–Z)';$('nHint').className='hint bad';return}
+    $('nOk').disabled=true;
+    sb.from(TABLE).insert({last_name:l,first_name:f}).select().single().then(function(r){
+      $('nOk').disabled=false;
+      if(r.error){toast(errText(r.error));return}
+      clients.push(r.data);clients.sort(function(a,b){return nameOf(a)<nameOf(b)?-1:1});
+      $('newBox').hidden=true;select(r.data.id,true);toast('Клиент создан');
+    });
+  }
+
+  window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
+
+  /* ---------- запуск ---------- */
+  if(!sb){showLogin('Не загрузилась библиотека Supabase. Проверьте интернет и обновите страницу.');return}
+  sb.auth.getSession().then(function(r){
+    if(r.data&&r.data.session)start();else showLogin('');
+  });
+  sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT')showLogin('')});
+})();
+</script>
+</body>
+</html>
