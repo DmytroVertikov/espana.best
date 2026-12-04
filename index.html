@@ -163,13 +163,13 @@ button,input,select,textarea{font:inherit;color:inherit}
   'use strict';
   var SB_URL='https://hqvzrbsyxqjguzagbcgo.supabase.co',SB_KEY='sb_publishable_4C_FvEh_Yd2IoewrY8-Rmg_Pper16y2';
   var TABLE='clients';
-  var LATIN=/^[A-Z][A-Z .'-]*$/;
+  var FILLED=/\S/;
 
   // Поля вкладки «Данные клиентов» — в том же порядке, что в таблице клиентки.
   var FIELDS=[
     {k:'client_no',l:'№',t:'text'},
-    {k:'first_name',l:'Имя',t:'text',latin:true},
-    {k:'last_name',l:'Фамилия',t:'text',latin:true},
+    {k:'first_name',l:'Имя',t:'text',req:true},
+    {k:'last_name',l:'Фамилия',t:'text',req:true},
     {k:'phone',l:'Телефон',t:'tel'},
     {k:'phone_es',l:'Телефон испанский',t:'tel'},
     {k:'passport_no',l:'Паспорт',t:'text'},
@@ -266,8 +266,8 @@ button,input,select,textarea{font:inherit;color:inherit}
     var attrs=' class="inl" data-f="'+f.k+'" type="'+f.t+'" value="'+esc(v)+'"';
     if(f.t==='number')attrs+=' min="0" step="1" inputmode="numeric"';
     if(f.list)attrs+=' list="'+f.list+'"';
-    if(f.latin)attrs+=' autocapitalize="characters" autocomplete="off" spellcheck="false"';
-    var hint=f.latin?'<span class="hint" data-h="'+f.k+'">Латиницей, как в паспорте</span>':'';
+    if(f.req)attrs+=' autocomplete="off"';
+    var hint=f.req?'<span class="hint" data-h="'+f.k+'">&nbsp;</span>':'';
     return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+'<input'+attrs+'>'+hint+'</label>';
   }
   function renderCard(){
@@ -276,18 +276,17 @@ button,input,select,textarea{font:inherit;color:inherit}
     m.innerHTML='<h1 class="client-title" id="ctitle">'+esc(nameOf(byId(selId)))+'</h1>'
       +'<section class="box"><h4>Данные клиентов</h4><div class="g2">'+FIELDS.map(fieldHtml).join('')+'</div></section>'
       +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">Удалить клиента</button></div>';
-    FIELDS.forEach(function(f){if(f.latin)checkLatin(f.k)});
+    FIELDS.forEach(function(f){if(f.req)checkReq(f.k)});
   }
-  function checkLatin(k){
+  function checkReq(k){
     var inp=document.querySelector('[data-f="'+k+'"]'),h=document.querySelector('[data-h="'+k+'"]');
     if(!inp)return true;
-    var v=norm(draft[k]).trim(),ok=LATIN.test(v);
-    var empty=!v;
+    var ok=FILLED.test(norm(draft[k]));
     inp.classList.toggle('bad',!ok);
-    if(h){h.classList.toggle('bad',!ok);h.textContent=ok?'Латиницей, как в паспорте':(empty?'Обязательное поле':'Только латинские буквы (A–Z)')}
+    if(h){h.classList.toggle('bad',!ok);h.textContent=ok?'\u00a0':'Обязательное поле'}
     return ok;
   }
-  function allValid(){return FIELDS.every(function(f){return !f.latin||LATIN.test(norm(draft[f.k]).trim())})}
+  function allValid(){return FIELDS.every(function(f){return !f.req||FILLED.test(norm(draft[f.k]))})}
   function updateBar(){
     var d=isDirty();
     $('savebar').hidden=!d;$('tabDot').hidden=!d;
@@ -296,9 +295,8 @@ button,input,select,textarea{font:inherit;color:inherit}
   $('main').addEventListener('input',function(e){
     var k=e.target.getAttribute('data-f');if(!k||!draft)return;
     var f=FIELDS.filter(function(x){return x.k===k})[0];
-    if(f.latin){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(_){}}
     draft[k]=e.target.value;
-    if(f.latin)checkLatin(k);
+    if(f.req)checkReq(k);
     updateBar();
   });
   $('main').addEventListener('click',function(e){
@@ -319,14 +317,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 
   function errText(e){
     if(e&&e.code==='42501')return 'Нет доступа: этот пользователь не добавлен в сотрудники';
-    if(e&&e.code==='23514')return 'Имя и фамилия — только латиницей';
+    if(e&&e.code==='23514')return 'Имя и фамилия не могут быть пустыми';
     return 'Ошибка: '+(e&&e.message||'не удалось сохранить');
   }
   function payload(){
     var o={};
     FIELDS.forEach(function(f){
       var v=norm(draft[f.k]).trim();
-      if(f.latin)v=v.replace(/\s+/g,' ');
+      if(f.req)v=v.replace(/\s+/g,' ');
       if(f.t==='number')o[f.k]=v===''?null:parseInt(v,10);
       else o[f.k]=v===''?null:v;
     });
@@ -352,21 +350,20 @@ button,input,select,textarea{font:inherit;color:inherit}
     if(isDirty()){confirmLoss();return}
     var nb=$('newBox');
     if(!nb.hidden){nb.hidden=true;return}
-    nb.innerHTML='<div class="newrow"><label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
-      +'<label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
-      +'<span class="hint" id="nHint">Латиницей, как в паспорте</span>'
+    nb.innerHTML='<div class="newrow"><label>Фамилия<input id="nLast" autocomplete="off"></label>'
+      +'<label>Имя<input id="nFirst" autocomplete="off"></label>'
+      +'<span class="hint" id="nHint">Фамилия и имя обязательны</span>'
       +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
     nb.hidden=false;$('nLast').focus();
   });
-  $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
-  $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
+    $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
   $('newBox').addEventListener('click',function(e){
     if(e.target.id==='nNo')$('newBox').hidden=true;
     if(e.target.id==='nOk')create();
   });
   function create(){
     var l=$('nLast').value.trim().replace(/\s+/g,' '),f=$('nFirst').value.trim().replace(/\s+/g,' ');
-    if(!LATIN.test(l)||!LATIN.test(f)){$('nHint').textContent='Фамилия и имя обязательны, только латинские буквы (A–Z)';$('nHint').className='hint bad';return}
+    if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и фамилию, и имя';$('nHint').className='hint bad';return}
     $('nOk').disabled=true;
     sb.from(TABLE).insert({last_name:l,first_name:f}).select().single().then(function(r){
       $('nOk').disabled=false;
