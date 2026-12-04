@@ -223,7 +223,8 @@ button,input,select,textarea{font:inherit;color:inherit}
     });
   }
   function byId(id){for(var i=0;i<clients.length;i++)if(clients[i].id===id)return clients[i];return null}
-  function nameOf(c){return (c.last_name+' '+c.first_name).trim()}
+  function nameOf(c){return (c.first_name+' '+c.last_name).trim()}
+  function cmp(a,b){return a.last_name.localeCompare(b.last_name,'ru')||a.first_name.localeCompare(b.first_name,'ru')}
 
   function isDirty(){
     if(!draft||!saved)return false;
@@ -266,7 +267,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     var attrs=' class="inl" data-f="'+f.k+'" type="'+f.t+'" value="'+esc(v)+'"';
     if(f.t==='number')attrs+=' min="0" step="1" inputmode="numeric"';
     if(f.list)attrs+=' list="'+f.list+'"';
-    if(f.req)attrs+=' autocomplete="off"';
+    if(f.req)attrs+=' autocomplete="off" autocapitalize="characters" spellcheck="false"';
     var hint=f.req?'<span class="hint" data-h="'+f.k+'">&nbsp;</span>':'';
     return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+'<input'+attrs+'>'+hint+'</label>';
   }
@@ -295,6 +296,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   $('main').addEventListener('input',function(e){
     var k=e.target.getAttribute('data-f');if(!k||!draft)return;
     var f=FIELDS.filter(function(x){return x.k===k})[0];
+    if(f.req){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(_){}}
     draft[k]=e.target.value;
     if(f.req)checkReq(k);
     updateBar();
@@ -324,7 +326,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     var o={};
     FIELDS.forEach(function(f){
       var v=norm(draft[f.k]).trim();
-      if(f.req)v=v.replace(/\s+/g,' ');
+      if(f.req)v=v.replace(/\s+/g,' ').toUpperCase();
       if(f.t==='number')o[f.k]=v===''?null:parseInt(v,10);
       else o[f.k]=v===''?null:v;
     });
@@ -339,7 +341,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       busy=false;
       if(r.error){updateBar();toast(errText(r.error));return}
       var i=clients.findIndex(function(c){return c.id===selId});clients[i]=r.data;
-      clients.sort(function(a,b){return nameOf(a)<nameOf(b)?-1:1});
+      clients.sort(cmp);
       draft=cloneRow(r.data);saved=cloneRow(r.data);
       renderList();renderCard();updateBar();toast('Сохранено');
     });
@@ -350,25 +352,26 @@ button,input,select,textarea{font:inherit;color:inherit}
     if(isDirty()){confirmLoss();return}
     var nb=$('newBox');
     if(!nb.hidden){nb.hidden=true;return}
-    nb.innerHTML='<div class="newrow"><label>Фамилия<input id="nLast" autocomplete="off"></label>'
-      +'<label>Имя<input id="nFirst" autocomplete="off"></label>'
-      +'<span class="hint" id="nHint">Фамилия и имя обязательны</span>'
+    nb.innerHTML='<div class="newrow"><label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+      +'<label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+      +'<span class="hint" id="nHint">Имя и фамилия обязательны</span>'
       +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
-    nb.hidden=false;$('nLast').focus();
+    nb.hidden=false;$('nFirst').focus();
   });
-    $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
+    $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
+  $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
   $('newBox').addEventListener('click',function(e){
     if(e.target.id==='nNo')$('newBox').hidden=true;
     if(e.target.id==='nOk')create();
   });
   function create(){
-    var l=$('nLast').value.trim().replace(/\s+/g,' '),f=$('nFirst').value.trim().replace(/\s+/g,' ');
-    if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и фамилию, и имя';$('nHint').className='hint bad';return}
+    var l=$('nLast').value.trim().replace(/\s+/g,' ').toUpperCase(),f=$('nFirst').value.trim().replace(/\s+/g,' ').toUpperCase();
+    if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и имя, и фамилию';$('nHint').className='hint bad';return}
     $('nOk').disabled=true;
     sb.from(TABLE).insert({last_name:l,first_name:f}).select().single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
-      clients.push(r.data);clients.sort(function(a,b){return nameOf(a)<nameOf(b)?-1:1});
+      clients.push(r.data);clients.sort(cmp);
       $('newBox').hidden=true;select(r.data.id,true);toast('Клиент создан');
     });
   }
