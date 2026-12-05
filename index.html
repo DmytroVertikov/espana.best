@@ -193,8 +193,8 @@ select.inl{appearance:auto}
     {k:'phone',l:'Телефон',t:'tel',pre:'+'},
     {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34 '},
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
-    {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date'},
-    {k:'birth_date',l:'Дата рождения',t:'date'},
+    {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
+    {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
     {k:'address',l:'Адрес',t:'text',full:true},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
@@ -257,14 +257,33 @@ select.inl{appearance:auto}
     var n=parseInt({X:'0',Y:'1',Z:'2'}[m[1]]+m[2],10),L=NIE_LET.charAt(n%23);
     return m[3]===L?'':'Неверная контрольная буква, должна быть '+L;
   }
+  // Даты вводятся как ДД.ММ.ГГГГ (родной календарь браузера показывает месяц первым); в базе хранится ГГГГ-ММ-ДД.
+  var ISO_RE=/^(\d{4})-(\d{2})-(\d{2})$/;
+  function realDate(y,m,d){
+    var t=new Date(Date.UTC(y,m-1,d));
+    return y>=1900&&y<=2100&&t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;
+  }
+  function validIso(v){var r=ISO_RE.exec(v);return !!r&&realDate(+r[1],+r[2],+r[3])}
+  function isoToRu(v){var r=ISO_RE.exec(v||'');return r?r[3]+'.'+r[2]+'.'+r[1]:(v||'')}
+  function maskDate(raw){
+    var g=String(raw).replace(/\D/g,'').slice(0,8),o=g.slice(0,2);
+    if(g.length>2)o+='.'+g.slice(2,4);
+    if(g.length>4)o+='.'+g.slice(4);
+    return o;
+  }
+  function ruToIso(v){
+    var r=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(v);
+    return r&&realDate(+r[3],+r[2],+r[1])?r[3]+'-'+r[2]+'-'+r[1]:'';
+  }
   function errOf(f,v){
     v=norm(v).trim();
     if(f.req&&!FILLED.test(v))return 'Обязательное поле';
     if(f.kind==='nie'&&v)return nieCheck(v);
     if(f.kind==='email'&&v&&!EMAIL.test(v))return 'Проверьте формат e-mail';
+    if(f.kind==='date'&&v&&!validIso(v))return 'Дата в формате ДД.ММ.ГГГГ';
     return '';
   }
-  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'}
+  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'}
   function neutralHint(f){return f.kind==='nie'?'Формат: X1234567L':'&nbsp;'}
   function refreshHint(m,k){
     var f=F[k];if(!hasHint(f)||!drafts[m])return;
@@ -531,7 +550,8 @@ select.inl{appearance:auto}
       if(!found)o+='<option selected>'+esc(v)+'</option>';
       inp='<select class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+'>'+o+'</select>';
     }else{
-      var at=' class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'||f.t==='date'?f.t:'text')+'" value="'+esc(v)+'" autocomplete="off"';
+      var at=' class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
+      if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
       if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
       if(f.t==='tel')at+=' inputmode="tel"';
       if(f.up)at+=' autocapitalize="characters" spellcheck="false"';
@@ -615,6 +635,11 @@ select.inl{appearance:auto}
     if(f.up){
       var up=v.toUpperCase();
       if(up!==v){var p=el.selectionStart;el.value=up;v=up;try{el.setSelectionRange(p,p)}catch(_){}}
+    }
+    if(f.kind==='date'){
+      var mv=maskDate(v);
+      if(mv!==v){el.value=mv;try{el.setSelectionRange(mv.length,mv.length)}catch(_){}}
+      v=ruToIso(mv)||mv;
     }
     if(f.pre){
       var nv=fixPre(v,f.pre);
@@ -774,7 +799,7 @@ select.inl{appearance:auto}
       if(el.tagName==='SELECT'&&!Array.prototype.some.call(el.options,function(o){return o.value===v})){
         var op=document.createElement('option');op.textContent=v;el.appendChild(op);
       }
-      el.value=v;
+      el.value=F[k].kind==='date'?isoToRu(v):v;
     }
     touched[m+':'+k]=1;refreshHint(m,k);
     return true;
