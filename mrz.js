@@ -120,6 +120,8 @@
           sc+=hit*3;
           if(hit===all.length)sure=true;else sure=false;
         }
+        // одиночные буквы вместо слов — признак мусора OCR, такому имени доверять нельзя
+        if(sur.concat(giv).some(function(t){return t.length<2}))sure=false;
         if(!best||sc>best.sc)best={sc:sc,last:sur.join(' '),first:giv.join(' '),sure:sure};
       });
     });

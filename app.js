@@ -426,7 +426,9 @@
     function key(p){return p.last_name+'|'+p.first_name}
     function agreed(){
       var c={},k,top=null;
-      all.forEach(function(p){if(!p.last_name||!p.first_name)return;k=key(p);c[k]=(c[k]||0)+1;if(c[k]>=2&&!top)top=p});
+      all.forEach(function(p){if(!p.last_name||!p.first_name)return;
+        if((p.last_name+' '+p.first_name).split(' ').some(function(t){return t.length<2}))return;
+        k=key(p);c[k]=(c[k]||0)+1;if(c[k]>=2&&!top)top=p});
       return top;
     }
     loadTess().then(function(T){
@@ -444,7 +446,7 @@
       var WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
       [[0.3,WL],[0.5,WL],[1,WL],[0.5,''],[1,'']].forEach(function(st,n){
         chain=chain.then(function(){
-          if(n<3?(best&&best.score>=3&&agreed()):!!best)return;
+          if(n<3?(best&&best.score>=3&&agreed()):(best&&(best.namesSure||agreed())))return;
           return worker.setParameters({tessedit_char_whitelist:st[1],tessedit_pageseg_mode:'6'})
             .then(function(){return worker.recognize(prepare(bmp,st[0]))})
             .then(function(r){
@@ -459,6 +461,8 @@
       // и сверяем с латинскими фамилией и именем в видимой части паспорта.
       chain=chain.then(function(){
         if(!best||best.namesSure)return;
+        var good=all.filter(function(q){return q.namesSure&&q.last_name&&q.first_name})[0];
+        if(good){best.last_name=good.last_name;best.first_name=good.first_name;best.namesSure=true;return}
         status('Сверяю имя и фамилию…');
         return worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ/ ',tessedit_pageseg_mode:'11'})
           .then(function(){return worker.recognize(prepare(bmp,1))})
@@ -508,8 +512,11 @@
     touched[m+':'+k]=1;refreshHint(m,k);
     return true;
   }
+  function dbgText(p){
+    return 'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+  }
   function applyScan(m,p){
-    dbg[m]='МЧЗ, строка 1: '+(p.l1||'')+(p.passes?'\nВсе проходы, строка 1: '+p.passes:'')+'\nМЧЗ, строка 2: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+    dbg[m]=dbgText(p);
     var pv=document.querySelector('[data-prev="'+m+'"]');
     if(pv){var o=pv.querySelector('.dbg');if(o)o.remove();pv.querySelector('.sph').insertAdjacentHTML('afterend','<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>')}
     var got=[],bad=[];
@@ -594,6 +601,7 @@
     var nb=$('newBox');
     nb.innerHTML='<div class="newrow"><button class="btn scan scanbtn" id="nScan" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере"'+(scanBusy?' disabled':'')+'>Скан паспорта</button>'
       +(pending?'<img class="npv" src="'+pending.url+'" alt="Скан паспорта" data-zoom="1">':'')
+      +(pending?'<details class="dbg newdbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbgText(pending.p))+'</pre></details>':'')
       +'<label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<span class="hint" id="nHint">Имя и фамилия обязательны</span>'
