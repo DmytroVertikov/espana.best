@@ -77,7 +77,7 @@
 
   /* ---------- полосы текста и группы строк МЧЗ ---------- */
   function extent(ink,w,y0,y1){
-    var hh=y1-y0+1,thr=Math.max(1,Math.round(hh*0.12)),gap=Math.round(hh*2.5),segs=[],start=-1,last=-1,x,y,c;
+    var hh=y1-y0+1,thr=Math.max(1,Math.round(hh*0.12)),gap=Math.round(hh*0.9),segs=[],start=-1,last=-1,x,y,c;
     for(x=0;x<w;x++){
       c=0;for(y=y0;y<=y1;y++)c+=ink[y*w+x];
       if(c>=thr){
@@ -172,7 +172,7 @@
   function lineRects(R,g){
     var hmax=0,x0=1e9,x1=0;
     g.bands.forEach(function(q){hmax=Math.max(hmax,q.h);x0=Math.min(x0,q.x0);x1=Math.max(x1,q.x1)});
-    x0-=hmax;x1+=hmax;
+    x0-=0.6*hmax;x1+=0.6*hmax;
     // у строки, где много «<», полоса получается ниже, чем у соседней: берём одну высоту на всю группу
     return g.bands.map(function(q){return {x0:x0,x1:x1,y0:q.cy-0.8*hmax,y1:q.cy+0.8*hmax,h:hmax}});
   }
@@ -182,6 +182,9 @@
   function consensus(list){
     var c=list.map(clean).filter(Boolean);
     if(!c.length)return '';
+    // в МЧЗ строка бывает только в 30, 36 или 44 знака: чтение стандартной длины надёжнее лишнего или пропущенного знака
+    var std=c.filter(function(s){return s.length===30||s.length===36||s.length===44});
+    if(std.length)c=std;
     var cnt={};c.forEach(function(s){cnt[s.length]=(cnt[s.length]||0)+1});
     var L=0,bc=0,k;
     for(k in cnt){
@@ -226,7 +229,7 @@
     return cv;
   }
   // Находит строки МЧЗ и читает их. accept(text,{unanimous}) вызывается для каждой найденной группы строк
-  // (unanimous: все размеры дали одинаковое чтение каждой строки);
+  // (unanimous: все размеры дали одинаковое чтение строки с именами);
   // если вернула true, дальше не читаем. Возвращает Promise со списком текстов групп.
   function read(bmp,worker,accept,onStatus){
     var G=toGray(bmp),info=analyze(G),tried=[];
@@ -240,7 +243,7 @@
     info.groups.forEach(function(g,gi){
       chain=chain.then(function(){
         if(stop)return;
-        var rects=lineRects(info.G,g),texts=[],same=true;
+        var rects=lineRects(info.G,g),texts=[],uni=[];
         var inner=Promise.resolve();
         rects.forEach(function(rc,li){
           var cands=[];
@@ -250,11 +253,13 @@
               return worker.recognize(toCanvas(prepLine(info.G,rc,cap))).then(function(r){cands.push(r&&r.data&&r.data.text)});
             });
           });
-          inner=inner.then(function(){texts.push(consensus(cands));if(!unanimous(cands))same=false});
+          inner=inner.then(function(){texts.push(consensus(cands));uni.push(unanimous(cands))});
         });
         return inner.then(function(){
           var text=texts.join('\n');tried.push(text);
-          if(accept&&accept(text,{unanimous:same}))stop=true;
+          // строка имён: у карты TD1 (3 строки) — третья, у паспорта (2 строки) — первая. У остальных строк есть контрольные цифры.
+          var nameLine=rects.length>=3?rects.length-1:0;
+          if(accept&&accept(text,{unanimous:!!uni[nameLine]}))stop=true;
         });
       });
     });
