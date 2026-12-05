@@ -411,15 +411,20 @@
       return worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6',preserve_interword_spaces:'0'});
     }).then(function(){return decode(file)}).then(function(bmp){
       var chain=Promise.resolve();
-      [0.3,0.5,1].forEach(function(frac){
+      // Сначала нижняя часть снимка и только МЧЗ-символы. Если ничего не найдено (например, карта TIE лежит
+      // посреди фотографии), читаем половину и весь снимок без ограничения символов.
+      var WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
+      [[0.3,WL],[0.5,WL],[1,WL],[0.5,''],[1,'']].forEach(function(st,n){
         chain=chain.then(function(){
-          if(best&&best.score>=3&&agreed())return;
-          return worker.recognize(prepare(bmp,frac)).then(function(r){
-            var p=parseMRZ(r&&r.data&&r.data.text);
-            if(!p)return;
-            all.push(p);
-            if(!best||p.total>best.total)best=p;
-          });
+          if(n<3?(best&&best.score>=3&&agreed()):!!best)return;
+          return worker.setParameters({tessedit_char_whitelist:st[1],tessedit_pageseg_mode:'6'})
+            .then(function(){return worker.recognize(prepare(bmp,st[0]))})
+            .then(function(r){
+              var p=parseMRZ(r&&r.data&&r.data.text);
+              if(!p)return;
+              all.push(p);
+              if(!best||p.total>best.total)best=p;
+            });
         });
       });
       // Имена в МЧЗ часто искажаются («<<» читается буквами). Если уверенности нет, читаем весь разворот
@@ -447,7 +452,7 @@
       try{if(worker)worker.terminate()}catch(_){}
       throw e;
     }).then(function(){
-      if(!best){toast('Не нашёл строки с «<<<» внизу разворота паспорта. Сфотографируйте разворот целиком, ровно и без бликов.');return}
+      if(!best){toast('Не нашёл машиночитаемые строки (с «<<<»). Сфотографируйте разворот паспорта или обратную сторону карты TIE целиком, ровно и без бликов.');return}
       best.passes=all.map(function(q){return q.l1}).join(' / ');
       if(m<0){
         dropPending();
@@ -488,12 +493,13 @@
     }
     put('first_name',p.first_name,'имя',p.namesSure);
     put('last_name',p.last_name,'фамилия',p.namesSure);
+    put('nie',p.nie,'NIE',p.ok.nie);
     put('passport_no',p.passport_no,'паспорт',p.ok.doc);
     put('passport_expires',p.passport_expires,'срок паспорта',p.ok.exp);
     put('birth_date',p.birth_date,'дата рождения',p.ok.dob);
     put('country',p.country,'страна');
     updateBar();
-    var msg='Распознано: '+got.join(', ')+'.';
+    var msg=(p.kind==='tie'?'Карта TIE распознана: ':'Распознано: ')+got.join(', ')+'.';
     if(bad.length)msg+=' Сверьте с документом: '+bad.join(', ')+' (жёлтые поля).';
     else msg+=' Сверьте с документом и нажмите «Сохранить».';
     toast(msg);

@@ -28,16 +28,17 @@
     return head+tail.slice(0,j)+tail.slice(j).replace(/[^<]/g,'<');
   }
   // Варианты строки длиной 44: как есть, дополненная заполнителем в конце, окно по 44 знака или с исправлением одной лишней/пропущенной буквы.
-  function mrzFit(l){
+  function mrzFit(l,n){
+    n=n||44;
     var out=[],i;
-    if(l.length===44)return [{s:l,e:0}];
-    if(l.length>44){
-      if(l.length===45){for(i=0;i<45;i++)out.push({s:l.slice(0,i)+l.slice(i+1),e:1})}
-      else for(i=0;i+44<=l.length;i++)out.push({s:l.slice(i,i+44),e:l.length-44});
+    if(l.length===n)return [{s:l,e:0}];
+    if(l.length>n){
+      if(l.length===n+1){for(i=0;i<=n;i++)out.push({s:l.slice(0,i)+l.slice(i+1),e:1})}
+      else for(i=0;i+n<=l.length;i++)out.push({s:l.slice(i,i+n),e:l.length-n});
       return out;
     }
-    out.push({s:l+new Array(45-l.length).join('<'),e:0});
-    if(l.length===43)for(i=0;i<=43;i++)out.push({s:l.slice(0,i)+'<'+l.slice(i),e:1});
+    out.push({s:l+new Array(n-l.length+1).join('<'),e:0});
+    if(l.length===n-1)for(i=0;i<=n-1;i++)out.push({s:l.slice(0,i)+'<'+l.slice(i),e:1});
     return out;
   }
   function mrzDate(s,kind){
@@ -132,6 +133,57 @@
     var n=mrzNames(mrzAlpha(x.slice(5)),V);
     return {last:n.last,first:n.first,sure:n.sure,issuer:mrzAlpha(x.slice(2,5))};
   }
+
+  // Испанская TIE и другие ID-карты (TD1): 3 строки по 30 знаков.
+  // Строка 1: тип, страна, номер карты + контрольная цифра, необязательные данные (у TIE там NIE).
+  // Строка 2: дата рождения, пол, срок действия карты, гражданство. Строка 3: ФАМИЛИЯ<<ИМЯ.
+  var NIE_LET='TRWAGMYFPDXBNJZSQVHLCKE';
+  function mrzNie(opt){
+    var t=opt.split('<')[0];
+    if(t.length<8||t.length>9)return {v:'',ok:false};
+    var p=t.charAt(0),mid,last;
+    if(/[XYZ]/.test(p)&&t.length===9){mid=mrzDigits(t.slice(1,8));last=mrzAlpha(t.charAt(8))}
+    else return {v:'',ok:false};
+    if(!/^\d{7}$/.test(mid)||!/^[A-Z]$/.test(last))return {v:'',ok:false};
+    var n=Number(({X:'0',Y:'1',Z:'2'})[p]+mid);
+    return {v:p+mid+last,ok:NIE_LET.charAt(n%23)===last};
+  }
+  function parseTD1(lines,raws,V,text){
+    var best=null,i,j,k;
+    for(i=0;i<lines.length;i++){
+      if(lines[i].length<27||lines[i].length>33)continue;
+      var c2=mrzFit(lines[i],30);
+      for(j=0;j<c2.length;j++){
+        var x=c2[j].s,e=c2[j].e;
+        var dob=mrzDigits(x.slice(0,6)),exp=mrzDigits(x.slice(8,14)),nat=mrzAlpha(x.slice(15,18));
+        if(!mrzDate(dob,'birth')||!mrzDate(exp,'exp'))continue;
+        var okD=mrzCheck(dob,mrzDigits(x.charAt(6))),okE=mrzCheck(exp,mrzDigits(x.charAt(14)));
+        var s2=(okD?1:0)+(okE?1:0);
+        if(!/^[A-Z]{3}$/.test(nat))continue;
+        if(!(s2===2||(s2>=1&&ISO3[nat])))continue;
+        if('MFX<'.indexOf(x.charAt(7))<0)continue;
+        // строка 1 — выше строки 2
+        var l1=null,l1sc=-9,doc='',docOk=false,nie={v:'',ok:false},c1=i>0?mrzFit(raws[i-1],30):[];
+        for(k=0;k<c1.length;k++){
+          var t=c1[k].s,d=t.slice(5,14),dOk=mrzCheck(d,mrzDigits(t.charAt(14))),nn=mrzNie(t.slice(15));
+          var sc=(dOk?2:0)+(nn.ok?2:0)+(nn.v?0.5:0)+('IAC'.indexOf(t.charAt(0))>=0?1:0)+(/^[A-Z]{3}$/.test(mrzAlpha(t.slice(2,5)))?1:0)-c1[k].e*0.1;
+          if(sc>l1sc){l1sc=sc;l1=t;doc=d;docOk=dOk;nie=nn}
+        }
+        if(l1==null||l1.charAt(0)==='P')continue;
+        var n3=lines[i+1]!=null?raws[i+1]:'';
+        var nm=n3?mrzNames(mrzAlpha(n3),V):{last:'',first:'',sure:false};
+        var total=s2*100+(ISO3[nat]?20:0)+Math.max(l1sc,0)*5-e*3;
+        if(!best||total>best.total){
+          best={kind:'tie',total:total,score:s2+(docOk?1:0),ok:{doc:true,exp:true,dob:okD,nie:nie.ok},
+            first_name:nm.first,last_name:nm.last,namesSure:!!nm.sure,passport_no:'',passport_expires:'',
+            birth_date:mrzDate(dob,'birth'),country:ISO3[nat]||'',nat:nat,nie:nie.v,tie_no:doc.replace(/</g,''),
+            tie_expires:mrzDate(exp,'exp'),src:text,l1:n3,l2:x,vis:Object.keys(V).join(' ')};
+        }
+      }
+    }
+    return best;
+  }
+
   // Возвращает null, если МЧЗ не найдена; иначе поля и признаки проверки контрольных цифр.
   function parseMRZ(text,visual){
     var V={};
@@ -173,6 +225,7 @@
         }
       }
     }
+    if(!best)best=parseTD1(lines,raws,V,text);
     return best;
   }
 
