@@ -11,8 +11,8 @@
   var FIELDS=[
     {k:'first_name',l:'Имя',t:'text',req:true,up:true},
     {k:'last_name',l:'Фамилия',t:'text',req:true,up:true},
-    {k:'phone',l:'Телефон',t:'tel',pre:'+'},
-    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34 '},
+    {k:'phone',l:'Телефон',t:'tel',pre:'+',wa:'phone_wa'},
+    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34 ',wa:'phone_es_wa'},
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
@@ -25,7 +25,9 @@
     {k:'bank_account',l:'Номер счёта',t:'text',cls:'acc'},
     {k:'mother',l:'Мама',t:'text',up:true,cls:'brk'},
     {k:'father',l:'Папа',t:'text',up:true},
-    {k:'birth_place',l:'Место рождения',t:'text',up:true}
+    {k:'birth_place',l:'Место рождения',t:'text',up:true},
+    {k:'phone_wa',kind:'bool'},
+    {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
 
@@ -67,7 +69,7 @@
   function blank(){var d={};FIELDS.forEach(function(f){d[f.k]=f.pre||''});return d}
   function fromRow(r){
     var d={};
-    FIELDS.forEach(function(f){var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
+    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
     return d;
   }
   function nameOf(c){return (norm(c.first_name)+' '+norm(c.last_name)).trim()}
@@ -212,7 +214,30 @@
     }
     var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f)+'</span>':'';
     var lc=((f.full?'full ':'')+(f.cls||'')).trim();
-    return '<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
+    var lab='<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
+    if(!f.wa)return lab;
+    // Телефон: под полем галочка «WhatsApp на этом номере» и ссылка «Открыть чат» (как в прототипе).
+    return '<div class="pcell"><label>'+esc(f.l)+inp+hint+'</label><div class="wa-row" data-warow="'+m+':'+f.k+'"><label class="wa-chk"><input type="checkbox" data-m="'+m+'" data-wak="'+f.wa+'" data-wap="'+f.k+'"'+(drafts[m]&&drafts[m][f.wa]?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener" hidden>Открыть чат</a></div></div>';
+  }
+  // Ссылка на чат WhatsApp: цифры номера; без «+» 9 цифр считаются испанским номером.
+  function waLink(ph){
+    var t=String(ph||'').trim(),d=t.replace(/\D/g,'');
+    if(!d)return '';
+    if(t.charAt(0)!=='+'){if(d.indexOf('00')===0)d=d.slice(2);else if(d.length===9)d='34'+d}
+    return d.length>=8&&d.length<=15?'https://wa.me/'+d:'';
+  }
+  function refreshWa(m,pk){
+    var row=document.querySelector('[data-warow="'+m+':'+pk+'"]'),f=F[pk];
+    if(!row||!f||!drafts[m])return;
+    var a=row.querySelector('a'),wl=waLink(drafts[m][pk]),on=!!drafts[m][f.wa];
+    a.hidden=!(on&&wl);if(wl)a.href=wl;else a.removeAttribute('href');
+  }
+  function refreshAllWa(){FIELDS.forEach(function(f){if(f.wa)Object.keys(drafts).forEach(function(m){refreshWa(m,f.k)})})}
+  function onWaBox(e){
+    var t=e.target;if(!t.hasAttribute||!t.hasAttribute('data-wak'))return false;
+    var m=Number(t.getAttribute('data-m'));
+    if(drafts[m]){drafts[m][t.getAttribute('data-wak')]=t.checked?'1':'';refreshWa(m,t.getAttribute('data-wap'));updateBar()}
+    return true;
   }
   // Скан для сверки: показывается только на экране (blob-адрес в памяти браузера), никуда не отправляется и не сохраняется.
   function prevHtml(m){
@@ -241,7 +266,7 @@
       +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта</button>'
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
-    FIELDS.forEach(function(f){if(f.main&&!isMain)return;h+=fieldHtml(f,m,d[f.k])});
+    FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain))return;h+=fieldHtml(f,m,d[f.k])});
     h+='</div></section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
@@ -255,6 +280,7 @@
     m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
     renderMembers();
+    refreshAllWa();
   }
   // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
   function renderMembers(){
@@ -265,6 +291,7 @@
       if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.address=drafts[0].address;drafts[n]=d;initial[n]=clone(d)}
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
+    refreshAllWa();
     updateBar();
   }
   function updateBar(){
@@ -303,17 +330,20 @@
       if(nv!==v){el.value=nv;v=nv;try{el.setSelectionRange(nv.length,nv.length)}catch(_){}}
     }
     d[k]=v;
+    if(f.wa)refreshWa(m,k);
     if(warn[m+':'+k]){delete warn[m+':'+k];el.classList.remove('chk')}
     refreshHint(m,k);
     return true;
   }
   $('main').addEventListener('input',function(e){
+    if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
     if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))renderMembers();
     updateBar();
   });
   $('main').addEventListener('change',function(e){
+    if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
     if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))enforceCounts();
@@ -578,6 +608,7 @@
   function payloadOf(m){
     var d=drafts[m],o={};
     FIELDS.forEach(function(f){
+      if(f.kind==='bool'){o[f.k]=!!d[f.k];return}
       if(f.main){
         if(m>0){o[f.k]=null;return}
         var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
