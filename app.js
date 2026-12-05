@@ -381,8 +381,6 @@
   function status(msg){var t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t)}
   function setScanBtns(off){Array.prototype.forEach.call(document.querySelectorAll('[data-scan]'),function(b){b.disabled=off})}
   var TESS_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-  var TESSDATA=new URL('tessdata',location.href).href; // сюда кладётся mrz.traineddata (см. README)
-  var Tess=null;
   function loadTess(){
     if(window.Tesseract)return Promise.resolve(window.Tesseract);
     return new Promise(function(res,rej){
@@ -448,7 +446,6 @@
       return l&&f?{last_name:l,first_name:f}:null;
     }
     loadTess().then(function(T){
-      Tess=T;
       return T.createWorker('eng',1,{logger:function(x){
         if(x&&x.status==='recognizing text')status('Распознаю… '+Math.round(x.progress*100)+'%');
         else if(x&&/load|init/.test(x.status||''))status('Загружаю модуль распознавания…');
@@ -458,33 +455,11 @@
       return worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6',preserve_interword_spaces:'0'});
     }).then(function(){return decode(file)}).then(function(bmp){
       var chain=Promise.resolve();
-      // Проход 0: найти строки МЧЗ на снимке (наклон, полосы текста), прочитать каждую строку отдельно моделью МЧЗ
-      // (если mrz.traineddata недоступна, обычной «eng»). Остальные проходы ниже — запасные.
-      chain=chain.then(function(){
-        if(!window.MRZScan||!Tess)return;
-        status('Ищу строки МЧЗ…');
-        return Tess.createWorker('mrz',1,{langPath:TESSDATA,gzip:false}).then(null,function(){return null}).then(function(mw){
-          return MRZScan.read(bmp,mw||worker,function(text,meta){
-            var p=parseMRZ(text);
-            if(!p)return false;
-            p.local=1;p.loc=MRZScan.lastInfo;p.model=mw?'mrz':'eng';
-            // у строки имён нет контрольной цифры: уверены, только если все размеры прочитали её одинаково
-            if(!meta.unanimous)p.namesSure=false;
-            all.push(p);
-            if(!best||p.total>best.total)best=p;
-            return p.score>=3&&p.namesSure;
-          },status).then(function(){return mw?mw.terminate():null},function(e){
-            try{if(mw)mw.terminate()}catch(_){}
-            if(window.console)console.warn('MRZScan:',e);
-          });
-        });
-      });
       // Сначала нижняя часть снимка и только МЧЗ-символы. Если ничего не найдено (например, карта TIE лежит
       // посреди фотографии), читаем половину и весь снимок без ограничения символов.
       var WL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
       [[0.3,WL],[0.5,WL],[1,WL],[0.5,''],[1,'']].forEach(function(st,n){
         chain=chain.then(function(){
-          if(best&&best.local&&best.score>=3)return; // МЧЗ найдена и сошлись контрольные цифры; имена, если нужно, сверит шаг ниже
           if(n<3?(best&&best.score>=3&&agreed()):(best&&(best.namesSure||agreed())))return;
           return worker.setParameters({tessedit_char_whitelist:st[1],tessedit_pageseg_mode:'6'})
             .then(function(){return worker.recognize(prepare(bmp,st[0]))})
@@ -556,7 +531,7 @@
     return true;
   }
   function dbgText(p){
-    return (p.loc?'Поиск МЧЗ: угол '+p.loc.angle+'°, групп '+p.loc.groups+', строк '+p.loc.lines.join('+')+', модель '+(p.model||'')+'\n':'')+'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+    return 'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
   }
   function applyScan(m,p){
     dbg[m]=dbgText(p);
