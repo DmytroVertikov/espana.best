@@ -12,7 +12,7 @@
     {k:'first_name',l:'Имя',t:'text',req:true,up:true},
     {k:'last_name',l:'Фамилия',t:'text',req:true,up:true},
     {k:'phone',l:'Телефон',t:'tel',pre:'+',wa:'phone_wa'},
-    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34 ',wa:'phone_es_wa'},
+    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34',wa:'phone_es_wa'},
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
@@ -58,7 +58,7 @@
   });
 
   /* ---------- вспомогательное ---------- */
-  // Телефон: префикс (+ или +34 ) всегда в поле, остальное — цифры, пробелы, дефисы, скобки.
+  // Телефон: префикс (+ или +34) всегда в поле, остальное — цифры, пробелы, дефисы, скобки.
   function cleanPhone(v){return v.replace(/[^\d\s()\-]/g,'')}
   function fixPre(v,pre){
     v=norm(v);
