@@ -104,6 +104,18 @@ button,input,select,textarea{font:inherit;color:inherit}
   .toast{bottom:84px}
 }
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* Семья, номер дела, список */
+.bh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bh h4{margin:0}
+.cn{font-size:13px;color:var(--muted);font-weight:600}
+.sp{flex:1}
+.inl.ro{background:var(--bg);color:var(--muted);cursor:default}
+select.inl{appearance:auto}
+.item{display:flex;gap:10px;align-items:baseline}
+.num{color:var(--muted);font-size:13px;min-width:34px;font-variant-numeric:tabular-nums}
+#members .box{margin-top:12px}
+.g2 .hint{min-height:1.2em}
 </style>
 </head>
 <body data-mv="list">
@@ -150,49 +162,48 @@ button,input,select,textarea{font:inherit;color:inherit}
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<datalist id="countries">
-  <option value="Россия"><option value="Украина"><option value="Беларусь"><option value="Казахстан"><option value="Молдова">
-  <option value="Грузия"><option value="Армения"><option value="Азербайджан"><option value="Узбекистан"><option value="Киргизия">
-  <option value="Таджикистан"><option value="Латвия"><option value="Литва"><option value="Эстония"><option value="Польша">
-  <option value="Германия"><option value="Великобритания"><option value="Соединенные Штаты"><option value="Израиль"><option value="Турция">
-</datalist>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
   'use strict';
   var SB_URL='https://hqvzrbsyxqjguzagbcgo.supabase.co',SB_KEY='sb_publishable_4C_FvEh_Yd2IoewrY8-Rmg_Pper16y2';
-  var TABLE='clients';
+  var TABLE='clients',MAXP=20;
+  var COUNTRIES=["Россия", "Украина", "Беларусь", "Азербайджан", "Турция", "Израиль", "Испания", "Венесуэла", "Аргентина", "Армения", "Австралия", "Австрия", "Аландские о-ва", "Албания", "Алжир", "Американское Самоа", "Ангилья", "Ангола", "Андорра", "Антарктида", "Антигуа и Барбуда", "Аруба", "Афганистан", "Багамы", "Бангладеш", "Барбадос", "Бахрейн", "Белиз", "Бельгия", "Бенин", "Бермудские о-ва", "Болгария", "Боливия", "Бонэйр, Синт-Эстатиус и Саба", "Босния и Герцеговина", "Ботсвана", "Бразилия", "Бруней", "Буркина-Фасо", "Бурунди", "Бутан", "Вануату", "Ватикан", "Великобритания", "Венгрия", "Виргинские о-ва (Великобритания)", "Виргинские о-ва (США)", "Внешние малые о-ва (США)", "Восточный Тимор", "Вьетнам", "Габон", "Гаити", "Гайана", "Гамбия", "Гана", "Гваделупа", "Гватемала", "Гвинея", "Гвинея-Бисау", "Германия", "Гернси", "Гибралтар", "Гондурас", "Гонконг", "Гренада", "Гренландия", "Греция", "Грузия", "Гуам", "Дания", "Джерси", "Джибути", "Доминика", "Доминиканская Республика", "Египет", "Замбия", "Западная Сахара", "Зимбабве", "Индия", "Индонезия", "Иордания", "Ирак", "Иран", "Ирландия", "Исландия", "Италия", "Йемен", "Кабо-Верде", "Казахстан", "Камбоджа", "Камерун", "Канада", "Катар", "Кения", "Кипр", "Киргизия", "Кирибати", "Китай", "КНДР", "Кокосовые о-ва", "Колумбия", "Коморы", "Конго - Браззавиль", "Конго - Киншаса", "Коста-Рика", "Кот-д’Ивуар", "Куба", "Кувейт", "Кюрасао", "Лаос", "Латвия", "Лесото", "Либерия", "Ливан", "Ливия", "Литва", "Лихтенштейн", "Люксембург", "Маврикий", "Мавритания", "Мадагаскар", "Майотта", "Макао", "Малави", "Малайзия", "Мали", "Мальдивы", "Мальта", "Марокко", "Мартиника", "Маршалловы о-ва", "Мексика", "Мозамбик", "Молдова", "Монако", "Монголия", "Монтсеррат", "Мьянма (Бирма)", "Намибия", "Науру", "Непал", "Нигер", "Нигерия", "Нидерланды", "Никарагуа", "Ниуэ", "Новая Зеландия", "Новая Каледония", "Норвегия", "о-в Буве", "о-в Мэн", "о-в Норфолк", "о-в Рождества", "о-в Св. Елены", "о-ва Кука", "о-ва Питкэрн", "ОАЭ", "Оман", "Пакистан", "Палау", "Палестина", "Панама", "Папуа — Новая Гвинея", "Парагвай", "Перу", "Польша", "Португалия", "Пуэрто-Рико", "Республика Корея", "Реюньон", "Руанда", "Румыния", "Сальвадор", "Самоа", "Сан-Марино", "Сан-Томе и Принсипи", "Саудовская Аравия", "Северная Македония", "Северные Марианские о-ва", "Сейшельские о-ва", "Сен-Бартелеми", "Сен-Мартен", "Сен-Пьер и Микелон", "Сенегал", "Сент-Винсент и Гренадины", "Сент-Китс и Невис", "Сент-Люсия", "Сербия", "Сингапур", "Синт-Мартен", "Сирия", "Словакия", "Словения", "Соединенные Штаты", "Соломоновы о-ва", "Сомали", "Судан", "Суринам", "Сьерра-Леоне", "Таджикистан", "Таиланд", "Тайвань", "Танзания", "Тёркс и Кайкос", "Того", "Токелау", "Тонга", "Тринидад и Тобаго", "Тувалу", "Тунис", "Туркменистан", "Уганда", "Узбекистан", "Уоллис и Футуна", "Уругвай", "Фарерские о-ва", "Фиджи", "Филиппины", "Финляндия", "Фолклендские (Мальвинские) о-ва", "Франция", "Французская Гвиана", "Французская Полинезия", "Французские Южные территории", "Хорватия", "Центрально-Африканская Республика", "Чад", "Черногория", "Чехия", "Чили", "Швейцария", "Швеция", "Шпицберген и Ян-Майен", "Шри-Ланка", "Эквадор", "Экваториальная Гвинея", "Эритрея", "Эсватини", "Эстония", "Эфиопия", "Южно-Африканская Республика", "Южный Судан", "Ямайка", "Япония"];
+  var NIE_LET='TRWAGMYFPDXBNJZSQVHLCKE';
+  var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var FILLED=/\S/;
 
-  // Поля вкладки «Данные клиентов» — в том же порядке, что в таблице клиентки.
+  // Поля вкладки «Данные клиентов» — в порядке таблицы клиентки (номер дела показывается отдельно, он автоматический).
   var FIELDS=[
-    {k:'client_no',l:'№',t:'text'},
-    {k:'first_name',l:'Имя',t:'text',req:true},
-    {k:'last_name',l:'Фамилия',t:'text',req:true},
-    {k:'phone',l:'Телефон',t:'tel'},
-    {k:'phone_es',l:'Телефон испанский',t:'tel'},
-    {k:'passport_no',l:'Паспорт',t:'text'},
+    {k:'first_name',l:'Имя',t:'text',req:true,up:true},
+    {k:'last_name',l:'Фамилия',t:'text',req:true,up:true},
+    {k:'phone',l:'Телефон',t:'tel',pre:'+'},
+    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34 '},
+    {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date'},
-    {k:'nie',l:'NIE',t:'text'},
+    {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
     {k:'address',l:'Адрес',t:'text',full:true},
-    {k:'email',l:'E-mail',t:'email'},
-    {k:'country',l:'Страна',t:'text',list:'countries'},
-    {k:'people_count',l:'Кол-во чел',t:'number'},
-    {k:'children_count',l:'Детей',t:'number'},
+    {k:'email',l:'E-mail',t:'text',kind:'email'},
+    {k:'country',l:'Страна',kind:'country'},
+    {k:'people_count',l:'Кол-во чел',t:'number',main:true},
+    {k:'children_count',l:'Детей',t:'number',main:true},
     {k:'bank_account',l:'Номер счёта',t:'text'},
-    {k:'mother',l:'Мама',t:'text'},
-    {k:'father',l:'Папа',t:'text'},
-    {k:'birth_place',l:'Место рождения',t:'text'}
+    {k:'mother',l:'Мама',t:'text',up:true},
+    {k:'father',l:'Папа',t:'text',up:true},
+    {k:'birth_place',l:'Место рождения',t:'text',up:true}
   ];
+  var F={};FIELDS.forEach(function(f){F[f.k]=f});
 
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show')},3200)}
+  function norm(v){return v==null?'':String(v)}
+  function clone(o){var r={};for(var k in o)r[k]=o[k];return r}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show')},3400)}
 
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
-  var clients=[],selId=null,draft=null,saved=null,busy=false,delArmed=false;
+  // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
+  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},busy=false,delArm=null;
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -206,150 +217,299 @@ button,input,select,textarea{font:inherit;color:inherit}
     });
   });
   $('outBtn').addEventListener('click',function(){
-    if(isDirty()&&!confirmLoss())return;
-    sb.auth.signOut().then(function(){clients=[];selId=null;draft=saved=null;showLogin('')});
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    sb.auth.signOut().then(function(){clients=[];selCase=null;rows={};saved={};drafts={};showLogin('')});
   });
-  function confirmLoss(){toast('Сначала сохраните или отмените изменения');return false}
 
-  /* ---------- данные ---------- */
-  function start(){
-    showApp();
-    sb.from(TABLE).select('*').order('last_name').order('first_name').then(function(r){
-      if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return}
-      clients=r.data||[];
-      if(!clients.length)selId=null;
-      else if(!clients.some(function(c){return c.id===selId}))selId=clients[0].id;
-      select(selId,true);
+  /* ---------- вспомогательное ---------- */
+  // Телефон: префикс (+ или +34 ) всегда в поле, остальное — цифры, пробелы, дефисы, скобки.
+  function cleanPhone(v){return v.replace(/[^\d\s()\-]/g,'')}
+  function fixPre(v,pre){
+    v=norm(v);
+    var p=pre.trim(),rest;
+    if(v.indexOf(p)===0)rest=v.slice(p.length);else rest=v.replace(/^\+/,'');
+    return pre+cleanPhone(rest).replace(/^\s+/,'');
+  }
+  function blank(){var d={};FIELDS.forEach(function(f){d[f.k]=f.pre||''});return d}
+  function fromRow(r){
+    var d={};
+    FIELDS.forEach(function(f){var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
+    return d;
+  }
+  function nameOf(c){return (norm(c.first_name)+' '+norm(c.last_name)).trim()}
+
+  function nieCheck(v){
+    var m=/^([XYZ])(\d{7})([A-Z])$/.exec(v);
+    if(!m)return 'Формат: буква X, Y или Z, 7 цифр и буква';
+    var n=parseInt({X:'0',Y:'1',Z:'2'}[m[1]]+m[2],10),L=NIE_LET.charAt(n%23);
+    return m[3]===L?'':'Неверная контрольная буква, должна быть '+L;
+  }
+  function errOf(f,v){
+    v=norm(v).trim();
+    if(f.req&&!FILLED.test(v))return 'Обязательное поле';
+    if(f.kind==='nie'&&v)return nieCheck(v);
+    if(f.kind==='email'&&v&&!EMAIL.test(v))return 'Проверьте формат e-mail';
+    return '';
+  }
+  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'}
+  function neutralHint(f){return f.kind==='nie'?'Формат: X1234567L':'&nbsp;'}
+  function refreshHint(m,k){
+    var f=F[k];if(!hasHint(f)||!drafts[m])return;
+    var inp=document.querySelector('[data-m="'+m+'"][data-f="'+k+'"]'),h=document.querySelector('[data-hm="'+m+'"][data-hk="'+k+'"]');
+    if(!inp||!h)return;
+    var v=norm(drafts[m][k]).trim(),err=errOf(f,v);
+    var show=err&&(touched[m+':'+k]||(f.kind==='nie'&&v.length>=9));
+    inp.classList.toggle('bad',!!show);h.classList.toggle('bad',!!show);
+    h.innerHTML=show?esc(err):neutralHint(f);
+  }
+
+  /* ---------- загрузка ---------- */
+  function load(){
+    return sb.from(TABLE).select('*').order('case_no').order('member_no').then(function(r){
+      if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return false}
+      clients=r.data||[];return true;
     });
   }
-  function byId(id){for(var i=0;i<clients.length;i++)if(clients[i].id===id)return clients[i];return null}
-  function nameOf(c){return (c.first_name+' '+c.last_name).trim()}
-  function cmp(a,b){return a.last_name.localeCompare(b.last_name,'ru')||a.first_name.localeCompare(b.first_name,'ru')}
-
-  function isDirty(){
-    if(!draft||!saved)return false;
-    for(var i=0;i<FIELDS.length;i++){var k=FIELDS[i].k;if(norm(draft[k])!==norm(saved[k]))return true}
-    return false;
+  function start(){
+    showApp();
+    load().then(function(ok){
+      if(!ok)return;
+      if(selCase==null||!clients.some(function(c){return c.case_no===selCase}))selCase=clients.length?clients[0].case_no:null;
+      openCase(selCase,0,true);
+    });
   }
-  function norm(v){return v==null?'':String(v)}
-  function cloneRow(c){var o={};FIELDS.forEach(function(f){o[f.k]=c[f.k]==null?'':String(c[f.k])});return o}
-
-  function select(id,force){
-    if(!force&&isDirty()){confirmLoss();return}
-    selId=id;delArmed=false;
-    var c=id!=null?byId(id):null;
-    saved=c?cloneRow(c):null;draft=c?cloneRow(c):null;
-    renderList();renderCard();updateBar();
-    document.body.setAttribute('data-mv',c?'card':'list');
+  function reload(cn,m){
+    return load().then(function(ok){
+      if(!ok)return;
+      if(cn==null||!clients.some(function(c){return c.case_no===cn}))cn=clients.length?clients[0].case_no:null;
+      openCase(cn,m||0,true);
+    });
   }
+  function openCase(cn,m,force){
+    if(!force&&isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    selCase=cn;focusM=m||0;rows={};saved={};drafts={};initial={};touched={};delArm=null;
+    clients.forEach(function(c){
+      if(c.case_no===cn){rows[c.member_no]=c;saved[c.member_no]=fromRow(c);drafts[c.member_no]=clone(saved[c.member_no])}
+    });
+    renderList();renderCard();
+    document.body.setAttribute('data-mv',rows[0]?'card':'list');
+    if(focusM)showBox(focusM);
+  }
+  function showBox(m){var el=document.querySelector('[data-box="'+m+'"]');if(el)el.scrollIntoView({block:'start'})}
 
-  /* ---------- список ---------- */
+  /* ---------- состав семьи ---------- */
+  function extras(){
+    var d=drafts[0];if(!d)return 0;
+    var p=parseInt(d.people_count,10)||1,c=parseInt(d.children_count,10)||0;
+    return Math.min(Math.max(p-1,c),MAXP-1);
+  }
+  function visibleNos(){
+    if(!drafts[0])return [];
+    var s={0:1},i,n=extras();
+    for(i=1;i<=n;i++)s[i]=1;
+    Object.keys(rows).forEach(function(k){s[k]=1});
+    return Object.keys(s).map(Number).sort(function(a,b){return a-b});
+  }
+  function formDirty(m){
+    var d=drafts[m],base=saved[m]||initial[m];
+    if(!d||!base)return false;
+    return FIELDS.some(function(f){return !(f.main&&m>0)&&norm(d[f.k])!==norm(base[f.k])});
+  }
+  function isDirty(){return visibleNos().some(formDirty)}
+
+  /* ---------- список слева ---------- */
   function renderList(){
     $('stat').textContent=clients.length?('Клиентов: '+clients.length):'';
     if(!clients.length){$('list').innerHTML='<div class="empty">Клиентов пока нет. Нажмите «+ Новый клиент».</div>';return}
     $('list').innerHTML=clients.map(function(c){
-      return '<button class="item'+(c.id===selId?' active':'')+'" type="button" data-id="'+c.id+'"><span class="nm">'+esc(nameOf(c))+'</span></button>';
+      var on=c.case_no===selCase&&c.member_no===focusM;
+      return '<button class="item'+(on?' active':'')+'" type="button" data-cn="'+c.case_no+'" data-mm="'+c.member_no+'"><span class="num">'+c.case_no+'.'+c.member_no+'</span><span class="nm">'+esc(nameOf(c))+'</span></button>';
     }).join('');
   }
   $('list').addEventListener('click',function(e){
     var b=e.target.closest('.item');if(!b)return;
-    var id=Number(b.getAttribute('data-id'));
-    if(id===selId){document.body.setAttribute('data-mv','card');return}
-    select(id);
+    var cn=Number(b.getAttribute('data-cn')),m=Number(b.getAttribute('data-mm'));
+    if(cn===selCase){focusM=m;renderList();document.body.setAttribute('data-mv','card');if(m)showBox(m);else $('main').scrollTop=0;return}
+    openCase(cn,m);
   });
   $('mList').addEventListener('click',function(){
     document.body.setAttribute('data-mv',document.body.getAttribute('data-mv')==='list'?'card':'list');
   });
 
   /* ---------- карточка ---------- */
-  function fieldHtml(f){
-    var v=draft[f.k];
-    var attrs=' class="inl" data-f="'+f.k+'" type="'+f.t+'" value="'+esc(v)+'"';
-    if(f.t==='number')attrs+=' min="0" step="1" inputmode="numeric"';
-    if(f.list)attrs+=' list="'+f.list+'"';
-    if(f.req)attrs+=' autocomplete="off" autocapitalize="characters" spellcheck="false"';
-    var hint=f.req?'<span class="hint" data-h="'+f.k+'">&nbsp;</span>':'';
-    return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+'<input'+attrs+'>'+hint+'</label>';
+  function fieldHtml(f,m,v){
+    var a=' data-m="'+m+'" data-f="'+f.k+'"',inp;
+    if(f.kind==='country'){
+      var o='<option value="">—</option>',found=!v;
+      COUNTRIES.forEach(function(c){if(c===v)found=true;o+='<option'+(c===v?' selected':'')+'>'+esc(c)+'</option>'});
+      if(!found)o+='<option selected>'+esc(v)+'</option>';
+      inp='<select class="inl"'+a+'>'+o+'</select>';
+    }else{
+      var at=' class="inl"'+a+' type="'+(f.t==='number'||f.t==='date'?f.t:'text')+'" value="'+esc(v)+'" autocomplete="off"';
+      if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
+      if(f.t==='tel')at+=' inputmode="tel"';
+      if(f.up)at+=' autocapitalize="characters" spellcheck="false"';
+      if(f.kind==='email')at+=' inputmode="email" autocapitalize="none" spellcheck="false"';
+      inp='<input'+at+'>';
+    }
+    var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f)+'</span>':'';
+    return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+inp+hint+'</label>';
+  }
+  function formHtml(m){
+    var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
+    var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
+      +(!isMain&&saved[m]?'<button class="btn small danger" type="button" data-del="'+m+'">Удалить</button>':'')+'</div><div class="g2">';
+    h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
+    FIELDS.forEach(function(f){if(f.main&&!isMain)return;h+=fieldHtml(f,m,d[f.k])});
+    return h+'</div></section>';
   }
   function renderCard(){
     var m=$('main');
-    if(!draft){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';return}
-    m.innerHTML='<h1 class="client-title" id="ctitle">'+esc(nameOf(byId(selId)))+'</h1>'
-      +'<section class="box"><h4>Данные клиентов</h4><div class="g2">'+FIELDS.map(fieldHtml).join('')+'</div></section>'
-      +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">Удалить клиента</button></div>';
-    FIELDS.forEach(function(f){if(f.req)checkReq(f.k)});
+    if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
+    var n=Object.keys(rows).length-1;
+    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+      +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
+    renderMembers();
   }
-  function checkReq(k){
-    var inp=document.querySelector('[data-f="'+k+'"]'),h=document.querySelector('[data-h="'+k+'"]');
-    if(!inp)return true;
-    var ok=FILLED.test(norm(draft[k]));
-    inp.classList.toggle('bad',!ok);
-    if(h){h.classList.toggle('bad',!ok);h.textContent=ok?'\u00a0':'Обязательное поле'}
-    return ok;
+  // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
+  function renderMembers(){
+    var box=$('members');if(!box||!drafts[0])return;
+    var nos=visibleNos().filter(function(n){return n>0});
+    Object.keys(drafts).forEach(function(k){k=+k;if(k>0&&!saved[k]&&nos.indexOf(k)<0){delete drafts[k];delete initial[k]}});
+    nos.forEach(function(n){
+      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.address=drafts[0].address;drafts[n]=d;initial[n]=clone(d)}
+    });
+    box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
+    updateBar();
   }
-  function allValid(){return FIELDS.every(function(f){return !f.req||FILLED.test(norm(draft[f.k]))})}
   function updateBar(){
     var d=isDirty();
     $('savebar').hidden=!d;$('tabDot').hidden=!d;
-    $('saveBtn').disabled=busy||!allValid();
+    $('saveBtn').disabled=busy;
+  }
+  function enforceCounts(){
+    var d=drafts[0],p=parseInt(d.people_count,10),c=parseInt(d.children_count,10);
+    if(isNaN(p)||p<1)p=1;
+    if(isNaN(c)||c<0)c=0;
+    if(c>MAXP-1)c=MAXP-1;
+    if(p<c+1)p=c+1;
+    if(p>MAXP)p=MAXP;
+    d.people_count=String(p);d.children_count=String(c);
+    var ip=document.querySelector('[data-m="0"][data-f="people_count"]'),ic=document.querySelector('[data-m="0"][data-f="children_count"]');
+    if(ip)ip.value=d.people_count;
+    if(ic)ic.value=d.children_count;
+    renderMembers();
+  }
+  function sync(el){
+    var k=el.getAttribute('data-f');if(!k||!drafts[0])return false;
+    var m=Number(el.getAttribute('data-m')),f=F[k],d=drafts[m];if(!d)return false;
+    var v=el.value;
+    if(f.up){
+      var up=v.toUpperCase();
+      if(up!==v){var p=el.selectionStart;el.value=up;v=up;try{el.setSelectionRange(p,p)}catch(_){}}
+    }
+    if(f.pre){
+      var nv=fixPre(v,f.pre);
+      if(nv!==v){el.value=nv;v=nv;try{el.setSelectionRange(nv.length,nv.length)}catch(_){}}
+    }
+    d[k]=v;
+    refreshHint(m,k);
+    return true;
   }
   $('main').addEventListener('input',function(e){
-    var k=e.target.getAttribute('data-f');if(!k||!draft)return;
-    var f=FIELDS.filter(function(x){return x.k===k})[0];
-    if(f.req){var p=e.target.selectionStart;e.target.value=e.target.value.toUpperCase();try{e.target.setSelectionRange(p,p)}catch(_){}}
-    draft[k]=e.target.value;
-    if(f.req)checkReq(k);
+    if(!sync(e.target))return;
+    var k=e.target.getAttribute('data-f');
+    if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))renderMembers();
     updateBar();
   });
-  $('main').addEventListener('click',function(e){
-    if(e.target.id!=='delBtn')return;
-    var b=e.target;
-    if(!delArmed){delArmed=true;b.textContent='Точно удалить? Нажмите ещё раз';setTimeout(function(){if(b.isConnected){delArmed=false;b.textContent='Удалить клиента'}},4000);return}
-    b.disabled=true;
-    sb.from(TABLE).delete().eq('id',selId).then(function(r){
-      if(r.error){b.disabled=false;toast(errText(r.error));return}
-      clients=clients.filter(function(c){return c.id!==selId});
-      toast('Клиент удалён');
-      select(clients.length?clients[0].id:null,true);
-      document.body.setAttribute('data-mv','list');
-    });
+  $('main').addEventListener('change',function(e){
+    if(!sync(e.target))return;
+    var k=e.target.getAttribute('data-f');
+    if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))enforceCounts();
+    updateBar();
   });
-  $('cancelBtn').addEventListener('click',function(){draft=cloneRow(byId(selId));saved=cloneRow(byId(selId));renderCard();updateBar()});
+  $('main').addEventListener('focusout',function(e){
+    var k=e.target.getAttribute('data-f');if(!k)return;
+    var m=Number(e.target.getAttribute('data-m'));
+    touched[m+':'+k]=1;refreshHint(m,k);
+  });
+  $('main').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
+    var m=b.id==='delBtn'?0:Number(b.getAttribute('data-del'));
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    if(delArm!==m){
+      delArm=m;b.setAttribute('data-t',b.textContent);b.textContent='Точно удалить? Нажмите ещё раз';
+      setTimeout(function(){if(delArm===m&&b.isConnected){delArm=null;b.textContent=b.getAttribute('data-t')}},4000);
+      return;
+    }
+    b.disabled=true;delArm=null;
+    if(m===0){
+      sb.from(TABLE).delete().eq('case_no',selCase).then(function(r){
+        if(r.error){b.disabled=false;toast(errText(r.error));return}
+        toast('Удалено');reload(null,0);
+        document.body.setAttribute('data-mv','list');
+      });
+    }else{
+      var p=parseInt(saved[0].people_count,10)||1,c=parseInt(saved[0].children_count,10)||0,np=Math.max(1,p-1);
+      sb.from(TABLE).delete().eq('id',rows[m].id).then(function(r){
+        if(r.error){b.disabled=false;toast(errText(r.error));return}
+        return sb.from(TABLE).update({people_count:np,children_count:Math.min(c,np-1)}).eq('id',rows[0].id).then(function(){
+          toast('Член семьи удалён');return reload(selCase,0);
+        });
+      });
+    }
+  });
+  $('cancelBtn').addEventListener('click',function(){openCase(selCase,focusM,true)});
   $('saveBtn').addEventListener('click',save);
 
+  /* ---------- сохранение ---------- */
   function errText(e){
     if(e&&e.code==='42501')return 'Нет доступа: этот пользователь не добавлен в сотрудники';
-    if(e&&e.code==='23514')return 'Имя и фамилия не могут быть пустыми';
+    if(e&&e.code==='23505')return 'Такой номер уже существует, обновите страницу';
+    if(e&&e.code==='23514')return 'Проверьте поля: имя и фамилия не могут быть пустыми';
     return 'Ошибка: '+(e&&e.message||'не удалось сохранить');
   }
-  function payload(){
-    var o={};
+  function payloadOf(m){
+    var d=drafts[m],o={};
     FIELDS.forEach(function(f){
-      var v=norm(draft[f.k]).trim();
-      if(f.req)v=v.replace(/\s+/g,' ').toUpperCase();
-      if(f.t==='number')o[f.k]=v===''?null:parseInt(v,10);
-      else o[f.k]=v===''?null:v;
+      if(f.main){
+        if(m>0){o[f.k]=null;return}
+        var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
+      }
+      var v=norm(d[f.k]).trim();
+      if(f.up)v=v.toUpperCase();
+      if(f.req)v=v.replace(/\s+/g,' ');
+      if(f.pre){v=v.replace(/\s+/g,' ');if(v.replace(/\s/g,'')===f.pre.trim())v=''}
+      o[f.k]=v===''?null:v;
     });
     return o;
   }
+  function saveOne(m){
+    var p=payloadOf(m),q=saved[m]?sb.from(TABLE).update(p).eq('id',rows[m].id):sb.from(TABLE).insert(Object.assign({case_no:selCase,member_no:m},p));
+    return q.then(function(r){if(r.error)throw r.error});
+  }
   function save(){
-    if(busy||!draft||!allValid())return;
-    var p=payload();
-    if(p.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)){toast('Проверьте e-mail');return}
-    busy=true;updateBar();
-    sb.from(TABLE).update(p).eq('id',selId).select().single().then(function(r){
-      busy=false;
-      if(r.error){updateBar();toast(errText(r.error));return}
-      var i=clients.findIndex(function(c){return c.id===selId});clients[i]=r.data;
-      clients.sort(cmp);
-      draft=cloneRow(r.data);saved=cloneRow(r.data);
-      renderList();renderCard();updateBar();toast('Сохранено');
+    if(busy||!drafts[0])return;
+    var nos=visibleNos().filter(formDirty);
+    if(!nos.length)return;
+    var bad=false;
+    nos.forEach(function(m){
+      FIELDS.forEach(function(f){
+        if(f.main&&m>0)return;
+        if(errOf(f,drafts[m][f.k])){bad=true;touched[m+':'+f.k]=1;refreshHint(m,f.k)}
+      });
     });
+    if(bad){toast('Проверьте выделенные поля');return}
+    busy=true;updateBar();
+    var chain=Promise.resolve();
+    nos.forEach(function(m){chain=chain.then(function(){return saveOne(m)})});
+    chain.then(function(){toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;return reload(selCase,focusM)});
   }
 
   /* ---------- новый клиент ---------- */
   $('addBtn').addEventListener('click',function(){
-    if(isDirty()){confirmLoss();return}
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
     var nb=$('newBox');
     if(!nb.hidden){nb.hidden=true;return}
     nb.innerHTML='<div class="newrow"><label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
@@ -358,7 +518,7 @@ button,input,select,textarea{font:inherit;color:inherit}
       +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
     nb.hidden=false;$('nFirst').focus();
   });
-    $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
+  $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
   $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
   $('newBox').addEventListener('click',function(e){
     if(e.target.id==='nNo')$('newBox').hidden=true;
@@ -368,11 +528,10 @@ button,input,select,textarea{font:inherit;color:inherit}
     var l=$('nLast').value.trim().replace(/\s+/g,' ').toUpperCase(),f=$('nFirst').value.trim().replace(/\s+/g,' ').toUpperCase();
     if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и имя, и фамилию';$('nHint').className='hint bad';return}
     $('nOk').disabled=true;
-    sb.from(TABLE).insert({last_name:l,first_name:f}).select().single().then(function(r){
+    sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select().single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
-      clients.push(r.data);clients.sort(cmp);
-      $('newBox').hidden=true;select(r.data.id,true);toast('Клиент создан');
+      $('newBox').hidden=true;toast('Клиент создан');reload(r.data.case_no,0);
     });
   }
 
