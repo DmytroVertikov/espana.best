@@ -16,6 +16,7 @@
   --crit:#b3261e; --crit-soft:#fbe7e5;
   --warn:#8a5a00; --warn-soft:#fbefd2;
   --tb-violet:#F1EEFA; --ta-violet:#7B68C9;
+  --scan:#c2410c; --scan-ink:#ffffff;
   --font:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme: dark){
@@ -26,6 +27,7 @@
     --crit:#ff8c84; --crit-soft:#3a1f1d;
     --warn:#f0c36a; --warn-soft:#3a2f14;
     --tb-violet:#262238; --ta-violet:#a897ee;
+    --scan:#f4a259; --scan-ink:#1b1206;
   }
 }
 *{box-sizing:border-box}
@@ -130,13 +132,15 @@ select.inl{appearance:auto}
 .dbg pre{white-space:pre-wrap;word-break:break-all;margin:4px 0 0;user-select:all}
 
 /* Кнопка скана внутри блока создания клиента */
-.newrow .scanbtn{width:100%;margin-bottom:10px;background:var(--surface)}
+.newrow .scanbtn{width:100%;margin-bottom:10px}
+.btn.scan{background:var(--scan);color:var(--scan-ink);border:0}
+.btn.scan:disabled{opacity:.55}
 .npv{margin:0 auto 10px}
 
 /* Сетка карточки: 10 колонок. «Кол-во чел» и «Детей» — по одной колонке (крупные цифры), «Номер счёта» — четыре.
    У члена семьи этих двух полей нет, и «Номер счёта» встаёт на их место (сдвигается влево). Узкий экран — прежняя автосетка. */
 .scroll{container-type:inline-size}
-@container (min-width:1150px){
+@container (min-width:760px){
   .g2{grid-template-columns:repeat(10,minmax(0,1fr))}
   .g2>label{grid-column:span 2}
   .g2>label.full{grid-column:1/-1}
@@ -144,7 +148,13 @@ select.inl{appearance:auto}
   .g2>label.acc{grid-column:span 4}
   .g2>label.brk{grid-column:1/span 2}
 }
-.inl.big{font-size:20px;font-weight:600;padding:4px 9px;line-height:1.3}
+@container (min-width:760px) and (max-width:1100px){
+  .g2>label{font-size:12px;white-space:nowrap}
+  .g2>label .hint{white-space:normal}
+}
+.inl.big{font-size:20px;font-weight:600;padding:4px 9px;line-height:1.3;-moz-appearance:textfield}
+.inl.big::-webkit-outer-spin-button,.inl.big::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.g2>label.cnt{font-size:12px;white-space:nowrap}
 
 /* Члены семьи: заголовок с именем над карточкой, кнопка удаления под ней */
 .mwrap{margin-top:8px}
@@ -225,6 +235,6 @@ select.inl{appearance:auto}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=112075a0"></script>
-<script src="app.js?v=d9a0fce0"></script>
+<script src="app.js?v=bfd66d53"></script>
 </body>
 </html>
