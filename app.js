@@ -263,7 +263,7 @@
   function formHtml(m){
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
     var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
-      +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта</button>'
+      +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>'
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain))return;h+=fieldHtml(f,m,d[f.k])});
@@ -673,7 +673,7 @@
   function dropPending(){if(pending){URL.revokeObjectURL(pending.url);pending=null}}
   function showNew(){
     var nb=$('newBox');
-    nb.innerHTML='<div class="newrow"><button class="btn scan scanbtn" id="nScan" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере"'+(scanBusy?' disabled':'')+'>Скан паспорта</button>'
+    nb.innerHTML='<div class="newrow"><button class="btn scan scanbtn" id="nScan" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере"'+(scanBusy?' disabled':'')+'>Скан паспорта (TIE)</button>'
       +(pending?'<img class="npv" src="'+pending.url+'" alt="Скан паспорта" data-zoom="1">':'')
       +(pending?'<details class="dbg newdbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbgText(pending.p))+'</pre></details>':'')
       +'<label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
