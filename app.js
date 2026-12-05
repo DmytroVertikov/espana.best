@@ -424,12 +424,26 @@
     status('Загружаю модуль распознавания…');
     var best=null,worker=null,all=[];
     function key(p){return p.last_name+'|'+p.first_name}
+    // Согласование имён между проходами: лишние 1-3 буквы в начале или в конце (мусор по краю карты)
+    // не считаются отличием, берётся вариант, которого придерживается больше проходов.
+    function vote(list){
+      var best=null,bs=0;
+      list.forEach(function(x){
+        var sup=0;
+        list.forEach(function(y){
+          if(y===x||(y.length-x.length<=3&&y.length>x.length&&(y.slice(-x.length)===x||y.slice(0,x.length)===x)))sup++;
+        });
+        if(sup>bs||(sup===bs&&best&&x.length<best.length)){bs=sup;best=x}
+      });
+      return bs>=2?best:null;
+    }
     function agreed(){
-      var c={},k,top=null;
-      all.forEach(function(p){if(!p.last_name||!p.first_name)return;
-        if((p.last_name+' '+p.first_name).split(' ').some(function(t){return t.length<2}))return;
-        k=key(p);c[k]=(c[k]||0)+1;if(c[k]>=2&&!top)top=p});
-      return top;
+      var ok=all.filter(function(p){
+        return p.last_name&&p.first_name&&!(p.last_name+' '+p.first_name).split(' ').some(function(t){return t.length<2});
+      });
+      if(ok.length<2)return null;
+      var l=vote(ok.map(function(p){return p.last_name})),f=vote(ok.map(function(p){return p.first_name}));
+      return l&&f?{last_name:l,first_name:f}:null;
     }
     loadTess().then(function(T){
       return T.createWorker('eng',1,{logger:function(x){
@@ -459,6 +473,10 @@
       });
       // Имена в МЧЗ часто искажаются («<<» читается буквами). Если уверенности нет, читаем весь разворот
       // и сверяем с латинскими фамилией и именем в видимой части паспорта.
+      chain=chain.then(function(){
+        var a=agreed();
+        if(best&&a){best.last_name=a.last_name;best.first_name=a.first_name;best.namesSure=true}
+      });
       chain=chain.then(function(){
         if(!best||best.namesSure)return;
         var good=all.filter(function(q){return q.namesSure&&q.last_name&&q.first_name})[0];

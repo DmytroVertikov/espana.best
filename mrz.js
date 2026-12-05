@@ -92,6 +92,12 @@
         else if(MRZ_GH.indexOf(h.charAt(p))>=0&&MRZ_GH.indexOf(h.charAt(p+1))>=0&&p>2)
           seps.push({i:p,l:2,sc:h.charAt(p)===h.charAt(p+1)?3:1});
       }
+      // граница, прочитанная как «<L<», «<K<»: серия призрачных букв, в которой есть «<»
+      var rr=/[<SKCLEIX]{2,}/g,mm;
+      while((mm=rr.exec(h))){
+        if(mm.index<3||mm.index+mm[0].length>=h.length||mm[0].indexOf('<')<0)continue;
+        seps.push({i:mm.index,l:mm[0].length,sc:mm[0].split('<').length-1>=2?4:2});
+      }
       p=h.indexOf('<');if(p>2)seps.push({i:p,l:1,sc:0});
       // граница могла прочитаться одной буквой — пробуем, только если её подтвердят слова с видимой части
       if(hasV)for(p=3;p<h.length-1;p++)if(MRZ_GH.indexOf(h.charAt(p))>=0&&h.charAt(p)!=='<')seps.push({i:p,l:1,sc:-1});
