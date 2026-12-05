@@ -316,6 +316,8 @@ select.inl{appearance:auto}
   }
   function mrzLine2(x){
     var doc=x.slice(0,9),docCD=mrzDigits(x.charAt(9)),nat=mrzAlpha(x.slice(10,13));
+    // Украинский паспорт: номер из двух букв и шести цифр, остальное в OCR путается (0/O, 6/G, 1/I…)
+    if(nat==='UKR'&&/^[A-Z0-9]{8}<$/.test(doc))doc=mrzAlpha(doc.slice(0,2))+mrzDigits(doc.slice(2,8))+'<';
     var dob=mrzDigits(x.slice(13,19)),dobCD=mrzDigits(x.charAt(19));
     var exp=mrzDigits(x.slice(21,27)),expCD=mrzDigits(x.charAt(27));
     var ok={doc:mrzCheck(doc,docCD),dob:mrzCheck(dob,dobCD),exp:mrzCheck(exp,expCD)};
@@ -324,14 +326,63 @@ select.inl{appearance:auto}
     if(!/^[A-Z<]{3}$/.test(nat))score-=1;
     return {score:score,ok:ok,doc:doc.replace(/</g,''),nat:nat,dob:dob,exp:exp};
   }
-  function mrzLine1(x){
-    var s=x.slice(5).replace(/<+$/,''),i=s.indexOf('<<');
-    var sur=(i<0?s:s.slice(0,i)).replace(/</g,' ').replace(/\s+/g,' ').trim();
-    var giv=(i<0?'':s.slice(i+2)).replace(/</g,' ').replace(/\s+/g,' ').trim();
-    return {last:mrzAlpha(sur),first:mrzAlpha(giv),issuer:mrzAlpha(x.slice(2,5))};
+  // Имена. OCR часто читает «<» как S, K, C, L, E, I и теряет границу фамилии и имени
+  // («VERTIKOV<<DMYTRO<<<<<» превращается в «VERTIKOVSSDMYTROKCCCCLI»).
+  // V — слова, найденные OCR в видимой части паспорта (латинские фамилия и имя там написаны отдельно):
+  // они подтверждают, где граница и какие буквы лишние.
+  var MRZ_GH='<SKCLEIX';
+  function mrzTok(t){return t.split('<').filter(Boolean)}
+  function mrzNames(raw,V){
+    var has=function(w){return !!V&&w.length>=3&&V[w]===1};
+    var hasV=false,k;for(k in V||{}){hasV=true;break}
+    var m=raw.match(/[<KCLESIX0-9]+$/),run=m?m[0]:'',head=raw.slice(0,raw.length-run.length),heads=[];
+    k=run.indexOf('<');
+    var lim=k>=0?k:run.length,pref=k>=0?(k<=3?k:0):(run.length<4?run.length:0),n;
+    heads.push(head+run.slice(0,pref));
+    for(n=0;n<=Math.min(lim,8);n++)if(n!==pref)heads.push(head+run.slice(0,n));
+    var best=null;
+    heads.forEach(function(h){
+      var seps=[],p;
+      for(p=0;p<h.length-1;p++){
+        if(h.charAt(p)==='<'&&h.charAt(p+1)==='<')seps.push({i:p,l:2,sc:4});
+        else if(MRZ_GH.indexOf(h.charAt(p))>=0&&MRZ_GH.indexOf(h.charAt(p+1))>=0&&p>2)
+          seps.push({i:p,l:2,sc:h.charAt(p)===h.charAt(p+1)?3:1});
+      }
+      p=h.indexOf('<');if(p>2)seps.push({i:p,l:1,sc:0});
+      // граница могла прочитаться одной буквой — пробуем, только если её подтвердят слова с видимой части
+      if(hasV)for(p=3;p<h.length-1;p++)if(MRZ_GH.indexOf(h.charAt(p))>=0&&h.charAt(p)!=='<')seps.push({i:p,l:1,sc:-1});
+      seps.forEach(function(sp){
+        var sur=mrzTok(h.slice(0,sp.i)),giv=mrzTok(h.slice(sp.i+sp.l));
+        if(!sur.length||!giv.length)return;
+        // призрачные одиночные буквы в хвосте имён
+        while(giv.length>1&&/^[KCLX]+$/.test(giv[giv.length-1]))giv.pop();
+        var sc=sp.sc-Math.max(0,heads.indexOf(h))*0.1,sure=sp.sc>=4;
+        if(hasV){
+          var all=sur.concat(giv),hit=0;
+          all.forEach(function(t){if(has(t))hit++});
+          sc+=hit*3;
+          if(hit===all.length)sure=true;else sure=false;
+        }
+        if(!best||sc>best.sc)best={sc:sc,last:sur.join(' '),first:giv.join(' '),sure:sure};
+      });
+    });
+    if(!best){
+      var all=mrzTok(heads[0]||'');
+      best={sc:-9,last:all[0]||'',first:all.slice(1).join(' '),sure:false};
+    }
+    return best;
+  }
+  function mrzLine1(x,V){
+    var n=mrzNames(mrzAlpha(x.slice(5)),V);
+    return {last:n.last,first:n.first,sure:n.sure,issuer:mrzAlpha(x.slice(2,5))};
   }
   // Возвращает null, если МЧЗ не найдена; иначе поля и признаки проверки контрольных цифр.
-  function parseMRZ(text){
+  function parseMRZ(text,visual){
+    var V={};
+    String(visual||'').toUpperCase().split(/\r?\n/).forEach(function(l){
+      if(l.indexOf('<')>=0)return;
+      l.split(/[^A-Z]+/).forEach(function(w){if(w.length>=3)V[w]=1});
+    });
     var lines=String(text||'').toUpperCase().split(/\r?\n/)
       .map(function(l){return mrzFill(l.replace(/[^A-Z0-9<]/g,''))})
       .filter(function(l){return l.length>=20&&l.length<=52});
@@ -350,16 +401,16 @@ select.inl{appearance:auto}
         if(i>0)src.push(lines[i-1]);
         for(k=0;k<lines.length;k++)if(k!==i&&k!==i-1)src.push(lines[k]);
         src.forEach(function(sl){
-          mrzFit(sl).forEach(function(c1){
-            var t=c1.s,sc=(t.charAt(0)==='P'?2:0)+(t.indexOf('<<')>0?2:0)+(/^[A-Z<]{3}$/.test(mrzAlpha(t.slice(2,5)))?1:0)-c1.e;
-            if(sc>l1score){l1score=sc;l1=t}
-          });
+          // строку имён не выравниваем по длине: хвост всё равно отбрасывается
+          var t=sl,sc=(t.charAt(0)==='P'?2:0)+(t.indexOf('<<')>0?2:0)+(/^[A-Z<]{3}$/.test(mrzAlpha(t.slice(2,5)))?1:0);
+          if(t.length>46)sc-=1;
+          if(sc>l1score){l1score=sc;l1=t}
         });
-        var n=(l1&&l1score>=3)?mrzLine1(l1):{last:'',first:'',issuer:''};
+        var n=(l1&&l1score>=3)?mrzLine1(l1,V):{last:'',first:'',issuer:'',sure:false};
         var iso=ISO3[p.nat]||ISO3[n.issuer]||'';
         var total=p.score*100+natScore*10+sexOk*5-e*3+Math.max(l1score,0);
         if(!best||total>best.total){
-          best={total:total,score:p.score,ok:p.ok,first_name:n.first,last_name:n.last,passport_no:p.doc,
+          best={total:total,score:p.score,ok:p.ok,first_name:n.first,last_name:n.last,passport_no:p.doc,namesSure:!!n.sure,src:text,
             passport_expires:mrzDate(p.exp,'exp'),birth_date:mrzDate(p.dob,'birth'),country:iso,nat:p.nat};
         }
       }
@@ -635,7 +686,19 @@ select.inl{appearance:auto}
           });
         });
       });
-      return chain.then(function(){try{bmp.close()}catch(_){}});
+      // Имена в МЧЗ часто искажаются («<<» читается буквами). Если уверенности нет, читаем весь разворот
+      // и сверяем с латинскими фамилией и именем в видимой части паспорта.
+      chain=chain.then(function(){
+        if(!best||best.namesSure)return;
+        status('Сверяю имя и фамилию…');
+        return worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ/ ',tessedit_pageseg_mode:'11'})
+          .then(function(){return worker.recognize(prepare(bmp,1))})
+          .then(function(r){
+            var p=parseMRZ(best.src,r&&r.data&&r.data.text);
+            if(p&&p.score>=best.score)best=p;
+          });
+      });
+      return chain.then(function(){try{bmp.close()}catch(_){}},function(e){try{bmp.close()}catch(_){}throw e});
     }).then(function(){
       return worker?worker.terminate():null;
     },function(e){
@@ -670,8 +733,8 @@ select.inl{appearance:auto}
       if(okFlag===false){warn[m+':'+k]=1;bad.push(label);
         var el=document.querySelector('[data-m="'+m+'"][data-f="'+k+'"]');if(el)el.classList.add('chk')}
     }
-    put('first_name',p.first_name,'имя');
-    put('last_name',p.last_name,'фамилия');
+    put('first_name',p.first_name,'имя',p.namesSure);
+    put('last_name',p.last_name,'фамилия',p.namesSure);
     put('passport_no',p.passport_no,'паспорт',p.ok.doc);
     put('passport_expires',p.passport_expires,'срок паспорта',p.ok.exp);
     put('birth_date',p.birth_date,'дата рождения',p.ok.dob);
