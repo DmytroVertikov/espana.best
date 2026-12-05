@@ -118,6 +118,15 @@ select.inl{appearance:auto}
 .g2 .hint{min-height:1.2em}
 .inl.chk{border-color:var(--warn);background:var(--warn-soft)}
 .toast{white-space:normal;text-align:center}
+.scanprev{margin:0 0 12px;padding:8px;border:1px dashed var(--line,#cfd3e3);border-radius:10px;background:#fff}
+.scanprev .sph{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px;color:var(--muted)}
+.scanprev .sph span{flex:1}
+.scanprev img{display:block;max-width:100%;max-height:320px;margin:0 auto;border-radius:6px;cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:60;background:rgba(15,18,30,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+#zoom[hidden]{display:none}
+#zoom img{max-width:100%;max-height:100%;border-radius:6px}
+.dbg{font-size:12px;color:var(--muted);margin:0 0 8px}
+.dbg pre{white-space:pre-wrap;word-break:break-all;margin:4px 0 0;user-select:all}
 </style>
 </head>
 <body data-mv="list">
@@ -207,7 +216,7 @@ select.inl{appearance:auto}
 
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
   // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
-  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delArm=null,scanM=0,scanBusy=false,prev={};
+  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delArm=null,scanM=0,scanBusy=false,prev={},dbg={};
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -332,6 +341,13 @@ select.inl{appearance:auto}
   // V — слова, найденные OCR в видимой части паспорта (латинские фамилия и имя там написаны отдельно):
   // они подтверждают, где граница и какие буквы лишние.
   var MRZ_GH='<SKCLEIX';
+  function mrzNear(a,b){
+    if(a===b)return true;
+    var i=0,j=a.length-1,k=b.length-1;
+    while(i<a.length&&i<b.length&&a.charAt(i)===b.charAt(i))i++;
+    while(j>=i&&k>=i&&a.charAt(j)===b.charAt(k)){j--;k--}
+    return Math.max(j-i+1,k-i+1)<=1;
+  }
   function mrzTok(t){return t.split('<').filter(Boolean)}
   function mrzNames(raw,V){
     var has=function(w){return !!V&&w.length>=3&&V[w]===1};
@@ -367,6 +383,8 @@ select.inl{appearance:auto}
             if(MRZ_GH.indexOf(t.charAt(t.length-1))>=0)c.push(t.slice(0,-1));
             if(c.length===2)c.push(t.slice(1,-1));
             for(var q=0;q<c.length;q++)if(has(c[q]))return c[q];
+            // слово на странице, отличающееся не более чем одной буквой (вставка, замена, пропуск)
+            if(t.length>=5)for(var w in V)if(w.length>=4&&Math.abs(w.length-t.length)<=1&&mrzNear(w,t))return w;
             return t;
           };
           sur=sur.map(fix);giv=giv.map(fix);
@@ -422,7 +440,7 @@ select.inl{appearance:auto}
         var iso=ISO3[p.nat]||ISO3[n.issuer]||'';
         var total=p.score*100+natScore*10+sexOk*5-e*3+Math.max(l1score,0);
         if(!best||total>best.total){
-          best={total:total,score:p.score,ok:p.ok,first_name:n.first,last_name:n.last,passport_no:p.doc,namesSure:!!n.sure,src:text,
+          best={total:total,score:p.score,ok:p.ok,first_name:n.first,last_name:n.last,passport_no:p.doc,namesSure:!!n.sure,src:text,l1:l1,l2:x,vis:Object.keys(V).join(' '),
             passport_expires:mrzDate(p.exp,'exp'),birth_date:mrzDate(p.dob,'birth'),country:iso,nat:p.nat};
         }
       }
@@ -527,7 +545,7 @@ select.inl{appearance:auto}
   function prevHtml(m){
     if(!prev[m])return '';
     return '<div class="scanprev" data-prev="'+m+'"><div class="sph"><span>Скан для сверки. Он только на экране, нигде не сохраняется. Нажмите на картинку, чтобы увеличить.</span>'
-      +'<button class="btn small ghost" type="button" data-sclose="'+m+'">Скрыть</button></div><img src="'+prev[m]+'" alt="Скан паспорта" data-zoom="1"></div>';
+      +'<button class="btn small ghost" type="button" data-sclose="'+m+'">Скрыть</button></div>'+(dbg[m]?'<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>':'')+'<img src="'+prev[m]+'" alt="Скан паспорта" data-zoom="1"></div>';
   }
   function setPrev(m,file){
     if(prev[m])URL.revokeObjectURL(prev[m]);
@@ -762,6 +780,9 @@ select.inl{appearance:auto}
     return true;
   }
   function applyScan(m,p){
+    dbg[m]='МЧЗ, строка 1: '+(p.l1||'')+'\nМЧЗ, строка 2: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+    var pv=document.querySelector('[data-prev="'+m+'"]');
+    if(pv){var o=pv.querySelector('.dbg');if(o)o.remove();pv.querySelector('.sph').insertAdjacentHTML('afterend','<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>')}
     var got=[],bad=[];
     function put(k,v,label,okFlag){
       if(!v)return;
