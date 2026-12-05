@@ -389,9 +389,9 @@
     return Promise.reject(new Error('Браузер не поддерживает обработку изображений'));
   }
   function runScan(file,m){
-    if(scanBusy||!drafts[m])return;
+    if(scanBusy||(m>=0&&!drafts[m]))return;
     if(!/^image\//.test(file.type)){toast('Загрузите фото или скан паспорта в формате JPG или PNG');return}
-    setPrev(m,file);
+    if(m>=0)setPrev(m,file);
     scanBusy=true;setScanBtns(true);
     status('Загружаю модуль распознавания…');
     var best=null,worker=null,all=[];
@@ -449,6 +449,13 @@
     }).then(function(){
       if(!best){toast('Не нашёл строки с «<<<» внизу разворота паспорта. Сфотографируйте разворот целиком, ровно и без бликов.');return}
       best.passes=all.map(function(q){return q.l1}).join(' / ');
+      if(m<0){
+        dropPending();
+        pending={file:file,p:best,url:URL.createObjectURL(file)};
+        showNew();
+        toast('Распознано. Проверьте имя и фамилию и нажмите «Создать».');
+        return;
+      }
       applyScan(m,best);
     }).catch(function(e){
       toast(e&&e.message?e.message:'Не удалось распознать скан');
@@ -547,20 +554,40 @@
   }
 
   /* ---------- новый клиент ---------- */
-  $('addBtn').addEventListener('click',function(){
-    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+  var pending=null; // распознанный скан, ожидающий создания клиента: {file,p,url}
+  function dropPending(){if(pending){URL.revokeObjectURL(pending.url);pending=null}}
+  function showNew(){
     var nb=$('newBox');
-    if(!nb.hidden){nb.hidden=true;return}
-    nb.innerHTML='<div class="newrow"><label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+    nb.innerHTML=(pending?'<img class="npv" src="'+pending.url+'" alt="Скан паспорта" data-zoom="1">':'')
+      +'<div class="newrow"><label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<span class="hint" id="nHint">Имя и фамилия обязательны</span>'
       +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
-    nb.hidden=false;$('nFirst').focus();
+    nb.hidden=false;
+    if(pending){
+      $('nFirst').value=pending.p.first_name||'';$('nLast').value=pending.p.last_name||'';
+      var h=$('nHint');
+      if(pending.p.namesSure){h.textContent='Сверьте имя и фамилию со сканом. Остальные данные подставятся после создания.'}
+      else{h.textContent='Имя или фамилия могли распознаться неточно: сверьте со сканом. Остальные данные подставятся после создания.';h.className='hint bad';
+        $('nFirst').classList.add('chk');$('nLast').classList.add('chk')}
+    }
+    $('nFirst').focus();
+  }
+  $('addBtn').addEventListener('click',function(){
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    var nb=$('newBox');
+    if(!nb.hidden){nb.hidden=true;dropPending();return}
+    dropPending();showNew();
+  });
+  $('scanNew').addEventListener('click',function(){
+    if(scanBusy)return;
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    scanM=-1;$('scanFile').click();
   });
   $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
   $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
   $('newBox').addEventListener('click',function(e){
-    if(e.target.id==='nNo')$('newBox').hidden=true;
+    if(e.target.id==='nNo'){$('newBox').hidden=true;dropPending()}
     if(e.target.id==='nOk')create();
   });
   function create(){
@@ -570,7 +597,14 @@
     sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select().single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
-      $('newBox').hidden=true;toast('Клиент создан');reload(r.data.case_no,0);
+      var pend=pending;pending=null;
+      $('newBox').hidden=true;toast('Клиент создан');
+      reload(r.data.case_no,0).then(function(){
+        if(!pend)return;
+        // скан остаётся только на экране; имя и фамилию не трогаем, их уже ввели в форме создания
+        setPrev(0,pend.file);URL.revokeObjectURL(pend.url);
+        applyScan(0,Object.assign({},pend.p,{first_name:'',last_name:''}));
+      });
     });
   }
 

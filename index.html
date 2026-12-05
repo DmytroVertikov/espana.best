@@ -53,6 +53,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .newrow{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--accent-soft)}
 .newrow label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;margin-bottom:8px}
 .newrow input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.npv{display:block;max-width:calc(100% - 24px);max-height:150px;margin:10px auto 0;border-radius:6px;cursor:zoom-in;border:1px solid var(--line)}
 .newbtns{display:flex;gap:8px;margin-top:4px}
 .list{flex:1;overflow-y:auto}
 .item{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 14px;cursor:pointer}
@@ -154,6 +155,7 @@ select.inl{appearance:auto}
     <aside class="left" aria-label="Клиенты">
       <div class="lt">
         <button class="btn" id="addBtn" type="button">+ Новый клиент</button>
+        <button class="btn ghost" id="scanNew" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта</button>
       </div>
       <div id="newBox" hidden></div>
       <div class="list" id="list"></div>
@@ -177,6 +179,6 @@ select.inl{appearance:auto}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=2cfb895f"></script>
-<script src="app.js?v=82e20c0c"></script>
+<script src="app.js?v=f2b81091"></script>
 </body>
 </html>
