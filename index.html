@@ -374,6 +374,8 @@ select.inl{appearance:auto}
     var m=raw.match(/[<KCLESIX0-9]+$/),run=m?m[0]:'',head=raw.slice(0,raw.length-run.length),heads=[];
     k=run.indexOf('<');
     var lim=k>=0?k:run.length,pref=k>=0?(k<=3?k:0):(run.length<4?run.length:0),n;
+    // «ORKHANK<K<<<»: одиночная буква, за которой нет чистого заполнителя «<<», — призрак, а не часть имени
+    if(k===1&&run.slice(1,3)!=='<<')pref=0;
     heads.push(head+run.slice(0,pref));
     for(n=0;n<=Math.min(lim,8);n++)if(n!==pref)heads.push(head+run.slice(0,n));
     var best=null;
@@ -433,8 +435,10 @@ select.inl{appearance:auto}
       l.split(/[^A-Z]+/).forEach(function(w){if(w.length>=3)V[w]=1});
     });
     var lines=String(text||'').toUpperCase().split(/\r?\n/)
-      .map(function(l){return mrzFill(l.replace(/[^A-Z0-9<]/g,''))})
-      .filter(function(l){return l.length>=20&&l.length<=52});
+      .map(function(l){var r=l.replace(/[^A-Z0-9<]/g,'');return {f:mrzFill(r),r:r}})
+      .filter(function(o){return o.f.length>=20&&o.f.length<=52});
+    var raws=lines.map(function(o){return o.r});
+    lines=lines.map(function(o){return o.f});
     var best=null,i,j,k;
     for(i=0;i<lines.length;i++){
       if(lines[i].length<34)continue;
@@ -447,8 +451,8 @@ select.inl{appearance:auto}
         var sexOk='MFX<'.indexOf(x.charAt(20))>=0?1:0;
         // строка 1 — ближайшая выше строки 2 (или любая похожая на «P<XXX…<<…»)
         var l1=null,l1score=-1,src=[];
-        if(i>0)src.push(lines[i-1]);
-        for(k=0;k<lines.length;k++)if(k!==i&&k!==i-1)src.push(lines[k]);
+        if(i>0)src.push(raws[i-1]);
+        for(k=0;k<lines.length;k++)if(k!==i&&k!==i-1)src.push(raws[k]);
         src.forEach(function(sl){
           // строку имён не выравниваем по длине: хвост всё равно отбрасывается
           var t=sl,sc=(t.charAt(0)==='P'?2:0)+(t.indexOf('<<')>0?2:0)+(/^[A-Z<]{3}$/.test(mrzAlpha(t.slice(2,5)))?1:0);
@@ -745,7 +749,13 @@ select.inl{appearance:auto}
     setPrev(m,file);
     scanBusy=true;setScanBtns(true);
     status('Загружаю модуль распознавания…');
-    var best=null,worker=null;
+    var best=null,worker=null,all=[];
+    function key(p){return p.last_name+'|'+p.first_name}
+    function agreed(){
+      var c={},k,top=null;
+      all.forEach(function(p){if(!p.last_name||!p.first_name)return;k=key(p);c[k]=(c[k]||0)+1;if(c[k]>=2&&!top)top=p});
+      return top;
+    }
     loadTess().then(function(T){
       return T.createWorker('eng',1,{logger:function(x){
         if(x&&x.status==='recognizing text')status('Распознаю… '+Math.round(x.progress*100)+'%');
@@ -758,10 +768,12 @@ select.inl{appearance:auto}
       var chain=Promise.resolve();
       [0.3,0.5,1].forEach(function(frac){
         chain=chain.then(function(){
-          if(best&&best.score>=3)return;
+          if(best&&best.score>=3&&agreed())return;
           return worker.recognize(prepare(bmp,frac)).then(function(r){
             var p=parseMRZ(r&&r.data&&r.data.text);
-            if(p&&(!best||p.total>best.total))best=p;
+            if(!p)return;
+            all.push(p);
+            if(!best||p.total>best.total)best=p;
           });
         });
       });
@@ -777,6 +789,12 @@ select.inl{appearance:auto}
             if(p&&p.score>=best.score)best=p;
           });
       });
+      // Если видимая часть не помогла, но разные проходы распознавания дали одни и те же имена, берём их.
+      chain=chain.then(function(){
+        if(!best||best.namesSure)return;
+        var a=agreed();
+        if(a){best.last_name=a.last_name;best.first_name=a.first_name;best.namesSure=true}
+      });
       return chain.then(function(){try{bmp.close()}catch(_){}},function(e){try{bmp.close()}catch(_){}throw e});
     }).then(function(){
       return worker?worker.terminate():null;
@@ -785,6 +803,7 @@ select.inl{appearance:auto}
       throw e;
     }).then(function(){
       if(!best){toast('Не нашёл строки с «<<<» внизу разворота паспорта. Сфотографируйте разворот целиком, ровно и без бликов.');return}
+      best.passes=all.map(function(q){return q.l1}).join(' / ');
       applyScan(m,best);
     }).catch(function(e){
       toast(e&&e.message?e.message:'Не удалось распознать скан');
@@ -805,7 +824,7 @@ select.inl{appearance:auto}
     return true;
   }
   function applyScan(m,p){
-    dbg[m]='МЧЗ, строка 1: '+(p.l1||'')+'\nМЧЗ, строка 2: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+    dbg[m]='МЧЗ, строка 1: '+(p.l1||'')+(p.passes?'\nВсе проходы, строка 1: '+p.passes:'')+'\nМЧЗ, строка 2: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
     var pv=document.querySelector('[data-prev="'+m+'"]');
     if(pv){var o=pv.querySelector('.dbg');if(o)o.remove();pv.querySelector('.sph').insertAdjacentHTML('afterend','<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>')}
     var got=[],bad=[];
