@@ -20,10 +20,10 @@
     {k:'address',l:'Адрес',t:'text',full:true},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
     {k:'country',l:'Страна',kind:'country'},
-    {k:'people_count',l:'Кол-во чел',t:'number',main:true},
-    {k:'children_count',l:'Детей',t:'number',main:true},
-    {k:'bank_account',l:'Номер счёта',t:'text'},
-    {k:'mother',l:'Мама',t:'text',up:true},
+    {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
+    {k:'children_count',l:'Детей',t:'number',main:true,cls:'cnt',big:true},
+    {k:'bank_account',l:'Номер счёта',t:'text',cls:'acc'},
+    {k:'mother',l:'Мама',t:'text',up:true,cls:'brk'},
     {k:'father',l:'Папа',t:'text',up:true},
     {k:'birth_place',l:'Место рождения',t:'text',up:true}
   ];
@@ -37,7 +37,7 @@
 
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
   // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
-  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delArm=null,scanM=0,scanBusy=false,prev={},dbg={};
+  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},dbg={};
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -141,7 +141,7 @@
   function openCase(cn,m,force){
     if(!force&&isDirty()){toast('Сначала сохраните или отмените изменения');return}
     if(selCase!==cn)clearPrev();
-    selCase=cn;focusM=m||0;rows={};saved={};drafts={};initial={};touched={};warn={};delArm=null;
+    selCase=cn;focusM=m||0;rows={};saved={};drafts={};initial={};touched={};warn={};
     clients.forEach(function(c){
       if(c.case_no===cn){rows[c.member_no]=c;saved[c.member_no]=fromRow(c);drafts[c.member_no]=clone(saved[c.member_no])}
     });
@@ -149,7 +149,7 @@
     document.body.setAttribute('data-mv',rows[0]?'card':'list');
     if(focusM)showBox(focusM);
   }
-  function showBox(m){var el=document.querySelector('[data-box="'+m+'"]');if(el)el.scrollIntoView({block:'start'})}
+  function showBox(m){var el=document.querySelector('[data-wrap="'+m+'"]')||document.querySelector('[data-box="'+m+'"]');if(el)el.scrollIntoView({block:'start'})}
 
   /* ---------- состав семьи ---------- */
   function extras(){
@@ -175,9 +175,12 @@
   function renderList(){
     $('stat').textContent=clients.length?('Клиентов: '+clients.length):'';
     if(!clients.length){$('list').innerHTML='<div class="empty">Клиентов пока нет. Нажмите «+ Новый клиент».</div>';return}
-    $('list').innerHTML=clients.map(function(c){
+    var cnt={};
+    clients.forEach(function(c){cnt[c.case_no]=(cnt[c.case_no]||0)+1});
+    $('list').innerHTML=clients.map(function(c,i){
       var on=c.case_no===selCase&&c.member_no===focusM;
-      return '<button class="item'+(on?' active':'')+'" type="button" data-cn="'+c.case_no+'" data-mm="'+c.member_no+'"><span class="num">'+c.case_no+'.'+c.member_no+'</span><span class="nm">'+esc(nameOf(c))+'</span></button>';
+      var fam=cnt[c.case_no]>1,nx=clients[i+1],last=!nx||nx.case_no!==c.case_no;
+      return '<button class="item'+(fam?' fam':'')+(fam&&last?' flast':'')+(on?' active':'')+'" type="button" data-cn="'+c.case_no+'" data-mm="'+c.member_no+'"><span class="num">'+c.case_no+'.'+c.member_no+'</span><span class="nm">'+esc(nameOf(c))+'</span></button>';
     }).join('');
   }
   $('list').addEventListener('click',function(e){
@@ -199,7 +202,7 @@
       if(!found)o+='<option selected>'+esc(v)+'</option>';
       inp='<select class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+'>'+o+'</select>';
     }else{
-      var at=' class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
+      var at=' class="inl'+(f.big?' big':'')+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
       if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
       if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
       if(f.t==='tel')at+=' inputmode="tel"';
@@ -208,7 +211,8 @@
       inp='<input'+at+'>';
     }
     var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f)+'</span>':'';
-    return '<label'+(f.full?' class="full"':'')+'>'+esc(f.l)+inp+hint+'</label>';
+    var lc=((f.full?'full ':'')+(f.cls||'')).trim();
+    return '<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
   }
   // Скан для сверки: показывается только на экране (blob-адрес в памяти браузера), никуда не отправляется и не сохраняется.
   function prevHtml(m){
@@ -235,10 +239,14 @@
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
     var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
       +'<button class="btn small ghost" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта</button>'
-      +(!isMain&&saved[m]?'<button class="btn small danger" type="button" data-del="'+m+'">Удалить</button>':'')+'</div>'+prevHtml(m)+'<div class="g2">';
+      +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){if(f.main&&!isMain)return;h+=fieldHtml(f,m,d[f.k])});
-    return h+'</div></section>';
+    h+='</div></section>';
+    if(isMain)return h;
+    // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
+    return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
+      +(saved[m]?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')+'</div>';
   }
   function renderCard(){
     var m=$('main');
@@ -321,26 +329,46 @@
     if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));return}
     if(b.hasAttribute('data-scan')){scanM=Number(b.getAttribute('data-scan'));if(!scanBusy)$('scanFile').click();return}
     if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
-    var m=b.id==='delBtn'?0:Number(b.getAttribute('data-del'));
+    askDelete(b.id==='delBtn'?0:Number(b.getAttribute('data-del')));
+  });
+
+  /* ---------- удаление: всплывающее окно с предупреждением ---------- */
+  function askDelete(m){
     if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    if(delArm!==m){
-      delArm=m;b.setAttribute('data-t',b.textContent);b.textContent='Точно удалить? Нажмите ещё раз';
-      setTimeout(function(){if(delArm===m&&b.isConnected){delArm=null;b.textContent=b.getAttribute('data-t')}},4000);
-      return;
+    if(!rows[m])return;
+    var n=Object.keys(rows).length,nm=nameOf(rows[m]);
+    delM=m;
+    if(m===0){
+      $('cfTitle').textContent=n>1?'Удалить клиента и семью?':'Удалить клиента?';
+      $('cfText').textContent=(n>1?'Клиент '+nm+' и все члены семьи ('+n+' чел.) будут удалены':'Клиент '+nm+' будет удалён')+' вместе со всеми данными. Это действие нельзя будет отменить.';
+      $('cfYes').textContent=n>1?'Удалить клиента и семью':'Удалить клиента';
+    }else{
+      $('cfTitle').textContent='Удалить члена семьи?';
+      $('cfText').textContent='Член семьи '+nm+' (№ '+selCase+'.'+m+') будет удалён вместе со всеми данными. Это действие нельзя будет отменить.';
+      $('cfYes').textContent='Удалить члена семьи';
     }
-    b.disabled=true;delArm=null;
+    $('cfYes').disabled=false;
+    $('confirm').hidden=false;
+    $('cfNo').focus();
+  }
+  function closeConfirm(){$('confirm').hidden=true;delM=null}
+  $('cfNo').addEventListener('click',closeConfirm);
+  $('confirm').addEventListener('click',function(e){if(e.target.id==='confirm')closeConfirm()});
+  $('cfYes').addEventListener('click',function(){
+    var m=delM;if(m==null||!rows[m])return;
+    var b=$('cfYes');b.disabled=true;
     if(m===0){
       sb.from(TABLE).delete().eq('case_no',selCase).then(function(r){
-        if(r.error){b.disabled=false;toast(errText(r.error));return}
-        toast('Удалено');reload(null,0);
+        if(r.error){b.disabled=false;closeConfirm();toast(errText(r.error));return}
+        closeConfirm();toast('Удалено');reload(null,0);
         document.body.setAttribute('data-mv','list');
       });
     }else{
       var p=parseInt(saved[0].people_count,10)||1,c=parseInt(saved[0].children_count,10)||0,np=Math.max(1,p-1);
       sb.from(TABLE).delete().eq('id',rows[m].id).then(function(r){
-        if(r.error){b.disabled=false;toast(errText(r.error));return}
+        if(r.error){b.disabled=false;closeConfirm();toast(errText(r.error));return}
         return sb.from(TABLE).update({people_count:np,children_count:Math.min(c,np-1)}).eq('id',rows[0].id).then(function(){
-          toast('Член семьи удалён');return reload(selCase,0);
+          closeConfirm();toast('Член семьи удалён');return reload(selCase,0);
         });
       });
     }
@@ -509,7 +537,7 @@
     if(im){$('zoomImg').src=im.src;$('zoom').hidden=false;return}
     if(e.target.id==='zoom'||e.target.id==='zoomImg')closeZoom();
   });
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeZoom()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeZoom();if(!$('confirm').hidden)closeConfirm()}});
   $('scanFile').addEventListener('change',function(){
     var f=this.files&&this.files[0];this.value='';
     if(f)runScan(f,scanM);
@@ -564,8 +592,9 @@
   function dropPending(){if(pending){URL.revokeObjectURL(pending.url);pending=null}}
   function showNew(){
     var nb=$('newBox');
-    nb.innerHTML=(pending?'<img class="npv" src="'+pending.url+'" alt="Скан паспорта" data-zoom="1">':'')
-      +'<div class="newrow"><label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
+    nb.innerHTML='<div class="newrow"><button class="btn ghost scanbtn" id="nScan" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере"'+(scanBusy?' disabled':'')+'>Скан паспорта</button>'
+      +(pending?'<img class="npv" src="'+pending.url+'" alt="Скан паспорта" data-zoom="1">':'')
+      +'<label>Имя<input id="nFirst" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<label>Фамилия<input id="nLast" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>'
       +'<span class="hint" id="nHint">Имя и фамилия обязательны</span>'
       +'<div class="newbtns"><button class="btn" type="button" id="nOk">Создать</button><button class="btn ghost" type="button" id="nNo">Отмена</button></div></div>';
@@ -585,14 +614,14 @@
     if(!nb.hidden){nb.hidden=true;dropPending();return}
     dropPending();showNew();
   });
-  $('scanNew').addEventListener('click',function(){
-    if(scanBusy)return;
-    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    scanM=-1;$('scanFile').click();
-  });
   $('newBox').addEventListener('input',function(e){if(e.target.id==='nLast'||e.target.id==='nFirst')e.target.value=e.target.value.toUpperCase()});
   $('newBox').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create()}});
   $('newBox').addEventListener('click',function(e){
+    if(e.target.id==='nScan'){
+      if(scanBusy)return;
+      if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+      scanM=-1;$('scanFile').click();return;
+    }
     if(e.target.id==='nNo'){$('newBox').hidden=true;dropPending()}
     if(e.target.id==='nOk')create();
   });

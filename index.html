@@ -128,6 +128,43 @@ select.inl{appearance:auto}
 #zoom img{max-width:100%;max-height:100%;border-radius:6px}
 .dbg{font-size:12px;color:var(--muted);margin:0 0 8px}
 .dbg pre{white-space:pre-wrap;word-break:break-all;margin:4px 0 0;user-select:all}
+
+/* Кнопка скана внутри блока создания клиента */
+.newrow .scanbtn{width:100%;margin-bottom:10px;background:var(--surface)}
+.npv{margin:0 auto 10px}
+
+/* Сетка карточки: 10 колонок. «Кол-во чел» и «Детей» — по одной колонке (крупные цифры), «Номер счёта» — четыре.
+   У члена семьи этих двух полей нет, и «Номер счёта» встаёт на их место (сдвигается влево). Узкий экран — прежняя автосетка. */
+.scroll{container-type:inline-size}
+@container (min-width:1150px){
+  .g2{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .g2>label{grid-column:span 2}
+  .g2>label.full{grid-column:1/-1}
+  .g2>label.cnt{grid-column:span 1}
+  .g2>label.acc{grid-column:span 4}
+  .g2>label.brk{grid-column:1/span 2}
+}
+.inl.big{font-size:20px;font-weight:600;padding:4px 9px;line-height:1.3}
+
+/* Члены семьи: заголовок с именем над карточкой, кнопка удаления под ней */
+.mwrap{margin-top:8px}
+#members .box{margin-top:0}
+.client-title.mt{margin:22px 0 10px}
+.mdel{margin:-2px 0 18px}
+
+/* Семья в списке слева — отдельный оттенок */
+.item.fam{background:var(--tb-violet);box-shadow:inset 3px 0 0 var(--ta-violet);border-bottom-color:transparent}
+.item.fam.flast{border-bottom-color:var(--line)}
+.item.fam:hover{filter:brightness(.96)}
+.item.fam.active{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent);filter:none}
+
+/* Окно подтверждения удаления */
+.modal{position:fixed;inset:0;z-index:90;background:rgba(15,18,30,.55);display:grid;place-items:center;padding:16px}
+.mbox{width:min(440px,100%);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.mbox h3{margin:0 0 8px;font-size:18px}
+.mbox p{margin:0 0 18px;color:var(--ink);overflow-wrap:anywhere}
+.mbtns{display:flex;justify-content:flex-end;gap:8px}
+.btn.dangerfill{background:var(--crit);color:var(--accent-ink)}
 </style>
 </head>
 <body data-mv="list">
@@ -155,7 +192,6 @@ select.inl{appearance:auto}
     <aside class="left" aria-label="Клиенты">
       <div class="lt">
         <button class="btn" id="addBtn" type="button">+ Новый клиент</button>
-        <button class="btn ghost" id="scanNew" type="button" data-scan="-1" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта</button>
       </div>
       <div id="newBox" hidden></div>
       <div class="list" id="list"></div>
@@ -176,9 +212,19 @@ select.inl{appearance:auto}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
 <div id="zoom" hidden><img id="zoomImg" alt=""></div>
+<div class="modal" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText" hidden>
+  <div class="mbox">
+    <h3 id="cfTitle"></h3>
+    <p id="cfText"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="cfNo">Отмена</button>
+      <button class="btn dangerfill" type="button" id="cfYes">Удалить</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=112075a0"></script>
-<script src="app.js?v=bec1fc59"></script>
+<script src="app.js?v=d9a0fce0"></script>
 </body>
 </html>
