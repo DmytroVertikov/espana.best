@@ -358,6 +358,17 @@ select.inl{appearance:auto}
         while(giv.length>1&&/^[KCLX]+$/.test(giv[giv.length-1]))giv.pop();
         var sc=sp.sc-Math.max(0,heads.indexOf(h))*0.1,sure=sp.sc>=4;
         if(hasV){
+          // призрачная буква прилипла к началу или концу слова: если без неё слово найдено на странице, берём его
+          var fix=function(t){
+            if(has(t))return t;
+            var c=[];
+            if(MRZ_GH.indexOf(t.charAt(0))>=0)c.push(t.slice(1));
+            if(MRZ_GH.indexOf(t.charAt(t.length-1))>=0)c.push(t.slice(0,-1));
+            if(c.length===2)c.push(t.slice(1,-1));
+            for(var q=0;q<c.length;q++)if(has(c[q]))return c[q];
+            return t;
+          };
+          sur=sur.map(fix);giv=giv.map(fix);
           var all=sur.concat(giv),hit=0;
           all.forEach(function(t){if(has(t))hit++});
           sc+=hit*3;
