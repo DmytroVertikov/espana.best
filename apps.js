@@ -186,8 +186,8 @@
       {id:'f3',h:'Пошлина, €',n:1,f:function(r){return mcell(r.a,'fee_state')}},
       {id:'f4',h:'Оплачено, €',n:1,f:function(r){return mcell(r.a,'paid')}}
     );
-    cols.push({id:'debt',h:'Долг, €',n:1,f:debtCell});
-    if(isAdmin)cols.push({id:'mdebt',h:'Долг посреднику, €',n:1,f:mdebtCell});
+    cols.push({id:'debt',h:'Долг\nклиента, €',n:1,f:debtCell});
+    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',n:1,f:mdebtCell});
     if(isAdmin&&(showMed||showMedCols))cols.push(
       {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
       {id:'m2',h:'Посредник, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}},
@@ -219,7 +219,7 @@
     rows.forEach(function(r){cnt[r.cn]=(cnt[r.cn]||0)+1});
     var urgent=rows.filter(function(r){return r.di&&r.di.cls==='crit'}).length;
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
-    var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h)+'</th>'}).join('')+'</tr></thead><tbody>';
+    var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Включите «Показывать завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
