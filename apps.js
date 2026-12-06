@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,showFees=false,showMedCols=false,query='';
+  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,showFees=false,query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -150,12 +150,6 @@
     if(!hasMoney(r.a))return '';
     var d=+r.a.debt;return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
   }
-  // долг посреднику = должны − отдано (виден только администратору)
-  function mdebtCell(r){
-    var m=r.a.mediator;if(!m||(m.owed==null&&m.paid==null))return '';
-    var d=Math.round(((+m.owed||0)-(+m.paid||0))*100)/100;
-    return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
-  }
   function columns(){
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
@@ -187,11 +181,10 @@
       {id:'f4',h:'Оплачено, €',n:1,f:function(r){return mcell(r.a,'paid')}}
     );
     cols.push({id:'debt',h:'Долг, €',n:1,f:debtCell});
-    if(isAdmin)cols.push({id:'mdebt',h:'Долг посреднику, €',n:1,f:mdebtCell});
+    if(isAdmin)cols.push({id:'m2',h:'Долг посреднику, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}});
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
-    if(isAdmin&&(showMed||showMedCols))cols.push(
+    if(isAdmin&&showMed)cols.push(
       {id:'m1',h:'Посредник',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
-      {id:'m2',h:'Должны посреднику, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}},
       {id:'m3',h:'Отдано посреднику, €',n:1,f:function(r){return mmcell(r.a,'paid','mn')}}
     );
     return cols;
@@ -235,7 +228,7 @@
   function findApp(id){for(var i=0;i<apps.length;i++)if(apps[i].id===id)return apps[i];return null}
   function trOf(id){return document.querySelector('#apTbl tr.row[data-id="'+id+'"]')}
   // после правки одной ячейки пересчитываем стадию, срок и долг только в этой строке: порядок строк не прыгает под руками
-  var CALC={stg:stageCell,due:dueCell,debt:debtCell,mdebt:mdebtCell};
+  var CALC={stg:stageCell,due:dueCell,debt:debtCell};
   function refreshRow(id,also){
     var a=findApp(id),tr=trOf(id);if(!a||!tr)return;
     var r=analyse(a,todayIso()),cols=columns(),by={};
@@ -400,7 +393,7 @@
     if(isAdmin){
       h+='<h4>Посредник <span class="hint">(видит только администратор)</span></h4><div class="dgrid">'
         +'<label class="wide">Посредник'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
-        +'<label>Должны посреднику, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
+        +'<label>Долг посреднику, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
         +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label></div>';
     }
     h+='<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment"></textarea></label></div></div></div>'
@@ -706,10 +699,9 @@
   // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает
   // клик по «Долгу» так же открывает четыре суммы рядом
   $('apTbl').addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('td.stg,td.due-c,td[data-col="debt"],td[data-col="mdebt"]');
+    var t=e.target.closest&&e.target.closest('td.stg,td.due-c,td[data-col="debt"]');
     if(!t||e.target.closest('button,input,select,textarea'))return;
-    if(t.getAttribute('data-col')==='mdebt'){if(showMed)return;showMedCols=!showMedCols}
-    else if(t.getAttribute('data-col')==='debt'){if(showMoney)return;showFees=!showFees}
+    if(t.getAttribute('data-col')==='debt'){if(showMoney)return;showFees=!showFees}
     else{if(showDates)return;showReqs=!showReqs}
     render();
   });
@@ -759,7 +751,7 @@
   }
   window.APPS={
     show:function(){refresh()},
-    reset:function(){showMedCols=false;showReqs=false;showFees=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){showReqs=false;showFees=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
