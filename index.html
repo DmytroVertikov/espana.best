@@ -270,6 +270,13 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
   .drow.svc{grid-template-columns:auto minmax(0,1fr) 34px}.drow.svc .du{grid-column:1/-1}
   .drow.hol{grid-template-columns:120px minmax(0,1fr) 34px}.drow.hol select{grid-column:1/3}.drow.hol .ib{grid-column:3;grid-row:1}
 }
+
+/* Вкладки в левом верхнем углу верхней панели: не смещаются при переходе между вкладками */
+.top .tabs{padding:0;border:0;background:transparent;gap:4px;overflow-x:auto;flex:0 1 auto;min-width:0}
+.top .tab{border:0;border-radius:8px;padding:8px 14px;top:0;font-size:15px}
+.top .tab:hover{background:var(--sel)}
+.top .tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700;top:0}
+.top .tab[hidden]{display:none}
 </style>
 </head>
 <body data-mv="list">
@@ -286,7 +293,11 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 
 <div class="app" id="app" hidden>
   <div class="top">
-    <span class="logo">Клиенты</span>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
+      <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
+    </div>
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
     <span class="tools">
       <span class="stat" id="stat"></span>
@@ -303,11 +314,6 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
       <div class="list" id="list"></div>
     </aside>
     <main class="center">
-      <div class="tabs" role="tablist">
-        <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
-        <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
-        <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
-      </div>
       <div class="scroll" id="main"></div>
       <section class="pane" id="appsPane" aria-label="Подачи в процессе" hidden>
         <div class="apbar">
