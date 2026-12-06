@@ -182,6 +182,70 @@ select.inl{appearance:auto}
 .mbox p{margin:0 0 18px;color:var(--ink);overflow-wrap:anywhere}
 .mbtns{display:flex;justify-content:flex-end;gap:8px}
 .btn.dangerfill{background:var(--crit);color:var(--accent-ink)}
+
+/* Вкладка «Подачи в процессе» */
+:root{--ok:#1a7f4b;--ok-soft:#dcf3e6}
+@media (prefers-color-scheme: dark){:root{--ok:#6fd3a0;--ok-soft:#173326}}
+body[data-tab="apps"] .body{grid-template-columns:minmax(0,1fr)}
+body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 0;min-width:0}
+.apbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-bottom:10px}
+.apq{width:260px}
+.chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
+.crit{color:var(--crit)}
+.apwrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:12px;background:var(--surface)}
+.aptbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+.aptbl th{position:sticky;top:0;z-index:3;background:var(--bg);text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.aptbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;background:var(--surface)}
+.aptbl .num{text-align:right;white-space:nowrap}
+.aptbl tr.row{cursor:pointer}
+.aptbl tr.row:hover td{background:var(--sel)}
+.aptbl tr.fam td{background:var(--tb-violet)}
+.aptbl tr.fam:hover td{background:var(--sel)}
+.aptbl .c-no{position:sticky;left:0;z-index:2;min-width:58px;color:var(--muted)}
+.aptbl .c-nm{position:sticky;left:58px;z-index:2;min-width:180px;font-weight:600;box-shadow:1px 0 0 var(--line)}
+.aptbl th.c-no,.aptbl th.c-nm{z-index:4}
+.aptbl .cmt{min-width:180px;max-width:260px;color:var(--muted)}
+.aptbl td.empty{padding:28px 14px;background:var(--surface)}
+.aptbl .hint{display:block}
+.due{font-weight:600}
+.due.crit{color:var(--crit)}.due.warn{color:var(--warn)}
+.debt{color:var(--crit);font-weight:600}
+.bdg{display:inline-block;padding:3px 10px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1.4}
+.aptbl td:nth-child(6){min-width:190px}
+.bdg.ok{background:var(--ok-soft);color:var(--ok)}
+.bdg.bad{background:var(--crit-soft);color:var(--crit)}
+.bdg.warn{background:var(--warn-soft);color:var(--warn)}
+.bdg.info{background:var(--accent-soft);color:var(--accent)}
+.bdg.mute{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+/* Боковая карточка подачи */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(580px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.18);z-index:55;display:flex;flex-direction:column}
+.drawer .dh{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer .dt{font-size:19px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.drawer .db{flex:1;overflow-y:auto;padding:6px 18px 18px}
+.drawer .db h4{margin:18px 0 8px;font-size:14px}
+.drawer .df{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px}
+.dgrid.one{grid-template-columns:1fr}
+.dgrid label,.drawer .db>label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;min-width:0}
+.dgrid label.wide{grid-column:1/-1}
+.rq{border:1px solid var(--line);border-radius:10px;padding:10px 12px 12px;margin-bottom:10px;background:var(--tb-violet)}
+.rqh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rdue{font-size:12.5px;color:var(--muted)}
+.rdue.crit{color:var(--crit);font-weight:600}.rdue.warn{color:var(--warn);font-weight:600}
+.drawer textarea.inl{resize:vertical;font-family:inherit}
+/* Справочник праздников */
+.holbox{width:min(640px,100%)}
+.holadd{display:grid;grid-template-columns:130px 1fr 150px auto;gap:8px;margin-bottom:12px}
+.hollist{max-height:46vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:14px}
+.holtbl{width:100%;border-collapse:collapse;font-size:14px}
+.holtbl td{padding:6px 10px;border-bottom:1px solid var(--line)}
+.holtbl tr.past{color:var(--muted)}
+@media (max-width:760px){
+  .pane{padding:10px 8px 0}.apq{width:100%}.apsum{margin-left:0}
+  .dgrid{grid-template-columns:1fr}.holadd{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -216,8 +280,22 @@ select.inl{appearance:auto}
     <main class="center">
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
+        <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
       </div>
       <div class="scroll" id="main"></div>
+      <section class="pane" id="appsPane" aria-label="Подачи в процессе" hidden>
+        <div class="apbar">
+          <button class="btn" id="apNew" type="button">+ Новая подача</button>
+          <input class="inl apq" type="search" id="apQ" placeholder="Поиск: имя, услуга, EXPEDIENTE" autocomplete="off">
+          <label class="chk2"><input type="checkbox" id="apDone"> Показывать завершённые</label>
+          <label class="chk2"><input type="checkbox" id="apMoney"> Деньги</label>
+          <label class="chk2" id="apMedWrap" hidden><input type="checkbox" id="apMed"> Посредник</label>
+          <button class="btn small ghost" id="apHolBtn" type="button" hidden>Праздники</button>
+          <span class="apsum" id="apSum"></span>
+        </div>
+        <div class="apwrap"><table class="aptbl" id="apTbl"></table></div>
+        <aside class="drawer" id="apDrawer" aria-label="Карточка подачи" hidden></aside>
+      </section>
       <div class="savebar" id="savebar" role="region" aria-label="Сохранение карточки" hidden>
         <span class="sbmsg">Есть несохранённые изменения</span>
         <button class="btn ghost" type="button" id="cancelBtn">Отменить</button>
@@ -240,9 +318,35 @@ select.inl{appearance:auto}
   </div>
 </div>
 
+<div class="modal" id="apConfirm" role="alertdialog" aria-modal="true" aria-labelledby="apCfT" aria-describedby="apCfX" hidden>
+  <div class="mbox">
+    <h3 id="apCfT"></h3>
+    <p id="apCfX"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="apCfNo">Отмена</button>
+      <button class="btn dangerfill" type="button" id="apCfYes">Удалить</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="apHol" role="dialog" aria-modal="true" aria-labelledby="apHolT" hidden>
+  <div class="mbox holbox">
+    <h3 id="apHolT">Праздники (Аликанте)</h3>
+    <p class="hint">Праздники не считаются рабочими днями при расчёте срока ответа на дозапрос. Местные праздники Аликанте на 2027 год ещё не опубликованы: добавьте их здесь, когда появятся.</p>
+    <div class="holadd">
+      <input class="inl" id="hDate" placeholder="ДД.ММ.ГГГГ" maxlength="10" inputmode="numeric" autocomplete="off">
+      <input class="inl" id="hName" placeholder="Название" autocomplete="off">
+      <select class="inl" id="hScope"><option value="local">Местный</option><option value="region">Региональный</option><option value="national">Национальный</option></select>
+      <button class="btn" type="button" id="hAdd">Добавить</button>
+    </div>
+    <div class="hollist" id="apHolList"></div>
+    <div class="mbtns"><button class="btn ghost" type="button" id="apHolClose">Закрыть</button></div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=4594b414"></script>
+<script src="app.js?v=tabs1"></script>
+<script src="apps.js?v=tabs1"></script>
 </body>
 </html>

@@ -54,7 +54,7 @@
   });
   $('outBtn').addEventListener('click',function(){
     if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    sb.auth.signOut().then(function(){clients=[];selCase=null;rows={};saved={};drafts={};showLogin('')});
+    sb.auth.signOut().then(function(){clients=[];selCase=null;rows={};saved={};drafts={};resetTabs();showLogin('')});
   });
 
   /* ---------- вспомогательное ---------- */
@@ -725,6 +725,36 @@
     });
   }
 
+  /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
+  var tab='data';
+  function setTab(t){
+    if(t===tab)return;
+    if(t==='apps'&&isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    if(t==='data'&&window.APPS&&APPS.isDirty()){toast('Сначала сохраните или закройте изменения подачи');return}
+    tab=t;
+    document.body.setAttribute('data-tab',t);
+    $('tabData').setAttribute('aria-selected',t==='data'?'true':'false');
+    $('tabApps').setAttribute('aria-selected',t==='apps'?'true':'false');
+    $('main').hidden=t!=='data';
+    $('appsPane').hidden=t!=='apps';
+    if(t==='data'){updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
+    else{$('savebar').hidden=true;document.body.setAttribute('data-mv','card');if(window.APPS)APPS.show()}
+  }
+  function resetTabs(){
+    if(window.APPS)APPS.reset();
+    tab='data';document.body.setAttribute('data-tab','data');
+    $('tabData').setAttribute('aria-selected','true');$('tabApps').setAttribute('aria-selected','false');
+    $('main').hidden=false;$('appsPane').hidden=true;
+  }
+  $('tabData').addEventListener('click',function(){setTab('data')});
+  $('tabApps').addEventListener('click',function(){setTab('apps')});
+  // Что нужно вкладке «Подачи в процессе» от основного кода
+  window.CRM={
+    sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
+    getClients:function(){return clients},
+    openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)}
+  };
+
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
 
   /* ---------- запуск ---------- */
@@ -732,5 +762,5 @@
   sb.auth.getSession().then(function(r){
     if(r.data&&r.data.session)start();else showLogin('');
   });
-  sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT')showLogin('')});
+  sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'){resetTabs();showLogin('')}});
 })();

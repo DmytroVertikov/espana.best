@@ -1,0 +1,482 @@
+(function(){
+  'use strict';
+  /* Вкладка «Подачи в процессе»: таблица всех подач со стадией и сроком ответа на дозапрос.
+     Строка = один человек = одна подача. Дозапросов у подачи может быть сколько угодно.
+     Стадия считается сама по заполненным датам. Срок = 10 рабочих дней от даты дозапроса
+     без суббот, воскресений и праздников из справочника (Аликанте). */
+  var C=window.CRM;if(!C)return;
+  var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso,nameOf=C.nameOf;
+  var $=function(id){return document.getElementById(id)};
+
+  var RESP_DAYS=10;
+  var SERVICES=['ARRAIGO SOCIAL','ARRAIGO SOCIAL PRORROGADA','HIJO DE RESIDENTE','Запрос larga duracion','Цифр. Коч. Наёмник'];
+  var SCOPE={national:'Национальный',region:'Региональный',local:'Местный'};
+  var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
+
+  var apps=[],hol={},holYears={},holList=[],isAdmin=false,loaded=false,loading=false;
+  var showDone=false,showMoney=false,showMed=false,query='';
+  var cur=null,askCb=null;
+
+  /* ---------- даты и рабочие дни ---------- */
+  function p2(n){return n<10?'0'+n:''+n}
+  function utcOf(iso){var r=ISO.exec(iso);return Date.UTC(+r[1],+r[2]-1,+r[3])}
+  function isoOf(t){var d=new Date(t);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+  function todayIso(){var t=new Date();return t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate())}
+  function diffDays(a,b){return Math.round((utcOf(b)-utcOf(a))/864e5)}
+  // n-й рабочий день после даты (сама дата не считается; суббота, воскресенье и праздники пропускаются)
+  function addWorkdays(iso,n){
+    var t=utcOf(iso);
+    while(n>0){
+      t+=864e5;
+      var w=new Date(t).getUTCDay();
+      if(w===0||w===6||hol[isoOf(t)])continue;
+      n--;
+    }
+    return isoOf(t);
+  }
+  function reqDue(r){
+    if(!r||!r.requested_on||!validIso(r.requested_on))return null;
+    var due=addWorkdays(r.requested_on,RESP_DAYS);
+    // если праздники нужного года не внесены, срок может быть неточным
+    var approx=!holYears[r.requested_on.slice(0,4)]||!holYears[due.slice(0,4)];
+    return {date:due,approx:approx};
+  }
+  function dueInfo(due,today){
+    var left=diffDays(today,due.date),txt,cls='';
+    if(left<0){txt='просрочено на '+(-left)+' дн.';cls='crit'}
+    else if(left===0){txt='сегодня последний день';cls='crit'}
+    else{txt='осталось '+left+' дн.';cls=left<=3?'crit':(left<=7?'warn':'')}
+    return {left:left,txt:txt,cls:cls};
+  }
+
+  /* ---------- стадия ---------- */
+  function sortReqs(a){
+    return (a.application_requests||[]).slice().sort(function(x,y){
+      var dx=x.requested_on||'',dy=y.requested_on||'';
+      return dx<dy?-1:dx>dy?1:(x.id||0)-(y.id||0);
+    });
+  }
+  function stageOf(a){
+    var rs=sortReqs(a),n=rs.length,last=rs[n-1];
+    if(a.decision)return {txt:'Решение: '+a.decision,cls:a.decision==='positivo'?'ok':'bad',done:true};
+    if(last&&!last.answered_on)return {txt:'Дозапрос '+n+': нужно ответить',cls:'warn',wait:last};
+    if(last)return {txt:'Ответ на дозапрос '+n+' подан, ждём решения',cls:'info'};
+    if(a.filed_on)return {txt:'Подано, ждём решения',cls:'info'};
+    return {txt:'Подготовка (ещё не подано)',cls:'mute'};
+  }
+  function analyse(a,today){
+    var st=stageOf(a),due=null,di=null,prio,sub;
+    if(st.wait){due=reqDue(st.wait);if(due)di=dueInfo(due,today)}
+    if(st.done){prio=2;sub=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0}
+    else if(due){prio=0;sub=utcOf(due.date)/864e5}
+    else{prio=1;sub=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9}
+    var c=a.clients||{};
+    return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c)};
+  }
+  function lessKey(x,y){return x.prio!==y.prio?x.prio<y.prio:x.sub<y.sub}
+
+  /* ---------- загрузка ---------- */
+  function load(){
+    if(loading)return Promise.resolve();
+    loading=true;
+    return Promise.all([
+      sb.from('applications').select('*,clients(id,case_no,member_no,first_name,last_name),application_requests(id,requested_on,answered_on)'),
+      sb.from('holidays').select('day,name,scope').order('day'),
+      sb.from('staff').select('role').maybeSingle()
+    ]).then(function(rs){
+      var err=rs[0].error||rs[1].error;
+      if(err){toast('Не удалось загрузить подачи: '+err.message);return}
+      apps=rs[0].data||[];
+      holList=rs[1].data||[];hol={};holYears={};
+      holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
+      isAdmin=!!(rs[2].data&&rs[2].data.role==='admin');
+      if(!isAdmin)return;
+      return sb.from('application_mediator').select('*').then(function(r){
+        var m={};(r.data||[]).forEach(function(x){m[x.application_id]=x});
+        apps.forEach(function(a){a.mediator=m[a.id]||null});
+      });
+    }).then(function(){loaded=true},function(e){toast('Не удалось загрузить подачи: '+(e&&e.message||e))}).then(function(){loading=false});
+  }
+
+  /* ---------- таблица ---------- */
+  function money(v){
+    if(v==null||v==='')return '';
+    return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
+  }
+  function hasMoney(a){return a.fee_filing!=null||a.fee_translation!=null||a.fee_state!=null||a.paid!=null}
+  function columns(){
+    var cols=[
+      {h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
+      {h:'Имя Фамилия',c:'c-nm',f:function(r){return esc(r.name)}},
+      {h:'Услуга',f:function(r){return esc(r.a.service||'')}},
+      {h:'EXPEDIENTE',f:function(r){return esc(r.a.expediente||'')}},
+      {h:'Дата подачи',f:function(r){return r.a.filed_on?isoToRu(r.a.filed_on):''}},
+      {h:'Стадия',f:function(r){return '<span class="bdg '+r.st.cls+'">'+esc(r.st.txt)+'</span>'}},
+      {h:'Срок ответа на дозапрос',f:function(r){
+        if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
+        return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
+      }}
+    ];
+    if(showMoney)cols.push(
+      {h:'Подача, €',n:1,f:function(r){return money(r.a.fee_filing)}},
+      {h:'Перевод несудимости, €',n:1,f:function(r){return money(r.a.fee_translation)}},
+      {h:'Пошлина, €',n:1,f:function(r){return money(r.a.fee_state)}},
+      {h:'Оплачено, €',n:1,f:function(r){return money(r.a.paid)}}
+    );
+    cols.push({h:'Долг, €',n:1,f:function(r){
+      if(!hasMoney(r.a))return '';
+      var d=+r.a.debt;return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
+    }});
+    cols.push({h:'Комментарий',c:'cmt',f:function(r){return esc(r.a.comment||'')}});
+    if(isAdmin&&showMed)cols.push(
+      {h:'Посредник',f:function(r){return esc(r.a.mediator&&r.a.mediator.mediator||'')}},
+      {h:'Должны посреднику, €',n:1,f:function(r){return money(r.a.mediator&&r.a.mediator.owed)}},
+      {h:'Отдано посреднику, €',n:1,f:function(r){return money(r.a.mediator&&r.a.mediator.paid)}}
+    );
+    return cols;
+  }
+  function visibleRows(){
+    var today=todayIso(),q=query.trim().toUpperCase(),rows=apps.map(function(a){return analyse(a,today)});
+    var total=rows.length;
+    rows=rows.filter(function(r){
+      if(!showDone&&r.st.done)return false;
+      if(q&&(r.name.toUpperCase().indexOf(q)<0&&String(r.a.expediente||'').toUpperCase().indexOf(q)<0&&String(r.a.service||'').toUpperCase().indexOf(q)<0))return false;
+      return true;
+    });
+    // семья остаётся вместе; порядок семей определяет самая срочная подача в ней
+    var best={};
+    rows.forEach(function(r){if(!best[r.cn]||lessKey(r,best[r.cn]))best[r.cn]=r});
+    rows.sort(function(x,y){
+      if(x.cn!==y.cn){var bx=best[x.cn],by=best[y.cn];if(lessKey(bx,by))return -1;if(lessKey(by,bx))return 1;return x.cn-y.cn}
+      return x.mn-y.mn;
+    });
+    return {rows:rows,total:total};
+  }
+  function render(){
+    var pane=$('appsPane');if(!pane)return;
+    var vr=visibleRows(),rows=vr.rows,cols=columns(),cnt={};
+    rows.forEach(function(r){cnt[r.cn]=(cnt[r.cn]||0)+1});
+    var urgent=rows.filter(function(r){return r.di&&r.di.cls==='crit'}).length;
+    $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
+    var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h)+'</th>'}).join('')+'</tr></thead><tbody>';
+    if(!rows.length){
+      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Включите «Показывать завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
+    }
+    rows.forEach(function(r){
+      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+'" tabindex="0" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'">'+c.f(r)+'</td>'}).join('')+'</tr>';
+    });
+    $('apTbl').innerHTML=h+'</tbody>';
+  }
+
+  /* ---------- боковая карточка подачи ---------- */
+  function numStr(v){return v==null?'':String(+v)}
+  function parseMoney(s){
+    s=String(s==null?'':s).trim().replace(/\s/g,'').replace(',','.');
+    if(s==='')return {v:null};
+    var n=Number(s);
+    return isNaN(n)?{err:1}:{v:n};
+  }
+  function draftFrom(a){
+    var m=a&&a.mediator||{};
+    return {
+      id:a?a.id:null,
+      d:{
+        client_id:a?a.client_id:'',
+        service:a&&a.service||'',expediente:a&&a.expediente||'',
+        arrival_on:a&&a.arrival_on||'',visa_until:a&&a.visa_until||'',filed_on:a&&a.filed_on||'',
+        decision:a&&a.decision||'',decided_on:a&&a.decided_on||'',
+        fee_filing:a?numStr(a.fee_filing):'',fee_translation:a?numStr(a.fee_translation):'',fee_state:a?numStr(a.fee_state):'',paid:a?numStr(a.paid):'',
+        comment:a&&a.comment||''
+      },
+      med:{mediator:m.mediator||'',owed:numStr(m.owed),paid:numStr(m.paid)},
+      reqs:a?sortReqs(a).map(function(r){return {id:r.id,requested_on:r.requested_on||'',answered_on:r.answered_on||''}}):[],
+      delReqs:[],
+      a:a
+    };
+  }
+  function snap(){return JSON.stringify({d:cur.d,med:cur.med,reqs:cur.reqs,del:cur.delReqs})}
+  function isDirty(){return !!cur&&snap()!==cur.orig}
+  function dateInp(k,v,extra){
+    return '<input class="inl" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" '+(extra||'')+' value="'+esc(isoToRu(v))+'">';
+  }
+  function txtInp(k,v,extra){return '<input class="inl" type="text" autocomplete="off" '+(extra||'')+' value="'+esc(v)+'">'}
+  function reqsHtml(){
+    var h='';
+    cur.reqs.forEach(function(r,i){
+      h+='<div class="rq" data-ri="'+i+'"><div class="rqh"><b>Дозапрос '+(i+1)+'</b><span class="rdue" data-rdue="'+i+'"></span><span class="sp"></span><button class="btn small danger" type="button" data-rdel="'+i+'">Удалить</button></div>'
+        +'<div class="dgrid"><label>Дата дозапроса'+dateInp('',r.requested_on,'data-ri="'+i+'" data-rf="requested_on"')+'</label>'
+        +'<label>Дата ответа на дозапрос'+dateInp('',r.answered_on,'data-ri="'+i+'" data-rf="answered_on"')+'</label></div></div>';
+    });
+    return h||'<div class="hint">Дозапросов нет.</div>';
+  }
+  function refreshReqs(){
+    $('dReqs').innerHTML=reqsHtml();
+    cur.reqs.forEach(function(r,i){refreshReqDue(i)});
+  }
+  function refreshReqDue(i){
+    var r=cur.reqs[i],el=document.querySelector('[data-rdue="'+i+'"]');if(!el)return;
+    var txt='',cls='',dd=reqDue(r);
+    if(dd){
+      if(!r.answered_on){var di=dueInfo(dd,todayIso());txt=(dd.approx?'≈ ':'')+'ответить до '+isoToRu(dd.date)+' ('+di.txt+')';cls=di.cls}
+      else if(validIso(r.answered_on)){var ok=r.answered_on<=dd.date;txt=ok?'ответ вовремя':'ответ после срока ('+isoToRu(dd.date)+')';cls=ok?'':'warn'}
+    }
+    el.textContent=txt;el.className='rdue '+cls;
+    var warn=$('dWarn');
+    if(warn){
+      var f=cur.d.filed_on,bad=cur.reqs.some(function(x){return f&&validIso(f)&&x.requested_on&&validIso(x.requested_on)&&x.requested_on<f});
+      warn.textContent=bad?'Дата дозапроса раньше даты подачи: проверьте даты.':'';
+    }
+  }
+  function refreshDebt(){
+    var g=function(k){var p=parseMoney(cur.d[k]);return p.v||0};
+    var debt=g('fee_filing')+g('fee_translation')+g('fee_state')-g('paid');
+    $('dDebt').value=money(Math.round(debt*100)/100)||'0';
+  }
+  function clientOptions(filter){
+    var f=(filter||'').trim().toUpperCase(),o='<option value="">— выберите клиента —</option>',n=0;
+    C.getClients().forEach(function(c){
+      var t=c.case_no+'.'+c.member_no+'  '+nameOf(c);
+      if(f&&t.toUpperCase().indexOf(f)<0)return;
+      n++;o+='<option value="'+c.id+'"'+(String(c.id)===String(cur.d.client_id)?' selected':'')+'>'+esc(t)+'</option>';
+    });
+    return o;
+  }
+  function openDrawer(id){
+    var a=null;
+    if(id!=null){apps.forEach(function(x){if(x.id===id)a=x});if(!a)return}
+    cur=draftFrom(a);
+    var cl=a&&a.clients,svc={};
+    SERVICES.forEach(function(s){svc[s]=1});apps.forEach(function(x){if(x.service)svc[x.service]=1});
+    var h='<div class="dh"><div><div class="dt">'+(a?esc(nameOf(cl)):'Новая подача')+'</div>'+(a?'<div class="hint">№ '+cl.case_no+'.'+cl.member_no+'</div>':'')+'</div><span class="sp"></span>'
+      +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button>':'')+'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>'
+      +'<div class="db">';
+    if(!a){
+      h+='<div class="dgrid one"><label>Клиент (поиск по имени)<input class="inl" type="text" id="dCliQ" autocomplete="off" placeholder="Начните вводить имя или номер"></label>'
+        +'<label><select class="inl" id="dCli" size="1">'+clientOptions('')+'</select></label></div>';
+    }
+    h+='<div class="dgrid">'
+      +'<label>Вид услуги'+txtInp('',cur.d.service,'data-k="service" list="apSvc"')+'</label>'
+      +'<label>EXPEDIENTE'+txtInp('',cur.d.expediente,'data-k="expediente"')+'</label>'
+      +'<label>Дата приезда'+dateInp('',cur.d.arrival_on,'data-k="arrival_on"')+'</label>'
+      +'<label>Виза до'+dateInp('',cur.d.visa_until,'data-k="visa_until"')+'</label>'
+      +'<label>Дата подачи'+dateInp('',cur.d.filed_on,'data-k="filed_on"')+'</label><span></span></div>'
+      +'<datalist id="apSvc">'+Object.keys(svc).map(function(s){return '<option value="'+esc(s)+'">'}).join('')+'</datalist>'
+      +'<h4>Дозапросы</h4><div id="dReqs"></div><div class="hint bad" id="dWarn"></div>'
+      +'<div><button class="btn small ghost" type="button" id="dAddReq">+ Добавить дозапрос</button></div>'
+      +'<h4>Решение</h4><div class="dgrid"><label>Ответ<select class="inl" data-k="decision"><option value="">— ещё нет —</option>'
+      +'<option value="positivo"'+(cur.d.decision==='positivo'?' selected':'')+'>positivo</option><option value="negativo"'+(cur.d.decision==='negativo'?' selected':'')+'>negativo</option></select></label>'
+      +'<label>Дата ответа'+dateInp('',cur.d.decided_on,'data-k="decided_on"')+'</label></div>'
+      +'<h4>Деньги</h4><div class="dgrid">'
+      +'<label>Подача, €'+txtInp('',cur.d.fee_filing,'data-k="fee_filing" inputmode="decimal"')+'</label>'
+      +'<label>Перевод несудимости, €'+txtInp('',cur.d.fee_translation,'data-k="fee_translation" inputmode="decimal"')+'</label>'
+      +'<label>Пошлина, €'+txtInp('',cur.d.fee_state,'data-k="fee_state" inputmode="decimal"')+'</label>'
+      +'<label>Оплачено, €'+txtInp('',cur.d.paid,'data-k="paid" inputmode="decimal"')+'</label>'
+      +'<label>Долг, €<input class="inl ro" id="dDebt" readonly tabindex="-1"><span class="hint">Подача + перевод + пошлина − оплачено</span></label></div>';
+    if(isAdmin){
+      h+='<h4>Посредник <span class="hint">(видит только администратор)</span></h4><div class="dgrid">'
+        +'<label class="wide">Посредник'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
+        +'<label>Должны посреднику, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
+        +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label></div>';
+    }
+    h+='<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment">'+esc(cur.d.comment)+'</textarea></label></div>'
+      +'<div class="df">'+(a?'<button class="btn small danger" type="button" id="dDel">Удалить подачу</button>':'')+'<span class="sp"></span>'
+      +'<button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
+    var dr=$('apDrawer');dr.innerHTML=h;dr.hidden=false;
+    cur.orig=snap();
+    refreshReqs();refreshDebt();
+    if(!a)$('dCliQ').focus();
+  }
+  function closeDrawer(force){
+    if(!cur)return;
+    if(!force&&isDirty()){
+      ask('Закрыть без сохранения?','Внесённые изменения подачи будут потеряны.','Закрыть без сохранения',function(){closeDrawer(true)});
+      return;
+    }
+    cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';
+  }
+
+  /* ---------- ввод в боковой карточке ---------- */
+  function readDate(el){
+    var mv=maskDate(el.value);
+    if(mv!==el.value){el.value=mv;try{el.setSelectionRange(mv.length,mv.length)}catch(_){}}
+    return ruToIso(mv)||mv;
+  }
+  $('apDrawer').addEventListener('input',function(e){
+    var el=e.target;if(!cur)return;
+    var k=el.getAttribute('data-k'),mk=el.getAttribute('data-mk'),ri=el.getAttribute('data-ri');
+    if(el.id==='dCliQ'){var s=$('dCli');s.innerHTML=clientOptions(el.value);if(s.options.length===2){s.selectedIndex=1;cur.d.client_id=s.value}return}
+    if(ri!=null&&el.getAttribute('data-rf')){
+      cur.reqs[+ri][el.getAttribute('data-rf')]=readDate(el);refreshReqDue(+ri);return;
+    }
+    if(mk){cur.med[mk]=el.value;return}
+    if(!k)return;
+    cur.d[k]=(k==='arrival_on'||k==='visa_until'||k==='filed_on'||k==='decided_on')?readDate(el):el.value;
+    if(k==='fee_filing'||k==='fee_translation'||k==='fee_state'||k==='paid')refreshDebt();
+    if(k==='filed_on')cur.reqs.forEach(function(r,i){refreshReqDue(i)});
+  });
+  $('apDrawer').addEventListener('change',function(e){
+    var el=e.target;if(!cur)return;
+    if(el.id==='dCli'){cur.d.client_id=el.value;return}
+    if(el.getAttribute('data-k')==='decision')cur.d.decision=el.value;
+  });
+  $('apDrawer').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b||!cur)return;
+    if(b.id==='dX'||b.id==='dCancel'){closeDrawer(false);return}
+    if(b.id==='dAddReq'){cur.reqs.push({id:null,requested_on:'',answered_on:''});refreshReqs();var l=document.querySelectorAll('#dReqs [data-rf="requested_on"]');if(l.length)l[l.length-1].focus();return}
+    if(b.hasAttribute('data-rdel')){
+      var i=+b.getAttribute('data-rdel'),r=cur.reqs[i];
+      if(r.id!=null)cur.delReqs.push(r.id);
+      cur.reqs.splice(i,1);refreshReqs();return;
+    }
+    if(b.id==='dOpen'){
+      var a=cur.a,cl=a&&a.clients;
+      if(isDirty()){toast('Сначала сохраните или закройте изменения подачи');return}
+      closeDrawer(true);C.openClient(cl.case_no,cl.member_no);return;
+    }
+    if(b.id==='dDel'){
+      ask('Удалить подачу?','Подача '+nameOf(cur.a.clients)+' будет удалена вместе с дозапросами. Это действие нельзя будет отменить.','Удалить подачу',function(){
+        sb.from('applications').delete().eq('id',cur.id).then(function(r){
+          if(r.error){toast('Ошибка: '+r.error.message);return}
+          closeDrawer(true);toast('Подача удалена');refresh();
+        });
+      });
+      return;
+    }
+    if(b.id==='dSave')save();
+  });
+
+  /* ---------- сохранение ---------- */
+  function save(){
+    var d=cur.d,bad='';
+    if(!cur.id&&!d.client_id){toast('Выберите клиента');return}
+    ['arrival_on','visa_until','filed_on','decided_on'].forEach(function(k){if(d[k]&&!validIso(d[k]))bad='Дата в формате ДД.ММ.ГГГГ'});
+    var reqs=cur.reqs.filter(function(r){return r.requested_on||r.answered_on});
+    reqs.forEach(function(r){
+      if(!r.requested_on)bad='У каждого дозапроса должна быть дата';
+      if((r.requested_on&&!validIso(r.requested_on))||(r.answered_on&&!validIso(r.answered_on)))bad='Дата в формате ДД.ММ.ГГГГ';
+    });
+    var money={},mk=['fee_filing','fee_translation','fee_state','paid'];
+    mk.forEach(function(k){var p=parseMoney(d[k]);if(p.err)bad='Суммы вводятся числом';money[k]=p.v});
+    var mo=parseMoney(cur.med.owed),mp=parseMoney(cur.med.paid);
+    if(mo.err||mp.err)bad='Суммы вводятся числом';
+    if(bad){toast(bad);return}
+    var payload={
+      service:d.service.trim()||null,expediente:d.expediente.trim()||null,
+      arrival_on:d.arrival_on||null,visa_until:d.visa_until||null,filed_on:d.filed_on||null,
+      decision:d.decision||null,decided_on:d.decided_on||null,
+      fee_filing:money.fee_filing,fee_translation:money.fee_translation,fee_state:money.fee_state,paid:money.paid,
+      comment:d.comment.trim()||null
+    };
+    var btn=$('dSave');btn.disabled=true;
+    var q=cur.id?sb.from('applications').update(payload).eq('id',cur.id).select().single()
+                :sb.from('applications').insert(Object.assign({client_id:Number(d.client_id)},payload)).select().single();
+    q.then(function(r){
+      if(r.error)throw r.error;
+      var id=r.data.id,chain=Promise.resolve();
+      if(cur.delReqs.length)chain=chain.then(function(){return sb.from('application_requests').delete().in('id',cur.delReqs).then(chk)});
+      reqs.forEach(function(x){
+        var row={requested_on:x.requested_on,answered_on:x.answered_on||null};
+        if(x.id!=null)chain=chain.then(function(){return sb.from('application_requests').update(row).eq('id',x.id).then(chk)});
+        else chain=chain.then(function(){return sb.from('application_requests').insert(Object.assign({application_id:id},row)).then(chk)});
+      });
+      if(isAdmin){
+        var has=cur.med.mediator.trim()||mo.v!=null||mp.v!=null;
+        chain=chain.then(function(){
+          return has?sb.from('application_mediator').upsert({application_id:id,mediator:cur.med.mediator.trim()||null,owed:mo.v,paid:mp.v}).then(chk)
+                    :sb.from('application_mediator').delete().eq('application_id',id).then(chk);
+        });
+      }
+      return chain;
+    }).then(function(){closeDrawer(true);toast('Сохранено');return refresh()},function(err){
+      btn.disabled=false;toast('Ошибка: '+(err&&err.message||'не удалось сохранить'));
+    });
+    function chk(r){if(r&&r.error)throw r.error}
+  }
+
+  /* ---------- окно подтверждения ---------- */
+  function ask(title,text,yes,cb){
+    $('apCfT').textContent=title;$('apCfX').textContent=text;$('apCfYes').textContent=yes;
+    askCb=cb;$('apConfirm').hidden=false;$('apCfNo').focus();
+  }
+  function closeAsk(){$('apConfirm').hidden=true;askCb=null}
+  $('apCfNo').addEventListener('click',closeAsk);
+  $('apConfirm').addEventListener('click',function(e){if(e.target.id==='apConfirm')closeAsk()});
+  $('apCfYes').addEventListener('click',function(){var cb=askCb;closeAsk();if(cb)cb()});
+
+  /* ---------- справочник праздников (только администратор) ---------- */
+  function holHtml(){
+    var today=todayIso(),rows=holList.slice().sort(function(a,b){return a.day<b.day?-1:1});
+    return '<table class="holtbl"><tbody>'+rows.map(function(h){
+      return '<tr'+(h.day<today?' class="past"':'')+'><td>'+isoToRu(h.day)+'</td><td>'+esc(h.name)+'</td><td>'+(SCOPE[h.scope]||'')+'</td><td><button class="btn small danger" type="button" data-hdel="'+h.day+'" aria-label="Удалить праздник">✕</button></td></tr>';
+    }).join('')+'</tbody></table>';
+  }
+  function openHol(){$('apHolList').innerHTML=holHtml();$('apHol').hidden=false}
+  $('apHolClose').addEventListener('click',function(){$('apHol').hidden=true});
+  $('apHol').addEventListener('click',function(e){if(e.target.id==='apHol')$('apHol').hidden=true});
+  $('hDate').addEventListener('input',function(){var m=maskDate(this.value);if(m!==this.value)this.value=m});
+  $('apHolList').addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b||!b.hasAttribute('data-hdel'))return;
+    var day=b.getAttribute('data-hdel');
+    sb.from('holidays').delete().eq('day',day).then(function(r){
+      if(r.error){toast('Ошибка: '+r.error.message);return}
+      return reloadHol();
+    });
+  });
+  $('hAdd').addEventListener('click',function(){
+    var iso=ruToIso($('hDate').value),name=$('hName').value.trim();
+    if(!iso){toast('Дата в формате ДД.ММ.ГГГГ');return}
+    if(!name){toast('Введите название праздника');return}
+    sb.from('holidays').upsert({day:iso,name:name,scope:$('hScope').value}).then(function(r){
+      if(r.error){toast('Ошибка: '+r.error.message);return}
+      $('hDate').value='';$('hName').value='';
+      return reloadHol();
+    });
+  });
+  function reloadHol(){
+    return sb.from('holidays').select('day,name,scope').order('day').then(function(r){
+      if(r.error){toast('Ошибка: '+r.error.message);return}
+      holList=r.data||[];hol={};holYears={};
+      holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
+      $('apHolList').innerHTML=holHtml();render();
+    });
+  }
+
+  /* ---------- панель над таблицей ---------- */
+  $('apNew').addEventListener('click',function(){openDrawer(null)});
+  $('apQ').addEventListener('input',function(){query=this.value;render()});
+  $('apDone').addEventListener('change',function(){showDone=this.checked;render()});
+  $('apMoney').addEventListener('change',function(){showMoney=this.checked;render()});
+  $('apMed').addEventListener('change',function(){showMed=this.checked;render()});
+  $('apHolBtn').addEventListener('click',openHol);
+  $('apTbl').addEventListener('click',function(e){
+    var tr=e.target.closest('tr.row');if(tr)openDrawer(Number(tr.getAttribute('data-id')));
+  });
+  $('apTbl').addEventListener('keydown',function(e){
+    if(e.key!=='Enter')return;
+    var tr=e.target.closest('tr.row');if(tr)openDrawer(Number(tr.getAttribute('data-id')));
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape')return;
+    if(!$('apConfirm').hidden){closeAsk();return}
+    if(!$('apHol').hidden){$('apHol').hidden=true;return}
+    if(cur&&$('appsPane')&&!$('appsPane').hidden)closeDrawer(false);
+  });
+  window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
+
+  function refresh(){
+    return load().then(function(){
+      $('apHolBtn').hidden=!isAdmin;$('apMedWrap').hidden=!isAdmin;
+      if(!isAdmin)showMed=false;
+      render();
+    });
+  }
+  window.APPS={
+    show:function(){refresh()},
+    reset:function(){apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';
+      $('apConfirm').hidden=true;$('apHol').hidden=true},
+    isDirty:isDirty,
+    _t:{addWorkdays:addWorkdays,reqDue:reqDue,dueInfo:dueInfo,stageOf:stageOf,analyse:analyse,
+        setHolidays:function(list){hol={};holYears={};list.forEach(function(d){hol[d]={day:d};holYears[d.slice(0,4)]=1})},
+        visibleRows:visibleRows,setApps:function(a){apps=a},setShowDone:function(v){showDone=v}}
+  };
+})();
