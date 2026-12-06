@@ -186,8 +186,8 @@
       {id:'f3',h:'Пошлина, €',n:1,f:function(r){return mcell(r.a,'fee_state')}},
       {id:'f4',h:'Оплачено, €',n:1,f:function(r){return mcell(r.a,'paid')}}
     );
-    cols.push({id:'debt',h:'Долг\nклиента, €',n:1,f:debtCell});
-    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',n:1,f:mdebtCell});
+    cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
+    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
     if(isAdmin&&(showMed||showMedCols))cols.push(
       {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
       {id:'m2',h:'Посредник, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}},
