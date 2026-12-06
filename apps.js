@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,showDates=false,query='';
+  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -162,7 +162,7 @@
       {id:'visa',h:'Виза до',c:'dt',f:function(r){return dcell(r.a,'visa_until')}}
     );
     cols.push({id:'filed',h:'Дата подачи',c:'dt',f:function(r){return dcell(r.a,'filed_on')}});
-    if(showDates)cols.push(
+    if(showDates||showReqs)cols.push(
       {id:'rq',h:'Дозапросы (дата)',c:'dt rl',f:function(r){return reqLines(r,'requested_on')}},
       {id:'ra',h:'Ответы на дозапросы',c:'dt rl',f:function(r){return reqLines(r,'answered_on')}}
     );
@@ -696,6 +696,13 @@
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
   });
+  // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает
+  $('apTbl').addEventListener('click',function(e){
+    if(showDates)return;
+    var td=e.target.closest&&e.target.closest('td.stg,td.due-c');
+    if(!td||(e.target.closest&&e.target.closest('button,input,select,textarea')))return;
+    showReqs=!showReqs;render();
+  });
 
   /* ---------- окно подтверждения ---------- */
   function ask(title,text,yes,cb){
@@ -742,7 +749,7 @@
   }
   window.APPS={
     show:function(){refresh()},
-    reset:function(){apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){showReqs=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
