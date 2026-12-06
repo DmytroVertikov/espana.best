@@ -155,7 +155,7 @@
       {id:'no',h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
       {id:'nm',h:'Имя Фамилия',c:'c-nm',f:function(r){return '<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
       {id:'svc',h:'Услуга',c:'svc',f:function(r){return svcSel(r.a)}},
-      {id:'exp',h:'EXPEDIENTE',c:'exp',f:function(r){return cell(r.a,'expediente')}}
+      {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}}
     ];
     if(showDates)cols.push(
       {id:'arr',h:'Дата приезда',c:'dt',f:function(r){return dcell(r.a,'arrival_on')}},
