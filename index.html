@@ -190,7 +190,7 @@ body[data-tab="apps"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 0;min-width:0}
 .apbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-bottom:10px}
-.apq{width:260px}
+.apq{width:300px}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
 .crit{color:var(--crit)}
@@ -316,8 +316,12 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .aptbl .ce:focus{border-color:var(--accent);background:var(--surface);outline:0;box-shadow:0 0 0 2px var(--accent-soft)}
 .aptbl .ce.bad{border-color:var(--crit);background:var(--crit-soft)}
 .aptbl .ce.sv{border-color:var(--ok);background:var(--ok-soft)}
-.aptbl .ce.dt{width:92px;font-variant-numeric:tabular-nums}
-.aptbl .ce.mn{width:78px;text-align:right;font-variant-numeric:tabular-nums}
+/* текст в ячейке начинается там же, где заголовок колонки: сдвигаем поле на толщину рамки и внутреннего отступа */
+.aptbl td .ce{margin-left:-6px;width:calc(100% + 6px)}
+.aptbl .ce.dt{width:92px;padding-right:0;font-variant-numeric:tabular-nums}
+.aptbl .ce.mn{width:calc(100% + 6px);margin-left:0;margin-right:-6px;text-align:right;font-variant-numeric:tabular-nums}
+.aptbl td.num{padding-right:7px}
+.aptbl td.dt{padding-right:2px}
 .aptbl select.ce{appearance:auto;padding:2px 2px}
 .aptbl textarea.ce{resize:none;overflow:hidden;display:block;min-height:26px;font-family:inherit}
 .aptbl .ln{display:flex;align-items:center;gap:2px;white-space:nowrap}
@@ -374,7 +378,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
       <section class="pane" id="appsPane" aria-label="Подачи в процессе" hidden>
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
-          <input class="inl apq" type="search" id="apQ" placeholder="Поиск: имя, услуга, EXPEDIENTE" autocomplete="off">
+          <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, Expediente" autocomplete="off">
           <label class="chk2"><input type="checkbox" id="apDone"> Показывать завершённые</label>
           <label class="chk2"><input type="checkbox" id="apAll"> Все поля</label>
           <label class="chk2"><input type="checkbox" id="apDates"> Даты и дозапросы</label>
@@ -434,7 +438,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=dict1"></script>
-<script src="apps.js?v=edit3"></script>
+<script src="apps.js?v=edit4"></script>
 <script src="dict.js?v=dict1"></script>
 </body>
 </html>
