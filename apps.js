@@ -126,10 +126,10 @@
     var v=a.service||'',found=!v,o='<option value=""></option>';
     svcList.forEach(function(x){if(x.name===v)found=true;o+='<option'+(x.name===v?' selected':'')+'>'+esc(x.name)+'</option>'});
     if(!found)o+='<option selected>'+esc(v)+'</option>';
-    return '<select class="ce" data-k="service">'+o+'</select>';
+    return '<div class="selw"><span class="selt">'+esc(v)+'</span><select class="ce" data-k="service">'+o+'</select></div>';
   }
   function decSel(a){
-    return '<select class="ce" data-k="decision"><option value=""></option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select>';
+    return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value=""></option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select></div>';
   }
   function reqLines(r,key){
     var h=r.reqs.map(function(q,i){
@@ -595,6 +595,7 @@
     el.classList.remove('bad');
     el.value=shown(k,p.v);
     a[k]=p.v;
+    var st=el.parentNode&&el.parentNode.querySelector&&el.parentNode.querySelector('.selt');if(st)st.textContent=p.v||'';
     if(MONEYK[k])recalcDebt(a);
     refreshRow(a.id);updateBar();
   }
