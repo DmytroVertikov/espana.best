@@ -283,7 +283,7 @@
       +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button>':'')+'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>'
       +'<div class="db">';
     if(!a){
-      h+='<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или VERTIKOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>';
+      h+='<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или IVANOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>';
     }
     h+='<div class="dgrid">'
       +'<label>Вид услуги'+serviceSelect()+'</label>'
