@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,query='';
+  var showDone=false,showMoney=false,showMed=false,showDates=false,query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -69,7 +69,7 @@
     else if(due){prio=0;sub=utcOf(due.date)/864e5}
     else{prio=1;sub=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9}
     var c=a.clients||{};
-    return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c)};
+    return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c),reqs:sortReqs(a)};
   }
   function lessKey(x,y){return x.prio!==y.prio?x.prio<y.prio:x.sub<y.sub}
 
@@ -104,19 +104,48 @@
     return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
   }
   function hasMoney(a){return a.fee_filing!=null||a.fee_translation!=null||a.fee_state!=null||a.paid!=null}
+  // Дозапросов может быть сколько угодно, а ширина таблицы остаётся постоянной:
+  // как в Excel, в колонках показаны только первые два (дата дозапроса и дата ответа),
+  // остальные сворачиваются в одну колонку «Ещё дозапросы» с количеством; полный список в карточке подачи.
+  function reqCell(r,i,key){
+    var q=r.reqs[i];if(!q)return '';
+    var v=q[key];
+    if(v)return isoToRu(v);
+    return key==='answered_on'?'<span class="hint">нет ответа</span>':'';
+  }
+  function moreCell(r){
+    var n=r.reqs.length-2;if(n<=0)return '';
+    var rest=r.reqs.slice(2),last=rest[rest.length-1];
+    var tip=rest.map(function(q,k){return (k+3)+'. '+isoToRu(q.requested_on)+' → '+(q.answered_on?isoToRu(q.answered_on):'нет ответа')}).join('\n');
+    return '<span class="chip" title="'+esc(tip)+'">ещё '+n+'</span><span class="hint">последний: '+isoToRu(last.requested_on)+' → '+(last.answered_on?isoToRu(last.answered_on):'нет ответа')+'</span>';
+  }
   function columns(){
     var cols=[
       {h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
       {h:'Имя Фамилия',c:'c-nm',f:function(r){return esc(r.name)}},
       {h:'Услуга',f:function(r){return esc(r.a.service||'')}},
-      {h:'EXPEDIENTE',f:function(r){return esc(r.a.expediente||'')}},
-      {h:'Дата подачи',f:function(r){return r.a.filed_on?isoToRu(r.a.filed_on):''}},
+      {h:'EXPEDIENTE',f:function(r){return esc(r.a.expediente||'')}}
+    ];
+    if(showDates)cols.push(
+      {h:'Дата приезда',c:'dt',f:function(r){return r.a.arrival_on?isoToRu(r.a.arrival_on):''}},
+      {h:'Виза до',c:'dt',f:function(r){return r.a.visa_until?isoToRu(r.a.visa_until):''}}
+    );
+    cols.push({h:'Дата подачи',c:'dt',f:function(r){return r.a.filed_on?isoToRu(r.a.filed_on):''}});
+    if(showDates)cols.push(
+      {h:'Дозапрос 1',c:'dt',f:function(r){return reqCell(r,0,'requested_on')}},
+      {h:'Ответ на дозапрос 1',c:'dt',f:function(r){return reqCell(r,0,'answered_on')}},
+      {h:'Дозапрос 2',c:'dt',f:function(r){return reqCell(r,1,'requested_on')}},
+      {h:'Ответ на дозапрос 2',c:'dt',f:function(r){return reqCell(r,1,'answered_on')}},
+      {h:'Ещё дозапросы',c:'more',f:moreCell}
+    );
+    cols.push(
       {h:'Стадия',f:function(r){return '<span class="bdg '+r.st.cls+'">'+esc(r.st.txt)+'</span>'}},
       {h:'Срок ответа на дозапрос',f:function(r){
         if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
         return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
       }}
-    ];
+    );
+    if(showDates)cols.push({h:'Дата решения',c:'dt',f:function(r){return r.a.decided_on?isoToRu(r.a.decided_on):''}});
     if(showMoney)cols.push(
       {h:'Подача, €',n:1,f:function(r){return money(r.a.fee_filing)}},
       {h:'Перевод несудимости, €',n:1,f:function(r){return money(r.a.fee_translation)}},
@@ -467,8 +496,21 @@
   $('apNew').addEventListener('click',function(){openDrawer(null)});
   $('apQ').addEventListener('input',function(){query=this.value;render()});
   $('apDone').addEventListener('change',function(){showDone=this.checked;render()});
-  $('apMoney').addEventListener('change',function(){showMoney=this.checked;render()});
-  $('apMed').addEventListener('change',function(){showMed=this.checked;render()});
+  // группы колонок: можно включить по отдельности или все сразу («Все поля»); выбор запоминается в браузере
+  function saveView(){try{localStorage.setItem('apView',JSON.stringify({d:showDates,m:showMoney,p:showMed}))}catch(_){}}
+  function loadView(){try{var v=JSON.parse(localStorage.getItem('apView')||'{}');showDates=!!v.d;showMoney=!!v.m;showMed=!!v.p}catch(_){}}
+  function syncChecks(){
+    $('apDates').checked=showDates;$('apMoney').checked=showMoney;$('apMed').checked=showMed;
+    $('apAll').checked=showDates&&showMoney&&(!isAdmin||showMed);
+  }
+  $('apDates').addEventListener('change',function(){showDates=this.checked;syncChecks();saveView();render()});
+  $('apMoney').addEventListener('change',function(){showMoney=this.checked;syncChecks();saveView();render()});
+  $('apMed').addEventListener('change',function(){showMed=this.checked;syncChecks();saveView();render()});
+  $('apAll').addEventListener('change',function(){
+    showDates=showMoney=this.checked;if(isAdmin)showMed=this.checked;
+    syncChecks();saveView();render();
+  });
+  loadView();
   $('apTbl').addEventListener('click',function(e){
     var tr=e.target.closest('tr.row');if(tr)openDrawer(Number(tr.getAttribute('data-id')));
   });
@@ -487,7 +529,7 @@
     return load().then(function(){
       $('apMedWrap').hidden=!isAdmin;
       if(!isAdmin)showMed=false;
-      render();
+      syncChecks();render();
     });
   }
   window.APPS={
