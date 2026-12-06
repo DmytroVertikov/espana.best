@@ -417,12 +417,12 @@
       fee_filing:money.fee_filing,fee_translation:money.fee_translation,fee_state:money.fee_state,paid:money.paid,
       comment:d.comment.trim()||null
     };
-    var btn=$('dSave');btn.disabled=true;
+    var btn=$('dSave'),savedId=null,note='';btn.disabled=true;
     var q=cur.id?sb.from('applications').update(payload).eq('id',cur.id).select().single()
                 :sb.from('applications').insert(Object.assign({client_id:Number(d.client_id)},payload)).select().single();
     q.then(function(r){
       if(r.error)throw r.error;
-      var id=r.data.id,chain=Promise.resolve();
+      var id=r.data.id,chain=Promise.resolve();savedId=id;
       if(cur.delReqs.length)chain=chain.then(function(){return sb.from('application_requests').delete().in('id',cur.delReqs).then(chk)});
       reqs.forEach(function(x){
         var row={requested_on:x.requested_on,answered_on:x.answered_on||null};
@@ -437,7 +437,17 @@
         });
       }
       return chain;
-    }).then(function(){closeDrawer(true);toast('Сохранено');return refresh()},function(err){
+    }).then(function(){
+      closeDrawer(true);
+      return refresh().then(function(){
+        // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
+        var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
+        if(!vis()&&payload.decision&&!showDone){showDone=true;$('apDone').checked=true;note=' Подача завершена (есть решение), поэтому включён показ завершённых.'}
+        if(!vis()&&query){query='';$('apQ').value='';note+=' Поиск очищен.'}
+        render();
+        toast('Сохранено.'+note);
+      });
+    },function(err){
       btn.disabled=false;toast('Ошибка: '+(err&&err.message||'не удалось сохранить'));
     });
     function chk(r){if(r&&r.error)throw r.error}
