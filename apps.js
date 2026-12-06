@@ -232,14 +232,40 @@
     var debt=g('fee_filing')+g('fee_translation')+g('fee_state')-g('paid');
     $('dDebt').value=money(Math.round(debt*100)/100)||'0';
   }
-  function clientOptions(filter){
-    var f=(filter||'').trim().toUpperCase(),o='<option value="">— выберите клиента —</option>',n=0;
-    C.getClients().forEach(function(c){
-      var t=c.case_no+'.'+c.member_no+'  '+nameOf(c);
-      if(f&&t.toUpperCase().indexOf(f)<0)return;
-      n++;o+='<option value="'+c.id+'"'+(String(c.id)===String(cur.d.client_id)?' selected':'')+'>'+esc(t)+'</option>';
-    });
-    return o;
+  /* ---------- выбор клиента: поиск по имени или номеру, варианты видны уже после первой цифры или буквы ---------- */
+  var cbItems=[],cbIdx=-1;
+  function clientLabel(c){return c.case_no+'.'+c.member_no+'  '+nameOf(c)}
+  function clientMatches(q){
+    q=q.trim().toUpperCase();
+    var all=C.getClients();
+    if(!q)return all.slice(0,50);
+    var toks=q.split(/\s+/);
+    return all.filter(function(c){
+      var no=c.case_no+'.'+c.member_no,nm=nameOf(c).toUpperCase();
+      return toks.every(function(t){
+        if(/^\d/.test(t))return no.indexOf(t)===0; // цифры: номер дела начинается с введённого (5 → 5.0, 5.1, 50.0)
+        return nm.indexOf(t)>=0;
+      });
+    }).slice(0,50);
+  }
+  function showClientList(){
+    var list=$('dCliList'),inp=$('dCliQ');if(!list||!inp)return;
+    cbItems=clientMatches(cur.d.client_id?'':inp.value);cbIdx=cbItems.length?0:-1;
+    if(!cbItems.length){list.innerHTML='<div class="cbnone">Ничего не найдено</div>'}
+    else list.innerHTML=cbItems.map(function(c,i){return '<div class="cbopt'+(i===cbIdx?' on':'')+'" role="option" data-cb="'+i+'"><span class="cbno">'+c.case_no+'.'+c.member_no+'</span> '+esc(nameOf(c))+'</div>'}).join('');
+    list.hidden=false;inp.setAttribute('aria-expanded','true');
+  }
+  function hideClientList(){var l=$('dCliList'),i=$('dCliQ');if(l)l.hidden=true;if(i)i.setAttribute('aria-expanded','false')}
+  function markClient(i){
+    var els=document.querySelectorAll('#dCliList .cbopt');if(!els.length)return;
+    cbIdx=(i+els.length)%els.length;
+    Array.prototype.forEach.call(els,function(e,k){e.classList.toggle('on',k===cbIdx)});
+    els[cbIdx].scrollIntoView({block:'nearest'});
+  }
+  function pickClient(c){
+    cur.d.client_id=c.id;
+    $('dCliQ').value=clientLabel(c).replace(/\s+/g,' ');$('dCliQ').classList.remove('bad');
+    $('dCliSel').textContent='';hideClientList();
   }
   // Список «Вид услуги» берётся из справочника; если у подачи значение, которого в справочнике нет, оно остаётся выбранным
   function serviceSelect(){
@@ -257,8 +283,7 @@
       +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button>':'')+'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>'
       +'<div class="db">';
     if(!a){
-      h+='<div class="dgrid one"><label>Клиент (поиск по имени)<input class="inl" type="text" id="dCliQ" autocomplete="off" placeholder="Начните вводить имя или номер"></label>'
-        +'<label><select class="inl" id="dCli" size="1">'+clientOptions('')+'</select></label></div>';
+      h+='<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или VERTIKOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>';
     }
     h+='<div class="dgrid">'
       +'<label>Вид услуги'+serviceSelect()+'</label>'
@@ -309,7 +334,7 @@
   $('apDrawer').addEventListener('input',function(e){
     var el=e.target;if(!cur)return;
     var k=el.getAttribute('data-k'),mk=el.getAttribute('data-mk'),ri=el.getAttribute('data-ri');
-    if(el.id==='dCliQ'){var s=$('dCli');s.innerHTML=clientOptions(el.value);if(s.options.length===2){s.selectedIndex=1;cur.d.client_id=s.value}return}
+    if(el.id==='dCliQ'){cur.d.client_id='';$('dCliSel').textContent='';showClientList();return}
     if(ri!=null&&el.getAttribute('data-rf')){
       cur.reqs[+ri][el.getAttribute('data-rf')]=readDate(el);refreshReqDue(+ri);return;
     }
@@ -319,9 +344,28 @@
     if(k==='fee_filing'||k==='fee_translation'||k==='fee_state'||k==='paid')refreshDebt();
     if(k==='filed_on')cur.reqs.forEach(function(r,i){refreshReqDue(i)});
   });
+  $('apDrawer').addEventListener('focusin',function(e){if(cur&&e.target.id==='dCliQ')showClientList()});
+  $('apDrawer').addEventListener('focusout',function(e){
+    if(!cur||e.target.id!=='dCliQ')return;
+    hideClientList();
+    // если выбрали не из списка, а текст остался, подсказываем
+    if(!cur.d.client_id&&$('dCliQ').value.trim())$('dCliSel').textContent='Выберите клиента из списка';
+  });
+  // mousedown, а не click: иначе поле теряет фокус и список закрывается раньше выбора
+  $('apDrawer').addEventListener('mousedown',function(e){
+    var o=e.target.closest&&e.target.closest('.cbopt');
+    if(!o||!cur)return;
+    e.preventDefault();pickClient(cbItems[+o.getAttribute('data-cb')]);
+  });
+  $('apDrawer').addEventListener('keydown',function(e){
+    if(!cur||e.target.id!=='dCliQ')return;
+    var open=!$('dCliList').hidden;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open)showClientList();else markClient(cbIdx+(e.key==='ArrowDown'?1:-1))}
+    else if(e.key==='Enter'&&open&&cbIdx>=0){e.preventDefault();pickClient(cbItems[cbIdx])}
+    else if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();hideClientList()}
+  });
   $('apDrawer').addEventListener('change',function(e){
     var el=e.target;if(!cur)return;
-    if(el.id==='dCli'){cur.d.client_id=el.value;return}
     var kk=el.getAttribute('data-k');
     if(kk==='decision'||kk==='service')cur.d[kk]=el.value;
   });
@@ -354,7 +398,7 @@
   /* ---------- сохранение ---------- */
   function save(){
     var d=cur.d,bad='';
-    if(!cur.id&&!d.client_id){toast('Выберите клиента');return}
+    if(!cur.id&&!d.client_id){toast('Выберите клиента из списка');var q=$('dCliQ');if(q)q.focus();return}
     ['arrival_on','visa_until','filed_on','decided_on'].forEach(function(k){if(d[k]&&!validIso(d[k]))bad='Дата в формате ДД.ММ.ГГГГ'});
     var reqs=cur.reqs.filter(function(r){return r.requested_on||r.answered_on});
     reqs.forEach(function(r){

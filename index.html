@@ -277,6 +277,16 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .top .tab:hover{background:var(--sel)}
 .top .tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:700;top:0}
 .top .tab[hidden]{display:none}
+
+/* Выбор клиента в новой подаче */
+.drawer label.clq{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;margin-top:10px}
+.cbx{position:relative;display:block}
+.cblist{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:8;max-height:260px;overflow-y:auto;background:var(--surface);border:1px solid var(--line2);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-weight:400}
+.cbopt{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.cbopt:last-child{border-bottom:0}
+.cbopt.on,.cbopt:hover{background:var(--sel)}
+.cbno{display:inline-block;min-width:38px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cbnone{padding:10px 12px;color:var(--muted);font-weight:400}
 </style>
 </head>
 <body data-mv="list">
@@ -371,7 +381,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=dict1"></script>
-<script src="apps.js?v=dict1"></script>
+<script src="apps.js?v=dict2"></script>
 <script src="dict.js?v=dict1"></script>
 </body>
 </html>
