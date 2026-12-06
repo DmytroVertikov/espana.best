@@ -104,27 +104,21 @@
     return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
   }
   function hasMoney(a){return a.fee_filing!=null||a.fee_translation!=null||a.fee_state!=null||a.paid!=null}
-  // Дозапросов может быть сколько угодно, а ширина таблицы остаётся постоянной:
-  // как в Excel, в колонках показаны только первые два (дата дозапроса и дата ответа),
-  // остальные сворачиваются в одну колонку «Ещё дозапросы» с количеством; полный список в карточке подачи.
-  function reqCell(r,i,key){
-    var q=r.reqs[i];if(!q)return '';
-    var v=q[key];
-    if(v)return isoToRu(v);
-    return key==='answered_on'?'<span class="hint">нет ответа</span>':'';
-  }
-  function moreCell(r){
-    var n=r.reqs.length-2;if(n<=0)return '';
-    var rest=r.reqs.slice(2),last=rest[rest.length-1];
-    var tip=rest.map(function(q,k){return (k+3)+'. '+isoToRu(q.requested_on)+' → '+(q.answered_on?isoToRu(q.answered_on):'нет ответа')}).join('\n');
-    return '<span class="chip" title="'+esc(tip)+'">ещё '+n+'</span><span class="hint">последний: '+isoToRu(last.requested_on)+' → '+(last.answered_on?isoToRu(last.answered_on):'нет ответа')+'</span>';
+  // Дозапросов может быть сколько угодно: они идут построчно внутри ячейки (1, 2, 3...),
+  // поэтому ширина таблицы не растёт, а строка клиента становится выше только у тех, у кого их много.
+  // Колонки «Дозапросы» и «Ответы» выровнены построчно: строка N слева и справа относится к одному дозапросу.
+  function reqLines(r,key){
+    return r.reqs.map(function(q,i){
+      var v=q[key],t=v?isoToRu(v):(key==='answered_on'?'<span class="hint">нет ответа</span>':'');
+      return '<div class="ln"><span class="ln-n">'+(i+1)+'</span>'+t+'</div>';
+    }).join('');
   }
   function columns(){
     var cols=[
       {h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
       {h:'Имя Фамилия',c:'c-nm',f:function(r){return esc(r.name)}},
-      {h:'Услуга',f:function(r){return esc(r.a.service||'')}},
-      {h:'EXPEDIENTE',f:function(r){return esc(r.a.expediente||'')}}
+      {h:'Услуга',c:'svc',f:function(r){return esc(r.a.service||'')}},
+      {h:'EXPEDIENTE',c:'exp',f:function(r){return esc(r.a.expediente||'')}}
     ];
     if(showDates)cols.push(
       {h:'Дата приезда',c:'dt',f:function(r){return r.a.arrival_on?isoToRu(r.a.arrival_on):''}},
@@ -132,15 +126,12 @@
     );
     cols.push({h:'Дата подачи',c:'dt',f:function(r){return r.a.filed_on?isoToRu(r.a.filed_on):''}});
     if(showDates)cols.push(
-      {h:'Дозапрос 1',c:'dt',f:function(r){return reqCell(r,0,'requested_on')}},
-      {h:'Ответ на дозапрос 1',c:'dt',f:function(r){return reqCell(r,0,'answered_on')}},
-      {h:'Дозапрос 2',c:'dt',f:function(r){return reqCell(r,1,'requested_on')}},
-      {h:'Ответ на дозапрос 2',c:'dt',f:function(r){return reqCell(r,1,'answered_on')}},
-      {h:'Ещё дозапросы',c:'more',f:moreCell}
+      {h:'Дозапросы (дата)',c:'dt rl',f:function(r){return reqLines(r,'requested_on')}},
+      {h:'Ответы на дозапросы',c:'dt rl',f:function(r){return reqLines(r,'answered_on')}}
     );
     cols.push(
-      {h:'Стадия',f:function(r){return '<span class="bdg '+r.st.cls+'">'+esc(r.st.txt)+'</span>'}},
-      {h:'Срок ответа на дозапрос',f:function(r){
+      {h:'Стадия',c:'stg',f:function(r){return '<span class="bdg '+r.st.cls+'">'+esc(r.st.txt)+'</span>'}},
+      {h:'Срок ответа на дозапрос',c:'due-c',f:function(r){
         if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
         return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
       }}

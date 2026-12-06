@@ -213,7 +213,6 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .due.crit{color:var(--crit)}.due.warn{color:var(--warn)}
 .debt{color:var(--crit);font-weight:600}
 .bdg{display:inline-block;padding:3px 10px;border-radius:10px;font-size:12.5px;font-weight:600;line-height:1.4}
-.aptbl td:nth-child(6){min-width:190px}
 .bdg.ok{background:var(--ok-soft);color:var(--ok)}
 .bdg.bad{background:var(--crit-soft);color:var(--crit)}
 .bdg.warn{background:var(--warn-soft);color:var(--warn)}
@@ -289,8 +288,25 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .cbnone{padding:10px 12px;color:var(--muted);font-weight:400}
 
 .aptbl td.dt{white-space:nowrap}
-.aptbl td.more{min-width:170px;max-width:210px}
-.chip{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12.5px;font-weight:600;background:var(--warn-soft);color:var(--warn);cursor:help;margin-bottom:2px}
+
+/* Компактная таблица: узкие колонки, переносы по словам, малые отступы */
+.aptbl{font-size:13.5px}
+.aptbl th{white-space:normal;line-height:1.25;padding:6px 7px;vertical-align:bottom}
+.aptbl td{padding:5px 7px;line-height:1.3;overflow-wrap:break-word}
+.aptbl .num{white-space:nowrap}
+.aptbl .c-no{width:44px;min-width:44px;max-width:44px;padding-left:8px;padding-right:4px;white-space:nowrap;box-sizing:border-box}
+.aptbl .c-nm{left:44px;min-width:112px;max-width:150px}
+.aptbl .cmt{min-width:120px;max-width:200px}
+.aptbl .bdg{font-size:12px;padding:2px 8px}
+.aptbl td.rl{padding-top:5px;padding-bottom:5px}
+.aptbl .svc{min-width:96px;max-width:150px}
+.aptbl .exp{min-width:76px}
+.aptbl .stg{min-width:128px;max-width:170px}
+.aptbl .due-c{min-width:104px}
+.ln{white-space:nowrap;line-height:1.6;min-height:1.6em}
+.ln .hint{display:inline}
+.ln-n{display:inline-block;min-width:1.5em;color:var(--muted);font-size:12px}
+@media (max-width:760px){.aptbl .c-nm{min-width:96px}}
 </style>
 </head>
 <body data-mv="list">
@@ -387,7 +403,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=dict1"></script>
-<script src="apps.js?v=dict5"></script>
+<script src="apps.js?v=dict7"></script>
 <script src="dict.js?v=dict1"></script>
 </body>
 </html>
