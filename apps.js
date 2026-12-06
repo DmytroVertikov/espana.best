@@ -188,12 +188,12 @@
     );
     cols.push({id:'debt',h:'Долг, €',n:1,f:debtCell});
     if(isAdmin)cols.push({id:'mdebt',h:'Долг посреднику, €',n:1,f:mdebtCell});
-    cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     if(isAdmin&&(showMed||showMedCols))cols.push(
       {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
       {id:'m2',h:'Посредник, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}},
       {id:'m3',h:'Отдано посреднику, €',n:1,f:function(r){return mmcell(r.a,'paid','mn')}}
     );
+    cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     return cols;
   }
   function visibleRows(){
