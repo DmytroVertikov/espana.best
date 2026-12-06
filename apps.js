@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,query='';
+  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,showFees=false,query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -174,7 +174,7 @@
       {id:'dec',h:'Решение',c:'dec',f:function(r){return decSel(r.a)}},
       {id:'decd',h:'Дата решения',c:'dt',f:function(r){return dcell(r.a,'decided_on')}}
     );
-    if(showMoney)cols.push(
+    if(showMoney||showFees)cols.push(
       {id:'f1',h:'Подача, €',n:1,f:function(r){return mcell(r.a,'fee_filing')}},
       {id:'f2',h:'Перевод несудимости, €',n:1,f:function(r){return mcell(r.a,'fee_translation')}},
       {id:'f3',h:'Пошлина, €',n:1,f:function(r){return mcell(r.a,'fee_state')}},
@@ -697,11 +697,13 @@
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
   });
   // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает
+  // клик по «Долгу» так же открывает четыре суммы рядом
   $('apTbl').addEventListener('click',function(e){
-    if(showDates)return;
-    var td=e.target.closest&&e.target.closest('td.stg,td.due-c');
-    if(!td||(e.target.closest&&e.target.closest('button,input,select,textarea')))return;
-    showReqs=!showReqs;render();
+    var t=e.target.closest&&e.target.closest('td.stg,td.due-c,td[data-col="debt"]');
+    if(!t||e.target.closest('button,input,select,textarea'))return;
+    if(t.getAttribute('data-col')==='debt'){if(showMoney)return;showFees=!showFees}
+    else{if(showDates)return;showReqs=!showReqs}
+    render();
   });
 
   /* ---------- окно подтверждения ---------- */
@@ -749,7 +751,7 @@
   }
   window.APPS={
     show:function(){refresh()},
-    reset:function(){showReqs=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){showReqs=false;showFees=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
