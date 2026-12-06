@@ -9,11 +9,9 @@
   var $=function(id){return document.getElementById(id)};
 
   var RESP_DAYS=10;
-  var SERVICES=['ARRAIGO SOCIAL','ARRAIGO SOCIAL PRORROGADA','HIJO DE RESIDENTE','Запрос larga duracion','Цифр. Коч. Наёмник'];
-  var SCOPE={national:'Национальный',region:'Региональный',local:'Местный'};
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
-  var apps=[],hol={},holYears={},holList=[],isAdmin=false,loaded=false,loading=false;
+  var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
   var showDone=false,showMoney=false,showMed=false,query='';
   var cur=null,askCb=null;
 
@@ -82,13 +80,15 @@
     return Promise.all([
       sb.from('applications').select('*,clients(id,case_no,member_no,first_name,last_name),application_requests(id,requested_on,answered_on)'),
       sb.from('holidays').select('day,name,scope').order('day'),
-      sb.from('staff').select('role').maybeSingle()
+      sb.from('staff').select('role').maybeSingle(),
+      sb.from('services').select('id,name,sort_order').order('sort_order').order('name')
     ]).then(function(rs){
-      var err=rs[0].error||rs[1].error;
+      var err=rs[0].error||rs[1].error||rs[3].error;
       if(err){toast('Не удалось загрузить подачи: '+err.message);return}
       apps=rs[0].data||[];
       holList=rs[1].data||[];hol={};holYears={};
       holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
+      svcList=rs[3].data||[];
       isAdmin=!!(rs[2].data&&rs[2].data.role==='admin');
       if(!isAdmin)return;
       return sb.from('application_mediator').select('*').then(function(r){
@@ -241,12 +241,18 @@
     });
     return o;
   }
+  // Список «Вид услуги» берётся из справочника; если у подачи значение, которого в справочнике нет, оно остаётся выбранным
+  function serviceSelect(){
+    var v=cur.d.service,found=!v,o='<option value="">— не выбрано —</option>';
+    svcList.forEach(function(x){if(x.name===v)found=true;o+='<option'+(x.name===v?' selected':'')+'>'+esc(x.name)+'</option>'});
+    if(!found)o+='<option selected>'+esc(v)+'</option>';
+    return '<select class="inl" data-k="service">'+o+'</select>';
+  }
   function openDrawer(id){
     var a=null;
     if(id!=null){apps.forEach(function(x){if(x.id===id)a=x});if(!a)return}
     cur=draftFrom(a);
-    var cl=a&&a.clients,svc={};
-    SERVICES.forEach(function(s){svc[s]=1});apps.forEach(function(x){if(x.service)svc[x.service]=1});
+    var cl=a&&a.clients;
     var h='<div class="dh"><div><div class="dt">'+(a?esc(nameOf(cl)):'Новая подача')+'</div>'+(a?'<div class="hint">№ '+cl.case_no+'.'+cl.member_no+'</div>':'')+'</div><span class="sp"></span>'
       +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button>':'')+'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>'
       +'<div class="db">';
@@ -255,12 +261,11 @@
         +'<label><select class="inl" id="dCli" size="1">'+clientOptions('')+'</select></label></div>';
     }
     h+='<div class="dgrid">'
-      +'<label>Вид услуги'+txtInp('',cur.d.service,'data-k="service" list="apSvc"')+'</label>'
+      +'<label>Вид услуги'+serviceSelect()+'</label>'
       +'<label>EXPEDIENTE'+txtInp('',cur.d.expediente,'data-k="expediente"')+'</label>'
       +'<label>Дата приезда'+dateInp('',cur.d.arrival_on,'data-k="arrival_on"')+'</label>'
       +'<label>Виза до'+dateInp('',cur.d.visa_until,'data-k="visa_until"')+'</label>'
       +'<label>Дата подачи'+dateInp('',cur.d.filed_on,'data-k="filed_on"')+'</label><span></span></div>'
-      +'<datalist id="apSvc">'+Object.keys(svc).map(function(s){return '<option value="'+esc(s)+'">'}).join('')+'</datalist>'
       +'<h4>Дозапросы</h4><div id="dReqs"></div><div class="hint bad" id="dWarn"></div>'
       +'<div><button class="btn small ghost" type="button" id="dAddReq">+ Добавить дозапрос</button></div>'
       +'<h4>Решение</h4><div class="dgrid"><label>Ответ<select class="inl" data-k="decision"><option value="">— ещё нет —</option>'
@@ -317,7 +322,8 @@
   $('apDrawer').addEventListener('change',function(e){
     var el=e.target;if(!cur)return;
     if(el.id==='dCli'){cur.d.client_id=el.value;return}
-    if(el.getAttribute('data-k')==='decision')cur.d.decision=el.value;
+    var kk=el.getAttribute('data-k');
+    if(kk==='decision'||kk==='service')cur.d[kk]=el.value;
   });
   $('apDrawer').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b||!cur)return;
@@ -403,51 +409,12 @@
   $('apConfirm').addEventListener('click',function(e){if(e.target.id==='apConfirm')closeAsk()});
   $('apCfYes').addEventListener('click',function(){var cb=askCb;closeAsk();if(cb)cb()});
 
-  /* ---------- справочник праздников (только администратор) ---------- */
-  function holHtml(){
-    var today=todayIso(),rows=holList.slice().sort(function(a,b){return a.day<b.day?-1:1});
-    return '<table class="holtbl"><tbody>'+rows.map(function(h){
-      return '<tr'+(h.day<today?' class="past"':'')+'><td>'+isoToRu(h.day)+'</td><td>'+esc(h.name)+'</td><td>'+(SCOPE[h.scope]||'')+'</td><td><button class="btn small danger" type="button" data-hdel="'+h.day+'" aria-label="Удалить праздник">✕</button></td></tr>';
-    }).join('')+'</tbody></table>';
-  }
-  function openHol(){$('apHolList').innerHTML=holHtml();$('apHol').hidden=false}
-  $('apHolClose').addEventListener('click',function(){$('apHol').hidden=true});
-  $('apHol').addEventListener('click',function(e){if(e.target.id==='apHol')$('apHol').hidden=true});
-  $('hDate').addEventListener('input',function(){var m=maskDate(this.value);if(m!==this.value)this.value=m});
-  $('apHolList').addEventListener('click',function(e){
-    var b=e.target.closest('button');if(!b||!b.hasAttribute('data-hdel'))return;
-    var day=b.getAttribute('data-hdel');
-    sb.from('holidays').delete().eq('day',day).then(function(r){
-      if(r.error){toast('Ошибка: '+r.error.message);return}
-      return reloadHol();
-    });
-  });
-  $('hAdd').addEventListener('click',function(){
-    var iso=ruToIso($('hDate').value),name=$('hName').value.trim();
-    if(!iso){toast('Дата в формате ДД.ММ.ГГГГ');return}
-    if(!name){toast('Введите название праздника');return}
-    sb.from('holidays').upsert({day:iso,name:name,scope:$('hScope').value}).then(function(r){
-      if(r.error){toast('Ошибка: '+r.error.message);return}
-      $('hDate').value='';$('hName').value='';
-      return reloadHol();
-    });
-  });
-  function reloadHol(){
-    return sb.from('holidays').select('day,name,scope').order('day').then(function(r){
-      if(r.error){toast('Ошибка: '+r.error.message);return}
-      holList=r.data||[];hol={};holYears={};
-      holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
-      $('apHolList').innerHTML=holHtml();render();
-    });
-  }
-
   /* ---------- панель над таблицей ---------- */
   $('apNew').addEventListener('click',function(){openDrawer(null)});
   $('apQ').addEventListener('input',function(){query=this.value;render()});
   $('apDone').addEventListener('change',function(){showDone=this.checked;render()});
   $('apMoney').addEventListener('change',function(){showMoney=this.checked;render()});
   $('apMed').addEventListener('change',function(){showMed=this.checked;render()});
-  $('apHolBtn').addEventListener('click',openHol);
   $('apTbl').addEventListener('click',function(e){
     var tr=e.target.closest('tr.row');if(tr)openDrawer(Number(tr.getAttribute('data-id')));
   });
@@ -458,14 +425,13 @@
   document.addEventListener('keydown',function(e){
     if(e.key!=='Escape')return;
     if(!$('apConfirm').hidden){closeAsk();return}
-    if(!$('apHol').hidden){$('apHol').hidden=true;return}
     if(cur&&$('appsPane')&&!$('appsPane').hidden)closeDrawer(false);
   });
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
 
   function refresh(){
     return load().then(function(){
-      $('apHolBtn').hidden=!isAdmin;$('apMedWrap').hidden=!isAdmin;
+      $('apMedWrap').hidden=!isAdmin;
       if(!isAdmin)showMed=false;
       render();
     });
@@ -473,8 +439,12 @@
   window.APPS={
     show:function(){refresh()},
     reset:function(){apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';
-      $('apConfirm').hidden=true;$('apHol').hidden=true},
+      $('apConfirm').hidden=true},
     isDirty:isDirty,
+    // для справочника: данные, роль и перезагрузка справочных таблиц
+    ensure:function(){return loaded?Promise.resolve():refresh()},
+    refs:function(){return {apps:apps,services:svcList,holidays:holList,isAdmin:isAdmin}},
+    refreshRefs:function(){return refresh()},
     _t:{addWorkdays:addWorkdays,reqDue:reqDue,dueInfo:dueInfo,stageOf:stageOf,analyse:analyse,
         setHolidays:function(list){hol={};holYears={};list.forEach(function(d){hol[d]={day:d};holYears[d.slice(0,4)]=1})},
         visibleRows:visibleRows,setApps:function(a){apps=a},setShowDone:function(v){showDone=v}}

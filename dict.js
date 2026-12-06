@@ -1,0 +1,185 @@
+(function(){
+  'use strict';
+  /* Справочник (вкладка открывается кнопкой «Справочник» вверху, как в прототипе):
+     «Виды услуг» — варианты для поля «Вид услуги» в подаче,
+     «Праздники» — даты, которые не считаются рабочими днями при расчёте срока ответа на дозапрос.
+     Правки копятся в черновике и применяются кнопкой «Сохранить». Менять справочник может только администратор. */
+  var C=window.CRM;if(!C)return;
+  var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
+  var $=function(id){return document.getElementById(id)};
+  var SCOPES=[['local','Местный'],['region','Региональный'],['national','Национальный']];
+
+  var seg='services',dS=null,dH=null,baseS='',baseH='',admin=false,showPast=false,busy=false,apps=[];
+  function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
+
+  function init(){
+    var r=APPS.refs();admin=r.isAdmin;apps=r.apps;
+    dS=r.services.map(function(x){return {id:x.id,name:x.name,orig:x.name}});
+    dH=r.holidays.map(function(h){return {key:h.day,day:h.day,name:h.name,scope:h.scope}});
+    baseS=JSON.stringify(dS);baseH=JSON.stringify(dH);
+  }
+  function dirtyS(){return !!dS&&JSON.stringify(dS)!==baseS}
+  function dirtyH(){return !!dH&&JSON.stringify(dH)!==baseH}
+  function isDirty(){return dirtyS()||dirtyH()}
+  function usage(name){return apps.filter(function(a){return a.service===name}).length}
+
+  /* ---------- вывод ---------- */
+  function render(){
+    var m=$('dictBody');if(!m||!dS)return;
+    var ro=admin?'':' disabled';
+    var h='<h2 class="dh">Справочник</h2><p class="dsub">'+(admin?'Изменения применяются после нажатия «Сохранить».':'Справочник может менять только администратор.')+'</p>'
+      +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
+      +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
+    h+='<div class="card dcard">'+(seg==='services'?servicesHtml(ro):holidaysHtml(ro))+'</div>';
+    m.innerHTML=h;
+    var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
+  }
+  function servicesHtml(ro){
+    var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addS">+ Добавить вид услуги</button><span class="dsortl">Сортировать:</span><button class="btn small ghost" type="button" data-act="sortaz">А–Я</button><button class="btn small ghost" type="button" data-act="sortza">Я–А</button>':'')+'</div>'
+      +'<p class="dnote">Эти варианты выбираются в поле «Вид услуги» в подаче. Переименование меняет название у всех подач, где вариант выбран. Если удалить вариант, у подач значение останется обычным текстом.</p>';
+    if(!dS.length)h+='<div class="dempty">В списке пока нет видов услуг.</div>';
+    else h+='<div class="drow dhead svc"><span>Порядок</span><span>Название</span><span>Используется</span><span></span></div>';
+    dS.forEach(function(o,i){
+      var u=o.orig?usage(o.orig):0;
+      h+='<div class="drow svc" data-i="'+i+'"><span class="dmv"><button type="button" class="ib" data-up="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-down="'+i+'" aria-label="Ниже"'+(i<dS.length-1&&admin?'':' disabled')+'>↓</button></span>'
+        +'<input class="inl" data-f="name" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название вида услуги" placeholder="Название" autocomplete="off"'+ro+'>'
+        +'<span class="du">'+(u?u+' подач':'—')+'</span>'
+        +'<button type="button" class="ib del" data-del="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+    });
+    return h;
+  }
+  function holidaysHtml(ro){
+    var today=todayIso();
+    var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addH">+ Добавить праздник</button><button class="btn small ghost" type="button" data-act="sortH">Сортировать по дате</button>':'')
+      +'<label class="chk2"><input type="checkbox" id="dPast"'+(showPast?' checked':'')+'> Показывать прошедшие</label></div>'
+      +'<p class="dnote">Эти дни не считаются рабочими при расчёте срока ответа на дозапрос (10 рабочих дней). Субботы и воскресенья пропускаются всегда. Заполнен календарь Аликанте: национальные и региональные праздники на 2026–2027 годы и местные на 2026 год. Местные праздники на 2027 год добавьте, когда их опубликуют.</p>';
+    var rows=dH.map(function(o,i){return {o:o,i:i}}).filter(function(r){return showPast||!validIso(r.o.day)||r.o.day>=today||!r.o.key});
+    if(!rows.length)h+='<div class="dempty">Нет праздников для показа.</div>';
+    else h+='<div class="drow dhead hol"><span>Дата</span><span>Название</span><span>Вид</span><span></span></div>';
+    rows.forEach(function(r){
+      var o=r.o,i=r.i,past=validIso(o.day)&&o.day<today;
+      h+='<div class="drow hol'+(past?' past':'')+'" data-i="'+i+'">'
+        +'<input class="inl" data-f="day" data-i="'+i+'" value="'+esc(isoToRu(o.day))+'" placeholder="ДД.ММ.ГГГГ" maxlength="10" inputmode="numeric" aria-label="Дата" autocomplete="off"'+ro+'>'
+        +'<input class="inl" data-f="hname" data-i="'+i+'" value="'+esc(o.name)+'" placeholder="Название" aria-label="Название праздника" autocomplete="off"'+ro+'>'
+        +'<select class="inl" data-f="scope" data-i="'+i+'" aria-label="Вид праздника"'+ro+'>'+SCOPES.map(function(s){return '<option value="'+s[0]+'"'+(o.scope===s[0]?' selected':'')+'>'+s[1]+'</option>'}).join('')+'</select>'
+        +'<button type="button" class="ib del" data-hdel="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+    });
+    return h;
+  }
+
+  /* ---------- действия ---------- */
+  function rerender(){var m=$('dictPane'),st=m.scrollTop;render();m.scrollTop=st}
+  $('dictBody').addEventListener('click',function(e){
+    var t=e.target.closest('button');if(!t)return;
+    if(t.hasAttribute('data-seg')){seg=t.getAttribute('data-seg');rerender();return}
+    if(!admin)return;
+    var act=t.getAttribute('data-act');
+    if(act==='addS'){dS.push({id:null,name:'',orig:''});rerender();var l=document.querySelectorAll('#dictBody [data-f="name"]');if(l.length)l[l.length-1].focus();return}
+    if(act==='sortaz'||act==='sortza'){dS.sort(function(a,b){return (act==='sortaz'?1:-1)*a.name.localeCompare(b.name,'ru')});rerender();return}
+    if(act==='addH'){dH.unshift({key:null,day:'',name:'',scope:'local'});showPast=true;rerender();var f=document.querySelector('#dictBody [data-f="day"]');if(f)f.focus();return}
+    if(act==='sortH'){dH.sort(function(a,b){return a.day<b.day?-1:a.day>b.day?1:0});rerender();return}
+    var i;
+    if(t.hasAttribute('data-up')||t.hasAttribute('data-down')){
+      i=+(t.getAttribute('data-up')||t.getAttribute('data-down'));var j=t.hasAttribute('data-up')?i-1:i+1;
+      if(j<0||j>=dS.length)return;
+      dS.splice(j,0,dS.splice(i,1)[0]);rerender();return;
+    }
+    if(t.hasAttribute('data-del')){
+      i=+t.getAttribute('data-del');var o=dS[i],u=o.orig?usage(o.orig):0;
+      if(u&&!window.confirm('Вид услуги «'+o.name+'» выбран у подач: '+u+'. После удаления у них останется обычный текст. Удалить?'))return;
+      dS.splice(i,1);rerender();return;
+    }
+    if(t.hasAttribute('data-hdel')){dH.splice(+t.getAttribute('data-hdel'),1);rerender();return}
+  });
+  $('dictBody').addEventListener('input',function(e){
+    var el=e.target,f=el.getAttribute('data-f');if(!f||!admin)return;
+    var i=+el.getAttribute('data-i');
+    if(f==='name')dS[i].name=el.value;
+    else if(f==='hname')dH[i].name=el.value;
+    else if(f==='day'){var mv=maskDate(el.value);if(mv!==el.value){el.value=mv}dH[i].day=ruToIso(mv)||mv}
+    $('dictBar').hidden=!isDirty();
+  });
+  $('dictBody').addEventListener('change',function(e){
+    var el=e.target;
+    if(el.id==='dPast'){showPast=el.checked;rerender();return}
+    if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
+  });
+  $('dictCancel').addEventListener('click',function(){init();render();toast('Изменения отменены')});
+  $('dictSave').addEventListener('click',save);
+
+  /* ---------- сохранение ---------- */
+  function fail(msg,sel){toast(msg);if(sel){var el=document.querySelector(sel);if(el)el.focus()}}
+  function chk(r){if(r&&r.error)throw r.error}
+  function save(){
+    if(busy||!admin)return;
+    var i,seen={};
+    if(dirtyS()){
+      for(i=0;i<dS.length;i++){
+        var nm=dS[i].name.trim().replace(/\s+/g,' ');dS[i].name=nm;
+        if(!nm){seg='services';rerender();return fail('Заполните название у каждого вида услуги','[data-f="name"][data-i="'+i+'"]')}
+        if(seen[nm.toLowerCase()]){seg='services';rerender();return fail('Названия видов услуг не должны повторяться: «'+nm+'»','[data-f="name"][data-i="'+i+'"]')}
+        seen[nm.toLowerCase()]=1;
+      }
+    }
+    if(dirtyH()){
+      seen={};
+      for(i=0;i<dH.length;i++){
+        var o=dH[i];o.name=o.name.trim();
+        if(!validIso(o.day)){seg='holidays';showPast=true;rerender();return fail('Дата праздника в формате ДД.ММ.ГГГГ','[data-f="day"][data-i="'+i+'"]')}
+        if(!o.name){seg='holidays';showPast=true;rerender();return fail('Заполните название праздника','[data-f="hname"][data-i="'+i+'"]')}
+        if(seen[o.day]){seg='holidays';showPast=true;rerender();return fail('Дата '+isoToRu(o.day)+' указана дважды','[data-f="day"][data-i="'+i+'"]')}
+        seen[o.day]=1;
+      }
+    }
+    busy=true;$('dictSave').disabled=true;
+    var chain=Promise.resolve();
+    if(dirtyS())chain=chain.then(saveServices);
+    if(dirtyH())chain=chain.then(saveHolidays);
+    chain.then(function(){toast('Справочник сохранён')},function(err){
+      toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
+    }).then(function(){
+      busy=false;$('dictSave').disabled=false;
+      return APPS.refreshRefs().then(function(){init();render()});
+    });
+  }
+  function saveServices(){
+    var base=JSON.parse(baseS),keep={},chain=Promise.resolve();
+    dS.forEach(function(o){if(o.id!=null)keep[o.id]=1});
+    var gone=base.filter(function(o){return !keep[o.id]}).map(function(o){return o.id});
+    if(gone.length)chain=chain.then(function(){return sb.from('services').delete().in('id',gone).then(chk)});
+    dS.forEach(function(o,idx){
+      if(o.id==null)return;
+      var b=base.filter(function(x){return x.id===o.id})[0];
+      var orderChanged=base.indexOf(b)!==idx;
+      if(o.name!==b.name){
+        chain=chain.then(function(){return sb.from('services').update({name:o.name,sort_order:idx}).eq('id',o.id).then(chk)})
+          .then(function(){return sb.from('applications').update({service:o.name}).eq('service',b.name).then(chk)});
+      }else if(orderChanged)chain=chain.then(function(){return sb.from('services').update({sort_order:idx}).eq('id',o.id).then(chk)});
+    });
+    var fresh=[];dS.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,sort_order:idx})});
+    if(fresh.length)chain=chain.then(function(){return sb.from('services').insert(fresh).then(chk)});
+    return chain;
+  }
+  function saveHolidays(){
+    var base=JSON.parse(baseH),chain=Promise.resolve(),now={};
+    dH.forEach(function(o){if(o.key!=null)now[o.key]=o});
+    // удалить: убранные и те, у которых изменилась дата (дата — ключ записи)
+    var gone=base.filter(function(b){return !now[b.key]||now[b.key].day!==b.key}).map(function(b){return b.key});
+    if(gone.length)chain=chain.then(function(){return sb.from('holidays').delete().in('day',gone).then(chk)});
+    var up=dH.filter(function(o){
+      if(o.key==null||o.day!==o.key)return true;
+      var b=base.filter(function(x){return x.key===o.key})[0];
+      return !b||b.name!==o.name||b.scope!==o.scope;
+    }).map(function(o){return {day:o.day,name:o.name,scope:o.scope}});
+    if(up.length)chain=chain.then(function(){return sb.from('holidays').upsert(up).then(chk)});
+    return chain;
+  }
+
+  window.DICT={
+    show:function(){
+      return APPS.refreshRefs().then(function(){init();render()});
+    },
+    isDirty:isDirty,
+    reset:function(){dS=null;dH=null;baseS=baseH='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+  };
+})();

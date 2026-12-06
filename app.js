@@ -727,27 +727,45 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
+  var TABPANE={data:'main',apps:'appsPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',dict:'tabDict'};
+  function tabBusy(t){
+    if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
+    if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
+    if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
+    return '';
+  }
   function setTab(t){
     if(t===tab)return;
-    if(t==='apps'&&isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    if(t==='data'&&window.APPS&&APPS.isDirty()){toast('Сначала сохраните или закройте изменения подачи');return}
+    var why=tabBusy(tab);
+    if(why){toast(why);return}
     tab=t;
     document.body.setAttribute('data-tab',t);
-    $('tabData').setAttribute('aria-selected',t==='data'?'true':'false');
-    $('tabApps').setAttribute('aria-selected',t==='apps'?'true':'false');
-    $('main').hidden=t!=='data';
-    $('appsPane').hidden=t!=='apps';
+    Object.keys(TABPANE).forEach(function(k){
+      $(TABPANE[k]).hidden=k!==t;
+      $(TABBTN[k]).setAttribute('aria-selected',k===t?'true':'false');
+    });
+    $('tabDict').hidden=t!=='dict'; // вкладка «Справочник» видна, только пока открыта (как в прототипе)
     if(t==='data'){updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
-    else{$('savebar').hidden=true;document.body.setAttribute('data-mv','card');if(window.APPS)APPS.show()}
+    else{
+      $('savebar').hidden=true;document.body.setAttribute('data-mv','card');
+      if(t==='apps'&&window.APPS)APPS.show();
+      if(t==='dict'&&window.DICT)DICT.show();
+    }
   }
   function resetTabs(){
     if(window.APPS)APPS.reset();
+    if(window.DICT)DICT.reset();
     tab='data';document.body.setAttribute('data-tab','data');
-    $('tabData').setAttribute('aria-selected','true');$('tabApps').setAttribute('aria-selected','false');
-    $('main').hidden=false;$('appsPane').hidden=true;
+    Object.keys(TABPANE).forEach(function(k){
+      $(TABPANE[k]).hidden=k!=='data';
+      $(TABBTN[k]).setAttribute('aria-selected',k==='data'?'true':'false');
+    });
+    $('tabDict').hidden=true;
   }
   $('tabData').addEventListener('click',function(){setTab('data')});
   $('tabApps').addEventListener('click',function(){setTab('apps')});
+  $('tabDict').addEventListener('click',function(){setTab('dict')});
+  $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
