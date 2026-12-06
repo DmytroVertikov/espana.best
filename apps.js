@@ -188,7 +188,7 @@
     );
     cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
     if(isAdmin&&(showMed||showMedCols))cols.push(
-      {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
+      {id:'m1',h:'Имя\nпосредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
       {id:'m2',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
       {id:'m3',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
     );
