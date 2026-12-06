@@ -398,7 +398,7 @@
       +'<label>Долг, €<input class="inl ro" id="dDebt" readonly tabindex="-1"><span class="hint">Подача + перевод + пошлина − оплачено</span></label></div></div>'
       +'<div class="dsec">';
     if(isAdmin){
-      h+='<h4>Посредник <span class="hint">(видит только администратор)</span></h4><div class="dgrid">'
+      h+='<h4>Посредник</h4><div class="dgrid">'
         +'<label class="wide">Имя посредника'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
         +'<label>Посредник, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
         +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label></div>';
