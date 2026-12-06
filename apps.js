@@ -181,17 +181,17 @@
       {id:'decd',h:'Дата решения',c:'dt',f:function(r){return dcell(r.a,'decided_on')}}
     );
     if(showMoney||showFees)cols.push(
-      {id:'f1',h:'Подача, €',n:1,f:function(r){return mcell(r.a,'fee_filing')}},
-      {id:'f2',h:'Перевод\nнесудимости, €',n:1,f:function(r){return mcell(r.a,'fee_translation')}},
-      {id:'f3',h:'Пошлина, €',n:1,f:function(r){return mcell(r.a,'fee_state')}},
-      {id:'f4',h:'Оплачено, €',n:1,f:function(r){return mcell(r.a,'paid')}}
+      {id:'f1',h:'Подача, €',c:'lft',f:function(r){return mcell(r.a,'fee_filing')}},
+      {id:'f2',h:'Перевод\nнесудимости, €',c:'lft',f:function(r){return mcell(r.a,'fee_translation')}},
+      {id:'f3',h:'Пошлина, €',c:'lft',f:function(r){return mcell(r.a,'fee_state')}},
+      {id:'f4',h:'Оплачено, €',c:'lft',f:function(r){return mcell(r.a,'paid')}}
     );
     cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
     if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
     if(isAdmin&&(showMed||showMedCols))cols.push(
       {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
-      {id:'m2',h:'Посредник, €',n:1,f:function(r){return mmcell(r.a,'owed','mn')}},
-      {id:'m3',h:'Отдано\nпосреднику, €',n:1,f:function(r){return mmcell(r.a,'paid','mn')}}
+      {id:'m2',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
+      {id:'m3',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
     );
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     return cols;
