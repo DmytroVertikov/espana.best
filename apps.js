@@ -187,12 +187,12 @@
       {id:'f4',h:'Оплачено, €',c:'lft',f:function(r){return mcell(r.a,'paid')}}
     );
     cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
-    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
     if(isAdmin&&(showMed||showMedCols))cols.push(
       {id:'m1',h:'Имя посредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
       {id:'m2',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
       {id:'m3',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
     );
+    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     return cols;
   }
