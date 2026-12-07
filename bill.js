@@ -19,7 +19,8 @@
 
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
   var cur='services',query='',showAll=false;
-  var Q=Promise.resolve();
+  var orig=null,seq=0,tmpItem=0,saving=false;
+  function pkey(p){return p.id!=null?String(p.id):p._k}
 
   /* ---------- вычисления ---------- */
   function r2(n){return Math.round(n*100)/100}
@@ -103,16 +104,16 @@
     return h;
   }
   function dInp(c,kind,p,pid){
-    return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
+    return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
   }
   function pInp(c,kind,p,pid){
-    return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid?'data-pid="'+pid+'" ':'')+'data-pf="amount" value="'+esc(p?numStr(p.amount):'')+'">';
+    return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="amount" value="'+esc(p?numStr(p.amount):'')+'">';
   }
   function extraLines(c){
     var h=payOf(c.id,'extra').map(function(p){
-      return '<div class="ln">'+pInp(c,'extra',p,p.id)+dInp(c,'extra',p,p.id)
-        +'<input class="ce nt" type="text" autocomplete="off" data-c="'+c.id+'" data-pk="extra" data-pid="'+p.id+'" data-pf="note" value="'+esc(p.note||'')+'">'
-        +'<button type="button" class="lnx" data-delpay="'+p.id+'" data-c="'+c.id+'" title="Удалить платёж" aria-label="Удалить платёж">×</button></div>';
+      return '<div class="ln">'+pInp(c,'extra',p,pkey(p))+dInp(c,'extra',p,pkey(p))
+        +'<input class="ce nt" type="text" autocomplete="off" data-c="'+c.id+'" data-pk="extra" data-pid="'+pkey(p)+'" data-pf="note" value="'+esc(p.note||'')+'">'
+        +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить платёж" aria-label="Удалить платёж">×</button></div>';
     }).join('');
     return h+'<button type="button" class="lnadd" data-addpay="'+c.id+'">+ платёж / возврат</button>';
   }
@@ -243,83 +244,141 @@
     $(paneRefs(cur).sum).innerHTML=summary(cur,rowsOf());
   }
 
-  /* ---------- сохранение (по одной ячейке, очередью) ---------- */
-  function enqueue(fn,el){
-    Q=Q.then(fn).then(function(){
-      if(el){el.classList.remove('bad');el.classList.add('sv');setTimeout(function(){el.classList.remove('sv')},900)}
-    },function(e){
-      if(el)el.classList.add('bad');
-      toast('Не сохранилось: '+(e&&e.message||e));
-      return load0().then(render);
-    });
-    return Q;
+  /* ---------- черновик и сохранение ----------
+     Правки копятся в памяти. В базу они уходят только по кнопке «Сохранить» внизу, «Отмена» возвращает всё как было
+     (так же, как на вкладке «Подачи в процессе»). */
+  function nn(v){return v==null||v===''?null:+v}
+  function snap(){
+    var o={items:{},am:{},pays:{},notes:{}};
+    items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
+    Object.keys(amounts).forEach(function(c){Object.keys(amounts[c]).forEach(function(i){var a=amounts[c][i];if(nn(a.qty)!=null||nn(a.amount)!=null)o.am[c+':'+i]={client_id:+c,item_id:+i,qty:nn(a.qty),amount:nn(a.amount)}})});
+    Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(p.kind==='extra'&&nn(p.amount)==null&&!p.paid_on&&!p.note)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,note:p.note||null}})});
+    Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
+    return o;
   }
-  function load0(){loaded=false;loading=false;return load()}
+  function takeOrig(){orig=JSON.parse(JSON.stringify(snap()))}
+  function isDirty(){return !!orig&&JSON.stringify(snap())!==JSON.stringify(orig)}
+  function updateBar(){
+    var d=isDirty();
+    ['svcBar','notBar'].forEach(function(id){var e=$(id);if(e)e.hidden=!d});
+  }
+  function load0(){loaded=false;loading=false;return load().then(takeOrig)}
   function chk(r){if(r&&r.error)throw r.error;return r}
+  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function saveAll(){
+    if(saving||!isDirty())return;
+    saving=true;['svcBarSave','notBarSave'].forEach(function(id){$(id).disabled=true});
+    var chain=Promise.resolve(),done=0,o=orig,idMap={};
+    var cur0=snap();
+    // 1. колонки: удалённые, изменённые, новые
+    Object.keys(o.items).forEach(function(id){
+      if(!cur0.items[id]){done++;chain=chain.then(function(){return sb.from('price_items').delete().eq('id',+id).then(chk)})}
+      else if(!same(cur0.items[id],o.items[id])){
+        done++;chain=chain.then(function(){var u=Object.assign({},cur0.items[id]);delete u.section;return sb.from('price_items').update(u).eq('id',+id).then(chk)});
+      }
+    });
+    items.filter(function(i){return i.id<0}).forEach(function(it){
+      done++;
+      chain=chain.then(function(){
+        var u=Object.assign({},cur0.items[it.id]);
+        return sb.from('price_items').insert(u).select('id').single().then(function(r){chk(r);idMap[it.id]=r.data.id});
+      });
+    });
+    // 2. новые колонки получили настоящие номера: переносим на них суммы
+    chain=chain.then(function(){
+      Object.keys(idMap).forEach(function(t){
+        items.forEach(function(i){if(i.id===+t)i.id=idMap[t]});
+        Object.keys(amounts).forEach(function(c){if(amounts[c][t]){amounts[c][idMap[t]]=amounts[c][t];amounts[c][idMap[t]].item_id=idMap[t];delete amounts[c][t]}});
+      });
+    });
+    // 3. суммы
+    chain=chain.then(function(){
+      var cur=snap(),up=[],del=[];
+      Object.keys(cur.am).forEach(function(k){if(!same(cur.am[k],o.am[k]))up.push(cur.am[k])});
+      Object.keys(o.am).forEach(function(k){if(!cur.am[k]&&cur.items[o.am[k].item_id])del.push(o.am[k])});
+      var c2=Promise.resolve();
+      if(up.length){done+=up.length;c2=c2.then(function(){return sb.from('client_amounts').upsert(up).then(chk)})}
+      del.forEach(function(d){done++;c2=c2.then(function(){return sb.from('client_amounts').delete().eq('client_id',d.client_id).eq('item_id',d.item_id).then(chk)})});
+      // 4. платежи
+      var ins=[],gone=[];
+      Object.keys(cur.pays).forEach(function(k){
+        var n=cur.pays[k];
+        if(!o.pays[k])ins.push(n);
+        else if(!same(n,o.pays[k]))c2=c2.then(function(){done++;return sb.from('client_payments').update(n).eq('id',+k).then(chk)});
+      });
+      Object.keys(o.pays).forEach(function(k){if(!cur.pays[k])gone.push(+k)});
+      if(ins.length)c2=c2.then(function(){done+=ins.length;return sb.from('client_payments').insert(ins).then(chk)});
+      if(gone.length)c2=c2.then(function(){done+=gone.length;return sb.from('client_payments').delete().in('id',gone).then(chk)});
+      // 5. примечания
+      var ids={};Object.keys(cur.notes).concat(Object.keys(o.notes)).forEach(function(c){ids[c]=1});
+      Object.keys(ids).forEach(function(c){
+        if((cur.notes[c]||null)!==(o.notes[c]||null))c2=c2.then(function(){done++;return sb.from('client_billing').upsert({client_id:+c,notary_note:cur.notes[c]||null}).then(chk)});
+      });
+      return c2;
+    });
+    chain.then(function(){
+      return load0().then(function(){render();updateBar();toast('Сохранено')});
+    },function(err){
+      toast('Ошибка, часть изменений не сохранена: '+(err&&err.message||err));
+    }).then(function(){saving=false;['svcBarSave','notBarSave'].forEach(function(id){$(id).disabled=false});updateBar()});
+  }
+  function cancelAll(){
+    if(!isDirty())return;
+    load0().then(function(){render();updateBar();toast('Изменения отменены')});
+  }
+
   function saveAmount(el){
     var cid=+el.getAttribute('data-c'),iid=+el.getAttribute('data-i'),f=el.getAttribute('data-f');
     var it=items.filter(function(x){return x.id===iid})[0],p=parseMoney(el.value);
     if(p.err){el.classList.add('bad');toast('Введите число');return}
+    el.classList.remove('bad');
     var a=am(cid,iid),prev=a?{qty:a.qty,amount:a.amount}:{qty:null,amount:null},next={qty:prev.qty,amount:prev.amount};
     if(f==='qty')next.qty=p.v;
     else{
       // сумма, совпавшая с расчётной «кол-во × цена», остаётся расчётной
-      if(a&&p.v!=null&&isAuto(cid,it)&&p.v===eff(cid,it))return;
+      if(a&&p.v!=null&&isAuto(cid,it)&&p.v===eff(cid,it)){el.value=numStr(p.v);return}
       next.amount=p.v;
     }
+    el.value=numStr(p.v);
     if(next.qty===prev.qty&&next.amount===prev.amount)return;
     (amounts[cid]=amounts[cid]||{})[iid]=a=a||{client_id:cid,item_id:iid};
     a.qty=next.qty;a.amount=next.amount;
-    var empty=a.qty==null&&a.amount==null;
-    if(empty)delete amounts[cid][iid];
-    refreshRow(cid);
-    enqueue(function(){
-      return empty?sb.from('client_amounts').delete().eq('client_id',cid).eq('item_id',iid).then(chk)
-        :sb.from('client_amounts').upsert({client_id:cid,item_id:iid,qty:next.qty,amount:next.amount}).then(chk);
-    },el);
+    if(a.qty==null&&a.amount==null)delete amounts[cid][iid];
+    refreshRow(cid);updateBar();
   }
   function savePay(el){
     var cid=+el.getAttribute('data-c'),kind=el.getAttribute('data-pk'),f=el.getAttribute('data-pf'),pid=el.getAttribute('data-pid');
-    var list=pays[cid]=pays[cid]||[],p=pid?list.filter(function(x){return String(x.id)===pid})[0]:one(cid,kind),v;
-    if(f==='amount'){var m=parseMoney(el.value);if(m.err){el.classList.add('bad');toast('Введите число');return}v=m.v}
+    var list=pays[cid]=pays[cid]||[],p=pid!=null?list.filter(function(x){return pkey(x)===pid})[0]:one(cid,kind),v;
+    if(f==='amount'){var m=parseMoney(el.value);if(m.err){el.classList.add('bad');toast('Введите число');return}v=m.v;el.value=numStr(v)}
     else if(f==='paid_on'){
       var s=el.value.trim();
       if(!s)v=null;else{v=ruToIso(s);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
     }else v=el.value.trim()||null;
+    el.classList.remove('bad');
     if(!p){
       if(v==null)return;
-      p={id:null,client_id:cid,kind:kind,amount:null,paid_on:null,note:null};list.push(p);
+      p={id:null,_k:'n'+(++seq),client_id:cid,kind:kind,amount:null,paid_on:null,note:null};list.push(p);
     }
     if(p[f]===v)return;
     p[f]=v;
-    var drop=kind!=='extra'&&p.amount==null&&!p.paid_on;
-    if(drop){list.splice(list.indexOf(p),1)}
-    refreshRow(cid);
-    enqueue(function(){
-      var row={client_id:cid,kind:kind,amount:p.amount,paid_on:p.paid_on,note:p.note};
-      if(drop)return p.id?sb.from('client_payments').delete().eq('id',p.id).then(chk):null;
-      if(p.id)return sb.from('client_payments').update(row).eq('id',p.id).then(chk);
-      return sb.from('client_payments').insert(row).select('id').single().then(function(r){chk(r);p.id=r.data.id});
-    },el);
+    // предоплата и окончательный расчёт без суммы и даты исчезают; доплаты остаются, пока их не удалят крестиком
+    if(kind!=='extra'&&p.amount==null&&!p.paid_on)list.splice(list.indexOf(p),1);
+    refreshRow(cid);updateBar();
   }
   function saveNote(el){
     var cid=+el.getAttribute('data-c'),v=el.value.trim();
     if((notes[cid]||'')===v)return;
     notes[cid]=v;
-    enqueue(function(){return sb.from('client_billing').upsert({client_id:cid,notary_note:v||null}).then(chk)},el);
-    autosize(el.parentNode);
+    autosize(el.parentNode);updateBar();
   }
   function addPay(cid){
-    enqueue(function(){
-      return sb.from('client_payments').insert({client_id:cid,kind:'extra'}).select('id,client_id,kind,amount,paid_on,note,created_at').single().then(function(r){
-        chk(r);(pays[cid]=pays[cid]||[]).push(r.data);
-      });
-    }).then(function(){render()});
+    (pays[cid]=pays[cid]||[]).push({id:null,_k:'n'+(++seq),client_id:cid,kind:'extra',amount:null,paid_on:null,note:null});
+    render();updateBar();
+    var l=document.querySelectorAll('#svcTbl tr[data-id="'+cid+'"] input[data-pk="extra"][data-pf="amount"]');if(l.length)l[l.length-1].focus();
   }
-  function delPay(cid,pid){
-    pays[cid]=(pays[cid]||[]).filter(function(p){return String(p.id)!==pid});
-    render();
-    enqueue(function(){return sb.from('client_payments').delete().eq('id',pid).then(chk)});
+  function delPay(cid,key){
+    pays[cid]=(pays[cid]||[]).filter(function(p){return pkey(p)!==key});
+    render();updateBar();
   }
 
   /* ---------- правка шапки: название, код, цена, подпись количества (только администратор) ---------- */
@@ -333,26 +392,22 @@
     else v=v||null;
     if(it[f]===v)return;
     it[f]=v;
-    enqueue(function(){var u={};u[f]=v;return sb.from('price_items').update(u).eq('id',id).then(chk)},el).then(function(){render()});
+    render();updateBar();
   }
   function colAdd(sec){
     var mx=secItems(sec).reduce(function(m,i){return Math.max(m,i.sort_order)},0);
-    enqueue(function(){
-      return sb.from('price_items').insert({section:sec,name:'Новая колонка',sort_order:mx+1}).select('*').single().then(function(r){chk(r);items.push(r.data)});
-    }).then(function(){
-      showAll=true;syncChecks();render();
-      var l=document.querySelectorAll('#'+paneRefs(sec).tbl+' [data-hf="name"]');
-      if(l.length){var e=l[l.length-1];e.focus();e.select();e.scrollIntoView({block:'nearest',inline:'end'})}
-    });
+    items.push({id:--tmpItem,section:sec,code:null,name:'Новая колонка',price:null,qty_label:null,sort_order:mx+1});
+    showAll=true;syncChecks();render();updateBar();
+    var l=document.querySelectorAll('#'+paneRefs(sec).tbl+' [data-hf="name"]');
+    if(l.length){var e=l[l.length-1];e.focus();e.select();e.scrollIntoView({block:'nearest',inline:'end'})}
   }
   function colDel(id){
     var it=items.filter(function(x){return x.id===id})[0];if(!it)return;
     var n=clients.filter(function(c){var a=am(c.id,id);return a&&(a.amount!=null||a.qty!=null)}).length;
-    if(!window.confirm('Удалить колонку «'+it.name+'»?'+(n?' Суммы у клиентов ('+n+') по этой колонке тоже удалятся. Это нельзя отменить.':'')))return;
+    if(!window.confirm('Удалить колонку «'+it.name+'»?'+(n?' Суммы у клиентов ('+n+') по этой колонке тоже удалятся после сохранения.':'')))return;
     items=items.filter(function(x){return x.id!==id});
     clients.forEach(function(c){if(amounts[c.id])delete amounts[c.id][id]});
-    render();
-    enqueue(function(){return sb.from('price_items').delete().eq('id',id).then(chk)});
+    render();updateBar();
   }
 
   /* ---------- панели и события ---------- */
@@ -363,7 +418,11 @@
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
       +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Все услуги (в т. ч. пустые колонки)</label>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
-      +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>';
+      +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
+      +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
+      +'<button class="btn ghost" type="button" id="'+(svc?'svcBarCancel':'notBarCancel')+'">Отмена</button><button class="btn" type="button" id="'+(svc?'svcBarSave':'notBarSave')+'">Сохранить</button></div>';
+    $(svc?'svcBarSave':'notBarSave').addEventListener('click',saveAll);
+    $(svc?'svcBarCancel':'notBarCancel').addEventListener('click',cancelAll);
     var tbl=$(R.tbl);
     $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
     if(svc)$('svcAll').addEventListener('change',function(){showAll=this.checked;render()});
@@ -390,6 +449,7 @@
   }
   build('services');build('notary');
 
+  window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.BILL={
     show:function(sec){
       cur=sec;query='';
@@ -400,8 +460,8 @@
       // свежие данные при каждом открытии вкладки
       return load0().then(go);
     },
-    reset:function(){items=[];amounts={};pays={};notes={};clients=[];loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
-    isDirty:function(){return false},
+    reset:function(){items=[];amounts={};pays={};notes={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
+    isDirty:isDirty,
     _t:{eff:eff,total:total,debt:debt,afterPre:afterPre,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients}}
   };
 })();

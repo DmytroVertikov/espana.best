@@ -735,6 +735,7 @@
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
+    if((t==='svc'||t==='not')&&window.BILL&&BILL.isDirty())return 'Сначала сохраните или отмените изменения таблицы';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
     return '';
   }
