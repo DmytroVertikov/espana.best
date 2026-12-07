@@ -210,12 +210,24 @@
       if(q&&(r.name.toUpperCase().indexOf(q)<0&&String(r.a.expediente||'').toUpperCase().indexOf(q)<0&&String(r.a.service||'').toUpperCase().indexOf(q)<0))return false;
       return true;
     });
-    // семья остаётся вместе; порядок семей определяет самая срочная подача в ней
+    // Вместе остаются только члены одной семьи (в деле несколько людей); их место определяет самая срочная подача.
+    // Две подачи одного человека сортируются каждая сама по себе.
+    var mem={};
+    rows.forEach(function(r){(mem[r.cn]=mem[r.cn]||{})[r.mn]=1});
     var best={};
-    rows.forEach(function(r){if(!best[r.cn]||lessKey(r,best[r.cn]))best[r.cn]=r});
+    rows.forEach(function(r){
+      r.gk=Object.keys(mem[r.cn]).length>1?'c'+r.cn:'r'+r.a.id;
+      if(!best[r.gk]||lessKey(r,best[r.gk]))best[r.gk]=r;
+    });
     rows.sort(function(x,y){
-      if(x.cn!==y.cn){var bx=best[x.cn],by=best[y.cn];if(lessKey(bx,by))return -1;if(lessKey(by,bx))return 1;return x.cn-y.cn}
-      return x.mn-y.mn;
+      if(x.gk!==y.gk){
+        var bx=best[x.gk],by=best[y.gk];
+        if(lessKey(bx,by))return -1;if(lessKey(by,bx))return 1;
+        if(x.cn!==y.cn)return x.cn-y.cn;
+        return x.gk<y.gk?-1:1;
+      }
+      if(x.mn!==y.mn)return x.mn-y.mn;
+      return lessKey(x,y)?-1:(lessKey(y,x)?1:0);
     });
     return {rows:rows,total:total};
   }
