@@ -327,10 +327,12 @@
     var g=function(k){var p=parseMoney(cur.d[k]);return p.v||0};
     var debt=g('fee_filing')+g('fee_translation')+g('fee_state')-g('paid');
     $('dDebt').value=money(Math.round(debt*100)/100)||'0';
+    $('dDebt').classList.toggle('debt',debt>0);
     var md=$('dMDebt');
     if(md){
       var o=parseMoney(cur.med.owed).v||0,pd=parseMoney(cur.med.paid).v||0;
       md.value=money(Math.round((o-pd)*100)/100)||'0';
+      md.classList.toggle('debt',o-pd>0);
     }
   }
   /* ---------- выбор клиента: поиск по имени или номеру, варианты видны уже после первой цифры или буквы ---------- */
