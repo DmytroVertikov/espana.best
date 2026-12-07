@@ -410,16 +410,16 @@
       +'<label>Перевод несудимости, €'+txtInp('',cur.d.fee_translation,'data-k="fee_translation" inputmode="decimal"')+'</label>'
       +'<label>Пошлина, €'+txtInp('',cur.d.fee_state,'data-k="fee_state" inputmode="decimal"')+'</label>'
       +'<label>Оплачено, €'+txtInp('',cur.d.paid,'data-k="paid" inputmode="decimal"')+'</label>'
-      +'<label>Долг, €<input class="inl ro" id="dDebt" readonly tabindex="-1"><span class="hint">Подача + перевод + пошлина − оплачено</span></label></div></div>'
-      +'<div class="dsec">';
+      +'<label>Долг, €<input class="inl ro" id="dDebt" readonly tabindex="-1"><span class="hint">Подача + перевод + пошлина − оплачено</span></label></div>'
+      +'<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment"></textarea></label></div>';
     if(isAdmin){
-      h+='<h4>Посредник</h4><div class="dgrid">'
+      h+='<div class="dsec"><h4>Посредник</h4><div class="dgrid">'
         +'<label class="wide">Имя посредника'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
         +'<label>Посредник, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
         +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label>'
-        +'<label>Долг посреднику, €<input class="inl ro" id="dMDebt" readonly tabindex="-1"><span class="hint">Посредник − отдано посреднику</span></label></div>';
+        +'<label>Долг посреднику, €<input class="inl ro" id="dMDebt" readonly tabindex="-1"><span class="hint">Посредник − отдано посреднику</span></label></div></div>';
     }
-    h+='<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment"></textarea></label></div></div></div>'
+    h+='</div></div>'
       +'<div class="df"><span class="sp"></span><button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
     dr.innerHTML=h;dr.hidden=false;
     // поля, значения которых не задаются в разметке
