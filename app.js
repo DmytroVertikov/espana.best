@@ -39,7 +39,7 @@
 
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
   // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
-  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},dbg={};
+  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},prevFile={},dbg={};
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -142,7 +142,7 @@
   }
   function openCase(cn,m,force){
     if(!force&&isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    if(selCase!==cn)clearPrev();
+    if(selCase!==cn){clearPrev();if(window.DOCS)DOCS.reset()}
     selCase=cn;focusM=m||0;rows={};saved={};drafts={};initial={};touched={};warn={};
     clients.forEach(function(c){
       if(c.case_no===cn){rows[c.member_no]=c;saved[c.member_no]=fromRow(c);drafts[c.member_no]=clone(saved[c.member_no])}
@@ -242,12 +242,13 @@
   // Скан для сверки: показывается только на экране (blob-адрес в памяти браузера), никуда не отправляется и не сохраняется.
   function prevHtml(m){
     if(!prev[m])return '';
-    return '<div class="scanprev" data-prev="'+m+'"><div class="sph"><span>Скан для сверки. Он только на экране, нигде не сохраняется. Нажмите на картинку, чтобы увеличить.</span>'
+    return '<div class="scanprev" data-prev="'+m+'"><div class="sph"><span>'+(window.DOCS&&DOCS.ok?'Скан для сверки. Он только на экране, пока вы не сохраните его в папку клиента на компьютере.':'Скан для сверки. Он только на экране, нигде не сохраняется.')+' Нажмите на картинку, чтобы увеличить.</span>'
+      +(window.DOCS&&DOCS.ok?'<button class="btn small" type="button" data-ssave="'+m+'">Сохранить в папку клиента</button>':'')
       +'<button class="btn small ghost" type="button" data-sclose="'+m+'">Скрыть</button></div>'+(dbg[m]?'<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>':'')+'<img src="'+prev[m]+'" alt="Скан паспорта" data-zoom="1"></div>';
   }
   function setPrev(m,file){
     if(prev[m])URL.revokeObjectURL(prev[m]);
-    prev[m]=URL.createObjectURL(file);
+    prev[m]=URL.createObjectURL(file);prevFile[m]=file;
     var box=document.querySelector('[data-box="'+m+'"]');
     if(!box)return;
     var old=box.querySelector('.scanprev');if(old)old.remove();
@@ -255,7 +256,7 @@
   }
   function dropPrev(m){
     if(!prev[m])return;
-    URL.revokeObjectURL(prev[m]);delete prev[m];
+    URL.revokeObjectURL(prev[m]);delete prev[m];delete prevFile[m];
     var el=document.querySelector('[data-prev="'+m+'"]');if(el)el.remove();
   }
   function clearPrev(){Object.keys(prev).forEach(function(k){dropPrev(k)});closeZoom()}
@@ -267,7 +268,7 @@
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain))return;h+=fieldHtml(f,m,d[f.k])});
-    h+='</div></section>';
+    h+='</div><div class="docs" data-docs="'+m+'"></div></section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
@@ -292,6 +293,7 @@
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
+    if(window.DOCS)DOCS.paint();
     updateBar();
   }
   function updateBar(){
@@ -753,6 +755,7 @@
     }
   }
   function resetTabs(){
+    if(window.DOCS)DOCS.reset();
     if(window.APPS)APPS.reset();
     if(window.DICT)DICT.reset();
     tab='data';document.body.setAttribute('data-tab','data');
@@ -770,7 +773,9 @@
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     getClients:function(){return clients},
-    openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)}
+    openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
+    getCase:function(){return {cn:selCase,rows:rows}},
+    getPrevFile:function(m){return prevFile[m]}
   };
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});

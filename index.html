@@ -347,6 +347,22 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 @keyframes apflash{0%,35%{background:var(--ok-soft)}100%{}}
 
 @media (max-width:760px){.aptbl .c-nm{min-width:96px}}
+
+/* Документы клиента: файлы в папке на компьютере */
+.docs{margin-top:14px;padding:10px 0 0;border-top:1px dashed var(--line2);border-radius:8px}
+.docs.dx-over{outline:2px dashed var(--accent);outline-offset:4px;background:var(--accent-soft)}
+.dx-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.dx-h b{font-size:14px}
+.dx-f{font-size:13px;color:var(--muted);margin-bottom:8px;overflow-wrap:anywhere}
+.dx-f b{color:var(--ink);font-weight:600}
+.dx-n{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.dx-bad{color:var(--crit);font-weight:600}
+.dx-list{border:1px solid var(--line);border-radius:8px;background:var(--surface);margin-bottom:6px}
+.dx-row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.dx-row:last-child{border-bottom:0}
+.dx-fn{flex:1;min-width:0;overflow-wrap:anywhere}
+.dx-fs{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.scanprev .sph .btn{flex:none}
 </style>
 </head>
 <body data-mv="list">
@@ -371,6 +387,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
     <span class="tools">
       <span class="stat" id="stat"></span>
+      <button class="btn small ghost" id="docRoot" type="button" hidden>📁 Папка документов</button>
       <button class="btn small ghost" id="dictBtn" type="button">Справочник</button>
       <button class="btn small ghost" id="outBtn" type="button">Выйти</button>
     </span>
@@ -422,6 +439,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 </div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="docFile" multiple hidden>
 <div id="zoom" hidden><img id="zoomImg" alt=""></div>
 <div class="modal" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText" hidden>
   <div class="mbox">
@@ -447,8 +465,9 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=dict1"></script>
+<script src="app.js?v=docs1"></script>
 <script src="apps.js?v=edit22"></script>
 <script src="dict.js?v=dict1"></script>
+<script src="docs.js?v=docs1"></script>
 </body>
 </html>
