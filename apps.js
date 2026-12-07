@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,showDates=false,showReqs=false,showFees=false,showMedCols=false,query='';
+  var showDone=false,showMoney=false,showMed=false,showDates=false,openReqs={},openFees={},openMed={},query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -156,6 +156,10 @@
     var d=Math.round(((+m.owed||0)-(+m.paid||0))*100)/100;
     return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
   }
+  function anyOpen(o){for(var k in o)return true;return false}
+  function pruneOpen(rows){
+    [openReqs,openFees,openMed].forEach(function(o){Object.keys(o).forEach(function(k){if(!rows.some(function(r){return String(r.a.id)===k}))delete o[k]})});
+  }
   function columns(){
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
@@ -168,9 +172,9 @@
       {id:'visa',h:'Виза до',c:'dt',f:function(r){return dcell(r.a,'visa_until')}}
     );
     cols.push({id:'filed',h:'Дата подачи',c:'dt',f:function(r){return dcell(r.a,'filed_on')}});
-    if(showDates||showReqs)cols.push(
-      {id:'rq',h:'Дозапросы (дата)',c:'dt rl',f:function(r){return reqLines(r,'requested_on')}},
-      {id:'ra',h:'Ответы на дозапросы',c:'dt rl',f:function(r){return reqLines(r,'answered_on')}}
+    if(showDates||anyOpen(openReqs))cols.push(
+      {id:'rq',g:'r',h:'Дозапросы (дата)',c:'dt rl',f:function(r){return reqLines(r,'requested_on')}},
+      {id:'ra',g:'r',h:'Ответы на дозапросы',c:'dt rl',f:function(r){return reqLines(r,'answered_on')}}
     );
     cols.push(
       {id:'stg',h:'Стадия',c:'stg',f:stageCell},
@@ -180,17 +184,17 @@
       {id:'dec',h:'Решение',c:'dec',f:function(r){return decSel(r.a)}},
       {id:'decd',h:'Дата решения',c:'dt',f:function(r){return dcell(r.a,'decided_on')}}
     );
-    if(showMoney||showFees)cols.push(
-      {id:'f1',h:'Подача, €',c:'lft',f:function(r){return mcell(r.a,'fee_filing')}},
-      {id:'f2',h:'Перевод\nнесудимости, €',c:'lft',f:function(r){return mcell(r.a,'fee_translation')}},
-      {id:'f3',h:'Пошлина, €',c:'lft',f:function(r){return mcell(r.a,'fee_state')}},
-      {id:'f4',h:'Оплачено, €',c:'lft',f:function(r){return mcell(r.a,'paid')}}
+    if(showMoney||anyOpen(openFees))cols.push(
+      {id:'f1',g:'f',h:'Подача, €',c:'lft',f:function(r){return mcell(r.a,'fee_filing')}},
+      {id:'f2',g:'f',h:'Перевод\nнесудимости, €',c:'lft',f:function(r){return mcell(r.a,'fee_translation')}},
+      {id:'f3',g:'f',h:'Пошлина, €',c:'lft',f:function(r){return mcell(r.a,'fee_state')}},
+      {id:'f4',g:'f',h:'Оплачено, €',c:'lft',f:function(r){return mcell(r.a,'paid')}}
     );
     cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
-    if(isAdmin&&(showMed||showMedCols))cols.push(
-      {id:'m1',h:'Имя\nпосредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
-      {id:'m2',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
-      {id:'m3',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
+    if(isAdmin&&(showMed||anyOpen(openMed)))cols.push(
+      {id:'m1',g:'m',h:'Имя\nпосредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
+      {id:'m2',g:'m',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
+      {id:'m3',g:'m',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
     );
     if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
@@ -213,9 +217,17 @@
     });
     return {rows:rows,total:total};
   }
+  // колонки дозапросов, сумм и посредника раскрываются для одного клиента (клик по «Стадии», «Сроку», «Долгу») или для всех (галочки сверху)
+  function rowOn(c,r){
+    if(!c.g)return true;
+    var id=r.a.id;
+    return c.g==='r'?(showDates||!!openReqs[id]):c.g==='f'?(showMoney||!!openFees[id]):(showMed||!!openMed[id]);
+  }
   function render(){
     var pane=$('appsPane');if(!pane)return;
-    var vr=visibleRows(),rows=vr.rows,cols=columns(),cnt={};
+    var vr=visibleRows(),rows=vr.rows,cnt={};
+    pruneOpen(rows);
+    var cols=columns();
     rows.forEach(function(r){cnt[r.cn]=(cnt[r.cn]||0)+1});
     var urgent=rows.filter(function(r){return r.di&&r.di.cls==='crit'}).length;
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
@@ -224,7 +236,7 @@
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Включите «Показывать завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
-      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+c.f(r)+'</td>'}).join('')+'</tr>';
+      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
     });
     $('apTbl').innerHTML=h+'</tbody>';
     autosize($('apTbl'));
@@ -708,9 +720,12 @@
   $('apTbl').addEventListener('click',function(e){
     var t=e.target.closest&&e.target.closest('td.stg,td.due-c,td[data-col="debt"],td[data-col="mdebt"]');
     if(!t||e.target.closest('button,input,select,textarea'))return;
-    if(t.getAttribute('data-col')==='mdebt'){if(showMed)return;showMedCols=!showMedCols}
-    else if(t.getAttribute('data-col')==='debt'){if(showMoney)return;showFees=!showFees}
-    else{if(showDates)return;showReqs=!showReqs}
+    var tr=t.closest('tr.row'),rid=tr?+tr.getAttribute('data-id'):null;
+    if(rid==null)return;
+    function flip(o){if(o[rid])delete o[rid];else o[rid]=1}
+    if(t.getAttribute('data-col')==='mdebt'){if(showMed)return;flip(openMed)}
+    else if(t.getAttribute('data-col')==='debt'){if(showMoney)return;flip(openFees)}
+    else{if(showDates)return;flip(openReqs)}
     render();
   });
 
@@ -759,7 +774,7 @@
   }
   window.APPS={
     show:function(){refresh()},
-    reset:function(){showMedCols=false;showReqs=false;showFees=false;apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){openMed={};openReqs={};openFees={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
