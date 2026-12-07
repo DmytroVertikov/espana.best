@@ -350,6 +350,11 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 
 @media (max-width:760px){.aptbl .c-nm{min-width:96px}}
 
+/* Вертикальные границы между колонками */
+.aptbl th,.aptbl td{border-right:1px solid var(--line)}
+.aptbl th:last-child,.aptbl td:last-child{border-right:0}
+.aptbl .c-nm{box-shadow:none}
+
 /* Документы клиента: файлы в папке на компьютере */
 .docs{margin-top:14px;padding:10px 0 0;border-top:1px dashed var(--line2);border-radius:8px}
 .docs.dx-over{outline:2px dashed var(--accent);outline-offset:4px;background:var(--accent-soft)}
@@ -481,7 +486,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=docs3"></script>
-<script src="apps.js?v=edit26"></script>
+<script src="apps.js?v=edit27"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 </body>
