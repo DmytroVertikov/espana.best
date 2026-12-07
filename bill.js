@@ -18,7 +18,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
-  var cur='services',query='',showAll=false,showPrice=false;
+  var cur='services',query='',showAll=false;
   var Q=Promise.resolve();
 
   /* ---------- вычисления ---------- */
@@ -98,12 +98,12 @@
     var a=am(c.id,it.id)||{},auto=isAuto(c.id,it);
     var val=auto?eff(c.id,it):a.amount;
     var h='';
-    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" placeholder="'+esc(it.qty_label.split(' ')[0])+'" title="'+esc(it.qty_label)+'" value="'+esc(numStr(a.qty))+'">';
-    h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" '+(it.price!=null&&!it.qty_label?'placeholder="'+esc(numStr(it.price))+'" ':'')+'value="'+esc(numStr(val))+'">';
+    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" value="'+esc(numStr(a.qty))+'">';
+    h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
     return h;
   }
   function dInp(c,kind,p,pid){
-    return '<input class="ce dt" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
+    return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
   }
   function pInp(c,kind,p,pid){
     return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid?'data-pid="'+pid+'" ':'')+'data-pf="amount" value="'+esc(p?numStr(p.amount):'')+'">';
@@ -111,7 +111,7 @@
   function extraLines(c){
     var h=payOf(c.id,'extra').map(function(p){
       return '<div class="ln">'+pInp(c,'extra',p,p.id)+dInp(c,'extra',p,p.id)
-        +'<input class="ce nt" type="text" autocomplete="off" placeholder="комментарий" data-c="'+c.id+'" data-pk="extra" data-pid="'+p.id+'" data-pf="note" value="'+esc(p.note||'')+'">'
+        +'<input class="ce nt" type="text" autocomplete="off" data-c="'+c.id+'" data-pk="extra" data-pid="'+p.id+'" data-pf="note" value="'+esc(p.note||'')+'">'
         +'<button type="button" class="lnx" data-delpay="'+p.id+'" data-c="'+c.id+'" title="Удалить платёж" aria-label="Удалить платёж">×</button></div>';
     }).join('');
     return h+'<button type="button" class="lnadd" data-addpay="'+c.id+'">+ платёж / возврат</button>';
@@ -133,7 +133,7 @@
       {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(c){return esc(nm(c))}}
     ];
     its.forEach(function(it,i){
-      cols.push({id:'i'+it.id,h:it.name+(it.qty_label&&it.price!=null?'\n× '+money(it.price)+' €':''),c:'lft'+(it.qty_label?' qc':' ac'),f:function(c){return amtCell(c,it)},it:it});
+      cols.push({id:'i'+it.id,h:it.name,c:'lft'+(it.qty_label?' qc':' ac'),f:function(c){return amtCell(c,it)},it:it});
       // «Нотариальные переводы» стоят после «Стоимости переводов» (как в Excel)
       if(it.sort_order===4&&it.section==='services')cols.push({id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt});
     });
@@ -160,7 +160,7 @@
     cols.push({id:'note',h:'Примечание',c:'cmt',f:function(c){return '<textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1">'+esc(notes[c.id]||'')+'</textarea>'}});
     return cols;
   }
-  function paneRefs(sec){return sec==='services'?{pane:'svcPane',tbl:'svcTbl',sum:'svcSum',price:'svcPrice'}:{pane:'notPane',tbl:'notTbl',sum:'notSum',price:'notPrice'}}
+  function paneRefs(sec){return sec==='services'?{pane:'svcPane',tbl:'svcTbl',sum:'svcSum'}:{pane:'notPane',tbl:'notTbl',sum:'notSum'}}
   function summary(sec,rows){
     if(sec==='notary'){
       return 'Всего переводов: <b>'+money(r2(rows.reduce(function(s,c){return s+notaryTotal(c.id)},0)))+' €</b>';
@@ -174,15 +174,54 @@
     var rows=rowsOf(),cols=sec==='services'?svcColumns():notColumns();
     var wrap=tbl.parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
     $(R.sum).innerHTML=summary(sec,rows);
-    var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
+    var h=headHtml(cols,sec)+'<tbody>';
     if(!rows.length)h+='<tr><td colspan="'+cols.length+'" class="empty">'+(clients.length?'Никто не найден.':'В «Данных клиентов» пока нет клиентов.')+'</td></tr>';
     rows.forEach(function(c){
       h+='<tr class="row" data-id="'+c.id+'">'+cols.map(function(k){return '<td class="'+(k.c||'')+'" data-col="'+k.id+'">'+k.f(c)+'</td>'}).join('')+'</tr>';
     });
     tbl.innerHTML=h+'</tbody>';
     autosize(tbl);
+    stickHead(tbl);
     wrap.scrollTop=st;wrap.scrollLeft=sl;
-    if(showPrice)renderPrice(sec);
+  }
+  /* Шапка как в Excel: название, код услуги, цена, подпись количества. Администратор правит их прямо в шапке. */
+  function hInp(it,f,val,cls,ph){
+    var v=val==null?'':String(val);
+    if(!isAdmin)return '<span class="hv">'+esc(v)+'</span>';
+    if(f==='name')return '<textarea class="ce hd '+cls+'" rows="1" data-hi="'+it.id+'" data-hf="name" aria-label="Название">'+esc(v)+'</textarea>';
+    return '<input class="ce hd '+cls+'" type="text" autocomplete="off" data-hi="'+it.id+'" data-hf="'+f+'" aria-label="'+esc(ph)+'" value="'+esc(v)+'">';
+  }
+  function headHtml(cols,sec){
+    var svc=sec==='services',n=svc?4:1;
+    var labels=svc?['','Код','Цена, €','Подпись количества']:[''];
+    var h='<thead>';
+    for(var r=0;r<n;r++){
+      h+='<tr class="hr'+r+'">';
+      cols.forEach(function(c,ci){
+        if(!c.it){
+          if(c.id==='nm')h+='<th class="'+(c.c||'')+(r?' hl':'')+'">'+(r?esc(labels[r]):esc(c.h))+'</th>';
+          else if(r===0)h+='<th class="'+(c.c||'')+'" rowspan="'+n+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>';
+          return;
+        }
+        var it=c.it,cell;
+        if(r===0)cell=hInp(it,'name',it.name,'nm','Название')+(isAdmin?'<button type="button" class="hdel" data-hdel="'+it.id+'" title="Удалить колонку" aria-label="Удалить колонку">×</button>':'');
+        else if(r===1)cell=hInp(it,'code',it.code,'sm','Код');
+        else if(r===2)cell=hInp(it,'price',it.price==null?'':numStr(it.price),'sm','Цена');
+        else cell=it.qty_label||isAdmin?hInp(it,'qty_label',it.qty_label,'sm','Подпись количества'):'';
+        h+='<th class="'+(c.c||'')+' hc">'+cell+'</th>';
+      });
+      if(r===0&&isAdmin)h+='<th class="hadd" rowspan="'+n+'"><button type="button" class="btn small" data-hadd="'+sec+'">+ Колонка</button></th>';
+      h+='</tr>';
+    }
+    return h+'</thead>';
+  }
+  // строки шапки липнут друг под другом: смещение считаем по реальной высоте
+  function stickHead(tbl){
+    var top=0;
+    Array.prototype.forEach.call(tbl.querySelectorAll('thead tr'),function(tr){
+      Array.prototype.forEach.call(tr.children,function(th){th.style.top=top+'px'});
+      top+=tr.getBoundingClientRect().height;
+    });
   }
   function autosize(root){
     Array.prototype.forEach.call(root.querySelectorAll('textarea.ce'),function(t){t.style.height='auto';t.style.height=Math.max(26,t.scrollHeight+2)+'px'});
@@ -283,27 +322,12 @@
     enqueue(function(){return sb.from('client_payments').delete().eq('id',pid).then(chk)});
   }
 
-  /* ---------- прайс-лист (только администратор) ---------- */
-  function renderPrice(sec){
-    var box=$(paneRefs(sec).price);if(!box)return;
-    box.hidden=!showPrice;if(!showPrice)return;
-    var its=secItems(sec),svc=sec==='services';
-    var h='<div class="pbh"><b>'+(svc?'Прайс услуг':'Виды документов')+'</b><span class="hint">'+(svc?'Цена подставляется в расчёт «кол-во × цена» и показывается как подсказка в пустых ячейках. Изменения сохраняются сразу.':'Названия колонок вкладки. Изменения сохраняются сразу.')+'</span></div>'
-      +'<div class="prow phead'+(svc?'':' nt')+'">'+(svc?'<span>Код</span>':'')+'<span>Название</span>'+(svc?'<span>Цена, €</span><span>Количество (если считается по числу)</span>':'')+'<span></span></div>';
-    its.forEach(function(it){
-      h+='<div class="prow'+(svc?'':' nt')+'" data-pid="'+it.id+'">'
-        +(svc?'<input class="inl" data-pf="code" value="'+esc(it.code||'')+'" autocomplete="off" aria-label="Код">':'')
-        +'<input class="inl" data-pf="name" value="'+esc(it.name)+'" autocomplete="off" aria-label="Название">'
-        +(svc?'<input class="inl" data-pf="price" inputmode="decimal" value="'+esc(numStr(it.price))+'" autocomplete="off" aria-label="Цена">'
-          +'<input class="inl" data-pf="qty_label" placeholder="например: чел. на NIE" value="'+esc(it.qty_label||'')+'" autocomplete="off" aria-label="Подпись количества">':'')
-        +'<button type="button" class="ib del" data-pdel="'+it.id+'" aria-label="Удалить">×</button></div>';
-    });
-    h+='<div class="pbf"><button type="button" class="btn small" data-padd="'+sec+'">+ Добавить</button></div>';
-    box.innerHTML=h;
-  }
-  function priceChange(el){
-    var row=el.closest('.prow'),id=+row.getAttribute('data-pid'),f=el.getAttribute('data-pf');
-    var it=items.filter(function(x){return x.id===id})[0],v=el.value.trim();
+  /* ---------- правка шапки: название, код, цена, подпись количества (только администратор) ---------- */
+  function headChange(el){
+    if(!isAdmin)return;
+    var id=+el.getAttribute('data-hi'),f=el.getAttribute('data-hf');
+    var it=items.filter(function(x){return x.id===id})[0],v=el.value.trim().replace(/\s+/g,' ');
+    if(!it)return;
     if(f==='price'){var m=parseMoney(v);if(m.err){el.classList.add('bad');toast('Введите число');return}v=m.v}
     else if(f==='name'){if(!v){el.value=it.name;toast('Название не может быть пустым');return}}
     else v=v||null;
@@ -311,19 +335,24 @@
     it[f]=v;
     enqueue(function(){var u={};u[f]=v;return sb.from('price_items').update(u).eq('id',id).then(chk)},el).then(function(){render()});
   }
-  function priceAdd(sec){
+  function colAdd(sec){
     var mx=secItems(sec).reduce(function(m,i){return Math.max(m,i.sort_order)},0);
     enqueue(function(){
-      return sb.from('price_items').insert({section:sec,name:'Новая позиция',sort_order:mx+1}).select('*').single().then(function(r){chk(r);items.push(r.data)});
-    }).then(function(){showAll=true;syncChecks();render();var l=document.querySelectorAll('#'+paneRefs(sec).price+' [data-pf="name"]');if(l.length){var e=l[l.length-1];e.focus();e.select()}});
+      return sb.from('price_items').insert({section:sec,name:'Новая колонка',sort_order:mx+1}).select('*').single().then(function(r){chk(r);items.push(r.data)});
+    }).then(function(){
+      showAll=true;syncChecks();render();
+      var l=document.querySelectorAll('#'+paneRefs(sec).tbl+' [data-hf="name"]');
+      if(l.length){var e=l[l.length-1];e.focus();e.select();e.scrollIntoView({block:'nearest',inline:'end'})}
+    });
   }
-  function priceDel(id){
+  function colDel(id){
     var it=items.filter(function(x){return x.id===id})[0];if(!it)return;
     var n=clients.filter(function(c){var a=am(c.id,id);return a&&(a.amount!=null||a.qty!=null)}).length;
-    if(!window.confirm('Удалить «'+it.name+'»?'+(n?' Суммы у клиентов ('+n+') по этой позиции тоже удалятся. Это нельзя отменить.':'')))return;
+    if(!window.confirm('Удалить колонку «'+it.name+'»?'+(n?' Суммы у клиентов ('+n+') по этой колонке тоже удалятся. Это нельзя отменить.':'')))return;
     items=items.filter(function(x){return x.id!==id});
     clients.forEach(function(c){if(amounts[c.id])delete amounts[c.id][id]});
-    enqueue(function(){return sb.from('price_items').delete().eq('id',id).then(chk)}).then(function(){render()});
+    render();
+    enqueue(function(){return sb.from('price_items').delete().eq('id',id).then(chk)});
   }
 
   /* ---------- панели и события ---------- */
@@ -333,47 +362,39 @@
     p.innerHTML='<div class="apbar">'
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
       +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Все услуги (в т. ч. пустые колонки)</label>':'')
-      +'<button class="btn small ghost" type="button" id="'+(svc?'svcPb':'notPb')+'" hidden>Прайс</button>'
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
-      +'<div class="pricebox" id="'+R.price+'" hidden></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>';
     var tbl=$(R.tbl);
     $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
     if(svc)$('svcAll').addEventListener('change',function(){showAll=this.checked;render()});
-    $(svc?'svcPb':'notPb').addEventListener('click',function(){showPrice=!showPrice;render()});
     tbl.addEventListener('input',function(e){
       var el=e.target;
       if(el.getAttribute('data-pf')==='paid_on'){var v=maskDate(el.value);if(v!==el.value)el.value=v}
-      if(el.tagName==='TEXTAREA')autosize(el.parentNode);
+      if(el.tagName==='TEXTAREA'){autosize(el.parentNode);if(el.hasAttribute('data-hf'))stickHead(tbl)}
     });
     tbl.addEventListener('change',function(e){
       var el=e.target;
-      if(el.hasAttribute('data-note'))saveNote(el);
+      if(el.hasAttribute('data-hf'))headChange(el);
+      else if(el.hasAttribute('data-note'))saveNote(el);
       else if(el.hasAttribute('data-pk'))savePay(el);
       else if(el.hasAttribute('data-f'))saveAmount(el);
     });
     tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
     tbl.addEventListener('click',function(e){
       var t=e.target.closest('button');if(!t)return;
-      if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
+      if(t.hasAttribute('data-hadd'))colAdd(t.getAttribute('data-hadd'));
+      else if(t.hasAttribute('data-hdel'))colDel(+t.getAttribute('data-hdel'));
+      else if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
       else if(t.hasAttribute('data-delpay'))delPay(+t.getAttribute('data-c'),t.getAttribute('data-delpay'));
-    });
-    var box=$(R.price);
-    box.addEventListener('change',function(e){if(e.target.hasAttribute('data-pf'))priceChange(e.target)});
-    box.addEventListener('click',function(e){
-      var t=e.target.closest('button');if(!t)return;
-      if(t.hasAttribute('data-padd'))priceAdd(t.getAttribute('data-padd'));
-      else if(t.hasAttribute('data-pdel'))priceDel(+t.getAttribute('data-pdel'));
     });
   }
   build('services');build('notary');
 
   window.BILL={
     show:function(sec){
-      cur=sec;query='';showPrice=false;
+      cur=sec;query='';
       ['svcQ','notQ'].forEach(function(id){var e=$(id);if(e)e.value=''});
       var go=function(){
-        ['svcPb','notPb'].forEach(function(id){$(id).hidden=!isAdmin});
         syncChecks();render();
       };
       // свежие данные при каждом открытии вкладки

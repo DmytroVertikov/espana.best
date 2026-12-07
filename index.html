@@ -391,8 +391,8 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 /* Вкладки «Услуги» и «Нотариальные переводы» */
 body[data-tab="svc"] .body,body[data-tab="not"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left,body[data-tab="not"] .mnav{display:none}
-.aptbl th.ac,.aptbl th.qc{white-space:normal;min-width:76px;max-width:120px;vertical-align:bottom}
-.aptbl th.qc{min-width:120px}
+.aptbl th.ac,.aptbl th.qc{white-space:normal;min-width:104px;max-width:140px;vertical-align:bottom}
+.aptbl th.qc{min-width:130px}
 .aptbl td.qc{white-space:nowrap}
 .aptbl td.qc .ce.q{display:inline-block;width:46px;margin-right:2px;text-align:center}
 .aptbl td.qc .ce.mn{display:inline-block;width:68px;margin-left:0;margin-right:0}
@@ -405,12 +405,18 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 .aptbl td.exl .ce.nt{width:120px;margin-left:0}
 .aptbl td.exl .ce.dt{margin-left:0}
 .owe{color:var(--accent);font-weight:600}
-.pricebox{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:10px;max-height:40vh;overflow:auto;padding:10px 12px}
-.pbh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:8px}
-.prow{display:grid;grid-template-columns:90px minmax(220px,2fr) 90px minmax(160px,1fr) 32px;gap:6px;align-items:center;margin-bottom:4px}
-.prow.nt{grid-template-columns:minmax(220px,1fr) 32px;max-width:560px}
-.prow.phead{font-size:12.5px;color:var(--muted);font-weight:600}
-.pbf{margin-top:8px}
+/* шапка колонок как в Excel: название, код, цена */
+.aptbl thead th.hc{padding:2px 4px;vertical-align:top;text-align:left}
+.aptbl th .ce.hd{background:transparent;border:1px solid transparent;font:inherit;font-weight:600;color:inherit;margin:0;width:100%;min-width:64px;padding:2px 4px;box-sizing:border-box;resize:none;overflow:hidden;display:block;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.aptbl th .ce.hd.sm{font-weight:500;min-width:56px}
+.aptbl th .ce.hd:hover{border-color:var(--line2);background:var(--surface)}
+.aptbl th .ce.hd:focus{border-color:var(--accent);background:var(--surface);outline:0}
+.aptbl th .hv{display:block;padding:2px 4px;font-weight:500;white-space:normal}
+.aptbl th.hl{font-weight:500;font-size:12px;color:var(--muted)}
+.aptbl th.hc{position:sticky;position:-webkit-sticky}
+.aptbl th.hc .hdel{position:absolute;top:0;right:1px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:1px 3px;opacity:0}
+.aptbl th.hc:hover .hdel{opacity:1}.aptbl th.hc .hdel:hover{color:var(--crit)}
+.aptbl th.hadd{background:var(--bg);vertical-align:middle}
 </style>
 </head>
 <body data-mv="list">
@@ -532,6 +538,6 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill1"></script>
+<script src="bill.js?v=bill3"></script>
 </body>
 </html>
