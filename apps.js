@@ -327,6 +327,11 @@
     var g=function(k){var p=parseMoney(cur.d[k]);return p.v||0};
     var debt=g('fee_filing')+g('fee_translation')+g('fee_state')-g('paid');
     $('dDebt').value=money(Math.round(debt*100)/100)||'0';
+    var md=$('dMDebt');
+    if(md){
+      var o=parseMoney(cur.med.owed).v||0,pd=parseMoney(cur.med.paid).v||0;
+      md.value=money(Math.round((o-pd)*100)/100)||'0';
+    }
   }
   /* ---------- выбор клиента: поиск по имени или номеру, варианты видны уже после первой цифры или буквы ---------- */
   var cbItems=[],cbIdx=-1;
@@ -409,7 +414,8 @@
       h+='<h4>Посредник</h4><div class="dgrid">'
         +'<label class="wide">Имя посредника'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
         +'<label>Посредник, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
-        +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label></div>';
+        +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label>'
+        +'<label>Долг посреднику, €<input class="inl ro" id="dMDebt" readonly tabindex="-1"><span class="hint">Посредник − отдано посреднику</span></label></div>';
     }
     h+='<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment"></textarea></label></div></div></div>'
       +'<div class="df"><span class="sp"></span><button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
@@ -447,7 +453,7 @@
     if(ri!=null&&el.getAttribute('data-rf')){
       cur.reqs[+ri][el.getAttribute('data-rf')]=readDate(el);refreshReqDue(+ri);return;
     }
-    if(mk){cur.med[mk]=el.value;return}
+    if(mk){cur.med[mk]=el.value;if(mk!=='mediator')refreshDebt();return}
     if(!k)return;
     cur.d[k]=(k==='arrival_on'||k==='visa_until'||k==='filed_on'||k==='decided_on')?readDate(el):el.value;
     if(k==='fee_filing'||k==='fee_translation'||k==='fee_state'||k==='paid')refreshDebt();
