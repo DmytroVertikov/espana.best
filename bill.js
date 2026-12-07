@@ -90,7 +90,7 @@
 
   /* ---------- вывод ---------- */
   function nm(c){return ((c.first_name||'')+' '+(c.last_name||'')).trim()}
-  function usedItem(it){return clients.some(function(c){var a=am(c.id,it.id);return a&&(a.amount!=null||a.qty!=null)})}
+  function usedItem(it){return clients.some(function(c){var a=am(c.id,it.id);return a&&((+a.amount||0)!==0||(+a.qty||0)!==0)})}
   function rowsOf(){
     var q=query.trim().toUpperCase();
     return clients.filter(function(c){return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
@@ -123,7 +123,7 @@
   }
   var CALC={
     tot:function(c){return '<b>'+money(total(c.id))+'</b>'},
-    nt:function(c){return money(notaryTotal(c.id))},
+    nt:function(c){var v=notaryTotal(c.id);return v?money(v):''},
     ap:function(c){var v=afterPre(c.id);return one(c.id,'prepay')?dText(v):''},
     debt:function(c){return total(c.id)||paidSum(c.id)?dText(debt(c.id)):''}
   };
