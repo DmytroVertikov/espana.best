@@ -358,6 +358,9 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 /* даты в таблице жирнее (кроме колонки «Срок ответа на дозапрос», она уже выделена) */
 .aptbl .ce.dt{font-weight:600}
 .aptbl .ce.dt::placeholder{font-weight:400}
+/* подписи дат дозапроса в одну строку */
+.rq .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.rq .dgrid label{white-space:nowrap;font-size:12.5px}
 
 /* Документы клиента: файлы в папке на компьютере */
 .docs{margin-top:14px;padding:10px 0 0;border-top:1px dashed var(--line2);border-radius:8px}
@@ -490,7 +493,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=docs3"></script>
-<script src="apps.js?v=edit30"></script>
+<script src="apps.js?v=edit31"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 </body>
