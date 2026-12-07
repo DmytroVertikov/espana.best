@@ -161,6 +161,7 @@
           var w=await fh.createWritable();
           await w.write(f);await w.close();
           ok.push(name);
+          if(f._src)scanDone.push(f._src);
         }catch(e){fail.push(f.name)}
       }
     }catch(e){saving=false;toast(errMsg(e));return false}
@@ -185,28 +186,41 @@
   }
 
   /* ---------- предложение создать папку, файлы «в ожидании» ---------- */
-  function hasStaged(){return Object.keys(staged).some(function(m){return staged[m]&&staged[m].length})}
+  var scanDone=[];    // сканы с экрана, которые уже сохранены или от которых отказались
+  function pendingScan(m){var f=C.getPrevFile(m);return f&&scanDone.indexOf(f)<0?f:null}
+  function pendingScans(){return Object.keys(ctx().rows).map(Number).filter(function(m){return pendingScan(m)})}
+  function hasStaged(){return Object.keys(staged).some(function(m){return staged[m]&&staged[m].length})||pendingScans().length>0}
   function bar(){if(C.refreshBar)C.refreshBar()}
   async function folderOf(cn,m,row){
     if(!root||perm!=='ok')return null;
     try{return await findDir(cn,m,row,false)}catch(e){return null}
   }
+  function scanTitle(m){return C.getPrevKind&&C.getPrevKind(m)==='tie'?'TIE':'Паспорт'}
   function scanFile(m){
-    var f=C.getPrevFile(m);if(!f)return null;
+    var f=pendingScan(m);if(!f)return null;
     var x=/\.[A-Za-z0-9]{1,5}$/.exec(f.name||''),ext=x?x[0].toLowerCase():(/png/.test(f.type)?'.png':'.jpg');
-    return new File([f],'Паспорт'+ext,{type:f.type});
+    var nf=new File([f],scanTitle(m)+ext,{type:f.type});nf._src=f;
+    return nf;
   }
-  function scanStaged(m){return (staged[m]||[]).some(function(f){return /^Паспорт\./.test(f.name)})}
+  function scanStaged(m){return (staged[m]||[]).some(function(f){return !!f._src})}
   var askRes=null;
-  function ask(ms){
+  function ask(ms,scanOnly){
     var c=ctx(),names=ms.map(function(m){return wantName(c.cn,m,c.rows[m])});
     var files=0,scan=false;
-    ms.forEach(function(m){files+=(staged[m]||[]).length;if(C.getPrevFile(m)&&!scanStaged(m))scan=true});
+    ms.forEach(function(m){files+=(staged[m]||[]).length;if(pendingScan(m)&&!scanStaged(m))scan=true});
+    var sl=ms.length===1&&scanTitle(ms[0])==='TIE'?'скан карты TIE':'скан паспорта';
+    if(scanOnly){
+      $('daT').textContent='Сохранить скан в папку клиента?';
+      $('daX').textContent='Скан ('+(sl==='скан карты TIE'?'карта TIE':'паспорт')+') будет сохранён в папку «'+names.join('», «')+'».';
+      $('daYes').textContent='Сохранить скан';
+      $('docAsk').hidden=false;$('daYes').focus();
+      return new Promise(function(res){askRes=res});
+    }
     var tx=(names.length>1?'Будут созданы папки на компьютере: ':'Будет создана папка на компьютере: ')+names.map(function(n){return '«'+n+'»'}).join(', ')+'.';
     if(files||scan){
       var parts=[];
       if(files)parts.push('добавленные документы ('+files+')');
-      if(scan)parts.push('скан паспорта');
+      if(scan)parts.push(sl);
       tx+=' Туда сохранятся: '+parts.join(' и ')+'.';
     }
     $('daT').textContent=names.length>1?'Создать папки клиентов?':'Создать папку клиента?';
@@ -230,14 +244,14 @@
     if(!row)return false;
     if(!(await ensure()))return false;
     var list=(staged[m]||[]).slice(),existed=!!(await folderOf(cn,m,row));
-    if(!existed&&withScan&&!scanStaged(m)){var sf=scanFile(m);if(sf)list.push(sf)}
+    if(withScan&&!scanStaged(m)){var sf=scanFile(m);if(sf)list.push(sf)}
     staged[m]=[];bar();
     var r=await saveFiles(m,list,true);
     return r!==false;
   }
   async function decline(ms){
     var c=ctx();
-    ms.forEach(function(m){declined[keyOf(c.cn,m)]=1;staged[m]=[]});
+    ms.forEach(function(m){declined[keyOf(c.cn,m)]=1;staged[m]=[];var f=pendingScan(m);if(f)scanDone.push(f)});
     bar();paint();
     toast('Папка клиента не создана, документы не сохранены');
   }
@@ -247,16 +261,26 @@
     var c=ctx(),set={};
     (nos||[]).forEach(function(m){set[m]=1});
     Object.keys(staged).forEach(function(m){if(staged[m]&&staged[m].length)set[m]=1});
-    var ms=Object.keys(set).map(Number).sort(function(a,b){return a-b}),need=[];
+    pendingScans().forEach(function(m){set[m]=1});
+    var ms=Object.keys(set).map(Number).sort(function(a,b){return a-b}),need=[],needScan=[];
     for(var i=0;i<ms.length;i++){
       var m=ms[i],row=c.rows[m];
       if(!row){
         if(staged[m]&&staged[m].length){staged[m]=[];toast('Документы не сохранены: сначала заполните имя и фамилию и сохраните карточку')}
         continue;
       }
-      if(declined[keyOf(c.cn,m)]){staged[m]=[];continue}
-      if(await folderOf(c.cn,m,row)){if(staged[m]&&staged[m].length)await commit(m,false);continue}
+      if(declined[keyOf(c.cn,m)]){staged[m]=[];var df=pendingScan(m);if(df)scanDone.push(df);continue}
+      if(await folderOf(c.cn,m,row)){
+        if(staged[m]&&staged[m].length)await commit(m,false);
+        if(pendingScan(m))needScan.push(m);
+        continue;
+      }
       need.push(m);
+    }
+    for(var q=0;q<needScan.length;q++){
+      var sm=needScan[q];
+      if(await ask([sm],true))await commit(sm,true);
+      else{var sf0=pendingScan(sm);if(sf0)scanDone.push(sf0)}
     }
     if(need.length){
       if(await ask(need)){for(var j=0;j<need.length;j++)await commit(need[j],true)}
@@ -380,9 +404,9 @@
   window.DOCS={
     ok:SUP,
     paint:paint,
-    reset:function(){cache={};staged={};declined={}},
+    reset:function(){cache={};staged={};declined={};scanDone=[]},
     hasStaged:hasStaged,
-    clearStaged:function(){staged={};paint()},
+    clearStaged:function(){staged={};pendingScans().forEach(function(m){scanDone.push(pendingScan(m))});paint()},
     afterSave:afterSave
   };
 

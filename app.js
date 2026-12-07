@@ -39,7 +39,7 @@
 
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
   // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
-  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},prevFile={},dbg={};
+  var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},prevFile={},prevKind={},dbg={};
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -256,7 +256,7 @@
   }
   function dropPrev(m){
     if(!prev[m])return;
-    URL.revokeObjectURL(prev[m]);delete prev[m];delete prevFile[m];
+    URL.revokeObjectURL(prev[m]);delete prev[m];delete prevFile[m];delete prevKind[m];
     var el=document.querySelector('[data-prev="'+m+'"]');if(el)el.remove();
   }
   function clearPrev(){Object.keys(prev).forEach(function(k){dropPrev(k)});closeZoom()}
@@ -358,7 +358,7 @@
   });
   $('main').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
-    if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));return}
+    if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));updateBar();return}
     if(b.hasAttribute('data-scan')){scanM=Number(b.getAttribute('data-scan'));if(!scanBusy)$('scanFile').click();return}
     if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
     askDelete(b.id==='delBtn'?0:Number(b.getAttribute('data-del')));
@@ -591,7 +591,7 @@
     return (p.loc?'Поиск МЧЗ: угол '+p.loc.angle+'°, групп '+p.loc.groups+', строк '+p.loc.lines.join('+')+', модель '+(p.model||'')+'\n':'')+'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
   }
   function applyScan(m,p){
-    dbg[m]=dbgText(p);
+    dbg[m]=dbgText(p);prevKind[m]=p.kind;
     var pv=document.querySelector('[data-prev="'+m+'"]');
     if(pv){var o=pv.querySelector('.dbg');if(o)o.remove();pv.querySelector('.sph').insertAdjacentHTML('afterend','<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>')}
     var got=[],bad=[];
@@ -778,7 +778,8 @@
     openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
     refreshBar:function(){updateBar()},
     getCase:function(){return {cn:selCase,rows:rows}},
-    getPrevFile:function(m){return prevFile[m]}
+    getPrevFile:function(m){return prevFile[m]},
+    getPrevKind:function(m){return prevKind[m]}
   };
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
