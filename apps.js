@@ -405,7 +405,7 @@
       +'<label>Дата ответа'+dateInp('',cur.d.decided_on,'data-k="decided_on"')+'</label></div></div>'
       +'<div class="dsec"><h4>Дозапросы</h4><div id="dReqs"></div><div class="hint bad" id="dWarn"></div>'
       +'<div><button class="btn small ghost" type="button" id="dAddReq">+ Добавить дозапрос</button></div></div>'
-      +'<div class="dsec"><h4>Деньги</h4><div class="dgrid">'
+      +'<div class="dpair"><div class="dsec"><h4>Деньги</h4><div class="dgrid">'
       +'<label>Подача, €'+txtInp('',cur.d.fee_filing,'data-k="fee_filing" inputmode="decimal"')+'</label>'
       +'<label>Перевод несудимости, €'+txtInp('',cur.d.fee_translation,'data-k="fee_translation" inputmode="decimal"')+'</label>'
       +'<label>Пошлина, €'+txtInp('',cur.d.fee_state,'data-k="fee_state" inputmode="decimal"')+'</label>'
@@ -418,7 +418,7 @@
         +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label>'
         +'<label>Долг посреднику, €<input class="inl ro" id="dMDebt" readonly tabindex="-1"><span class="hint">Посредник − отдано посреднику</span></label></div></div>';
     }
-    h+='</div><div class="dcm"><h4>Комментарий</h4><label><textarea class="inl" rows="1" data-k="comment"></textarea></label></div></div>'
+    h+='<div class="dcm"><h4>Комментарий</h4><label><textarea class="inl" rows="1" data-k="comment"></textarea></label></div></div></div></div>'
       +'<div class="df"><span class="sp"></span><button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
     dr.innerHTML=h;dr.hidden=false;
     // поля, значения которых не задаются в разметке

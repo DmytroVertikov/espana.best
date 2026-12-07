@@ -361,6 +361,10 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 /* подписи дат дозапроса в одну строку */
 .rq .dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
 .inl.ro.debt{color:var(--crit);font-weight:600}
+/* Деньги и Посредник — под одной парой колонок, комментарий под ними на их общую ширину */
+.dpair{grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 24px;align-items:start;min-width:0}
+.dpair .dcm{grid-column:1/-1}
+@media (max-width:700px){.dpair{grid-column:auto;grid-template-columns:minmax(0,1fr)}}
 .dcm label{display:block}
 .dcm h4{margin:10px 0 6px}
 .drawer .dcm textarea.inl{display:block;width:100%;height:50px;min-height:50px}
@@ -497,7 +501,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=docs3"></script>
-<script src="apps.js?v=edit35"></script>
+<script src="apps.js?v=edit36"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 </body>
