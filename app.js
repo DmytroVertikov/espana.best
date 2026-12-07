@@ -731,7 +731,7 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
-  var TABPANE={data:'main',apps:'appsPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',dict:'tabDict'};
+  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',dict:'tabDict'};
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
@@ -754,12 +754,15 @@
       $('savebar').hidden=true;document.body.setAttribute('data-mv','card');
       if(t==='apps'&&window.APPS)APPS.show();
       if(t==='dict'&&window.DICT)DICT.show();
+      if(t==='svc'&&window.BILL)BILL.show('services');
+      if(t==='not'&&window.BILL)BILL.show('notary');
     }
   }
   function resetTabs(){
     if(window.DOCS)DOCS.reset();
     if(window.APPS)APPS.reset();
     if(window.DICT)DICT.reset();
+    if(window.BILL)BILL.reset();
     tab='data';document.body.setAttribute('data-tab','data');
     Object.keys(TABPANE).forEach(function(k){
       $(TABPANE[k]).hidden=k!=='data';
@@ -769,6 +772,8 @@
   }
   $('tabData').addEventListener('click',function(){setTab('data')});
   $('tabApps').addEventListener('click',function(){setTab('apps')});
+  $('tabSvc').addEventListener('click',function(){setTab('svc')});
+  $('tabNot').addEventListener('click',function(){setTab('not')});
   $('tabDict').addEventListener('click',function(){setTab('dict')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода

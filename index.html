@@ -387,6 +387,30 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .scanprev .sph .btn{flex:none}
 .dx-st{border-style:dashed}
 .dx-in{flex:1;min-width:0;padding:4px 8px}
+
+/* Вкладки «Услуги» и «Нотариальные переводы» */
+body[data-tab="svc"] .body,body[data-tab="not"] .body{grid-template-columns:minmax(0,1fr)}
+body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left,body[data-tab="not"] .mnav{display:none}
+.aptbl th.ac,.aptbl th.qc{white-space:normal;min-width:76px;max-width:120px;vertical-align:bottom}
+.aptbl th.qc{min-width:120px}
+.aptbl td.qc{white-space:nowrap}
+.aptbl td.qc .ce.q{display:inline-block;width:46px;margin-right:2px;text-align:center}
+.aptbl td.qc .ce.mn{display:inline-block;width:68px;margin-left:0;margin-right:0}
+.aptbl td.ac .ce.mn{min-width:64px}
+.aptbl .ce.auto{color:var(--muted)}
+.aptbl td.ro{font-variant-numeric:tabular-nums;white-space:nowrap}
+.aptbl td.tot{font-weight:600}
+.aptbl th.exl,.aptbl td.exl{min-width:330px}
+.aptbl td.exl .ce.mn{width:72px;margin-right:0}
+.aptbl td.exl .ce.nt{width:120px;margin-left:0}
+.aptbl td.exl .ce.dt{margin-left:0}
+.owe{color:var(--accent);font-weight:600}
+.pricebox{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:10px;max-height:40vh;overflow:auto;padding:10px 12px}
+.pbh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:8px}
+.prow{display:grid;grid-template-columns:90px minmax(220px,2fr) 90px minmax(160px,1fr) 32px;gap:6px;align-items:center;margin-bottom:4px}
+.prow.nt{grid-template-columns:minmax(220px,1fr) 32px;max-width:560px}
+.prow.phead{font-size:12.5px;color:var(--muted);font-weight:600}
+.pbf{margin-top:8px}
 </style>
 </head>
 <body data-mv="list">
@@ -406,6 +430,8 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
       <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabSvc" type="button">Услуги</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabNot" type="button">Нотариальные переводы</button>
       <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
     </div>
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
@@ -445,6 +471,8 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
         </div>
         <aside class="drawer" id="apDrawer" aria-label="Карточка подачи" hidden></aside>
       </section>
+      <section class="pane" id="svcPane" aria-label="Услуги" hidden></section>
+      <section class="pane" id="notPane" aria-label="Нотариальные переводы" hidden></section>
       <section class="pane dictpane" id="dictPane" aria-label="Справочник" hidden>
         <div id="dictBody"></div>
         <div class="savebar dictbar" id="dictBar" role="region" aria-label="Сохранение справочника" hidden>
@@ -500,9 +528,10 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=docs3"></script>
+<script src="app.js?v=bill1"></script>
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
+<script src="bill.js?v=bill1"></script>
 </body>
 </html>
