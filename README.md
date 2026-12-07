@@ -116,7 +116,27 @@ Invoke-RestMethod -Method Post `
 
 ### 6. Расписание
 
-SQL Editor (подставь `<PROJECT_REF>` и `<ANON_KEY>` из Project Settings -> API):
+Расписание задаётся не в отдельном разделе панели, а SQL-запросом, который выполняется в SQL Editor.
+
+**Где открыть SQL Editor:** Supabase Dashboard -> проект -> в левой вертикальной панели значок **`>_`**
+(раздел **SQL Editor**) -> **New query** -> вставить код -> **Run** (или Ctrl+Enter).
+
+**Где взять значения для подстановки:**
+
+- `<PROJECT_REF>`: он есть в адресе страницы `supabase.com/dashboard/project/<PROJECT_REF>`,
+  а также в Project Settings (шестерёнка внизу слева) -> **General** -> **Reference ID**.
+  Получится, например, `https://abcdefghijklmno.supabase.co/functions/v1/daily-report`.
+- `<ANON_KEY>`: Project Settings -> **API Keys**. В новом интерфейсе показан ключ вида
+  `sb_publishable_...`. Старый ключ `anon` (длинная строка, начинается с `eyJ...`) лежит на вкладке
+  **Legacy API Keys**.
+
+**Какой ключ использовать.** Проще всего отключить проверку JWT у функции: Edge Functions ->
+`daily-report` -> Details (Settings) -> выключить **Verify JWT** (или задеплоить с флагом
+`--no-verify-jwt`). Тогда значение ключа не важно, подойдёт любой. Если проверку оставить включённой,
+используй legacy-ключ `anon` (начинается с `eyJ`). С новыми ключами `sb_publishable_...` поведение
+стоит проверить отдельно.
+
+**Запрос:**
 
 ```sql
 create extension if not exists pg_cron;
@@ -138,9 +158,31 @@ select cron.schedule(
 );
 ```
 
-Отключить расписание: `select cron.unschedule('daily-telegram-report');`
+Результат `Success. No rows returned` или число (id задания) означает, что задание создано.
 
-Проверить, что задание выполняется: `select * from cron.job_run_details order by start_time desc limit 10;`
+**Проверка, что задание на месте:**
+
+```sql
+select jobname, schedule, active from cron.job;
+```
+
+Должна быть строка `daily-telegram-report`.
+
+**Проверка запусков** (после 08:00 или 09:00 UTC):
+
+```sql
+select status, return_message, start_time
+from cron.job_run_details order by start_time desc limit 5;
+```
+
+**Отключить расписание:**
+
+```sql
+select cron.unschedule('daily-telegram-report');
+```
+
+Перед включением расписания сначала проверь функцию кнопкой **Test** с `{"force": true}` (шаг 5),
+чтобы убедиться, что сообщение в Telegram доходит.
 
 ## Настройка поведения
 
@@ -185,6 +227,7 @@ select cron.schedule(
 | Ответ `[400]` / `[403]` | неверный `chat_id` или получатель не нажал Start |
 | Ошибка про relationship | в базе нет внешних ключей между таблицами, запрос нужно переписать без вложенных связей |
 | Даты в отчёте и на сайте расходятся | разные правила подсчёта или разный набор праздников |
+| В `cron.job_run_details` статус `failed` или ответ 401 от функции | проверь ключ в запросе расписания или отключи **Verify JWT** у функции |
 | Сообщений нет несколько дней | проект на паузе (бесплатный тариф) или не выполняется `cron.job_run_details` |
 
 ## Перенос на другую базу
