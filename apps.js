@@ -381,7 +381,7 @@
       +'<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или IVANOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>'
       +'<div class="dgrid">'
       +'<label>Вид услуги'+serviceSelect()+'</label>'
-      +'<label>EXPEDIENTE'+txtInp('',cur.d.expediente,'data-k="expediente"')+'</label>'
+      +'<label>Expediente'+txtInp('',cur.d.expediente,'data-k="expediente"')+'</label>'
       +'<label>Дата приезда'+dateInp('',cur.d.arrival_on,'data-k="arrival_on"')+'</label>'
       +'<label>Виза до'+dateInp('',cur.d.visa_until,'data-k="visa_until"')+'</label>'
       +'<label>Дата подачи'+dateInp('',cur.d.filed_on,'data-k="filed_on"')+'</label><span></span></div>'
