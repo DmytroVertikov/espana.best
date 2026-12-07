@@ -163,7 +163,7 @@
   function columns(){
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
-      {id:'nm',h:'Имя Фамилия',c:'c-nm',f:function(r){return '<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
+      {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(r){return '<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
       {id:'svc',h:'Услуга',c:'svc',f:function(r){return svcSel(r.a)}},
       {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}}
     ];
