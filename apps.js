@@ -363,22 +363,16 @@
   if(window.ResizeObserver)new ResizeObserver(dockPad).observe($('apDrawer'));
   function openDrawer(id){
     var a=null;
-    if(formDirty()){toast('Сначала сохраните или закройте новую подачу');return}
-    if(id==null&&tableDirty()){toast('Сначала сохраните или отмените изменения в таблице');return}
+    if(formDirty()){toast('Сначала сохраните или закройте открытую подачу');return}
+    if(tableDirty()){toast('Сначала сохраните или отмените изменения в таблице');return}
     if(id!=null){a=findApp(id);if(!a)return}
     cur=draftFrom(a);
     var cl=a&&a.clients,dr=$('apDrawer');
-    var h='<div class="dh"><div><div class="dt">'+(a?esc(nameOf(cl)):'Новая подача')+'</div>'+(a?'<div class="hint">№ '+cl.case_no+'.'+cl.member_no+'. Поля подачи правятся прямо в таблице.</div>':'')+'</div><span class="sp"></span>'
+    var h='<div class="dh"><div><div class="dt">'+(a?esc(nameOf(cl)):'Новая подача')+'</div>'+(a?'<div class="hint">№ '+cl.case_no+'.'+cl.member_no+'</div>':'')+'</div><span class="sp"></span>'
       +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button><button class="btn small danger" type="button" id="dDel">Удалить подачу</button>':'')
       +'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>';
-    if(a){
-      dr.innerHTML=h;dr.hidden=false;cur.orig=snap();
-      Array.prototype.forEach.call(document.querySelectorAll('#apTbl tr.on'),function(t){t.classList.remove('on')});
-      var tr=trOf(id);if(tr)tr.classList.add('on');
-      dockPad();return;
-    }
     h+='<div class="db"><div class="dcols"><div class="dsec">'
-      +'<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или IVANOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>'
+      +(a?'':'<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или IVANOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>')
       +'<div class="dgrid">'
       +'<label>Вид услуги'+serviceSelect()+'</label>'
       +'<label>Expediente'+txtInp('',cur.d.expediente,'data-k="expediente"')+'</label>'
@@ -406,15 +400,20 @@
     h+='<h4>Комментарий</h4><label><textarea class="inl" rows="3" data-k="comment"></textarea></label></div></div></div>'
       +'<div class="df"><span class="sp"></span><button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
     dr.innerHTML=h;dr.hidden=false;
+    // поля, значения которых не задаются в разметке
+    var dsel=dr.querySelector('select[data-k="decision"]');if(dsel)dsel.value=cur.d.decision||'';
+    var cta=dr.querySelector('textarea[data-k="comment"]');if(cta)cta.value=cur.d.comment||'';
+    Array.prototype.forEach.call(document.querySelectorAll('#apTbl tr.on'),function(t){t.classList.remove('on')});
+    if(a){var tr=trOf(id);if(tr)tr.classList.add('on')}
     cur.orig=snap();
     refreshReqs();refreshDebt();
     dockPad();
-    $('dCliQ').focus();
+    if(!a)$('dCliQ').focus();
   }
   function closeDrawer(force){
     if(!cur)return;
     if(!force&&formDirty()){
-      ask('Закрыть без сохранения?','Внесённые данные новой подачи будут потеряны.','Закрыть без сохранения',function(){closeDrawer(true)});
+      ask('Закрыть без сохранения?','Внесённые изменения будут потеряны.','Закрыть без сохранения',function(){closeDrawer(true)});
       return;
     }
     cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';dockPad();
