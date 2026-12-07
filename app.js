@@ -171,7 +171,7 @@
     if(!d||!base)return false;
     return FIELDS.some(function(f){return !(f.main&&m>0)&&norm(d[f.k])!==norm(base[f.k])});
   }
-  function isDirty(){return visibleNos().some(formDirty)}
+  function isDirty(){return visibleNos().some(formDirty)||!!(window.DOCS&&DOCS.hasStaged())}
 
   /* ---------- список слева ---------- */
   function renderList(){
@@ -405,7 +405,7 @@
       });
     }
   });
-  $('cancelBtn').addEventListener('click',function(){openCase(selCase,focusM,true)});
+  $('cancelBtn').addEventListener('click',function(){if(window.DOCS)DOCS.clearStaged();openCase(selCase,focusM,true)});
   $('saveBtn').addEventListener('click',save);
 
 
@@ -655,7 +655,7 @@
   function save(){
     if(busy||!drafts[0])return;
     var nos=visibleNos().filter(formDirty);
-    if(!nos.length)return;
+    if(!nos.length&&!(window.DOCS&&DOCS.hasStaged()))return;
     var bad=false;
     nos.forEach(function(m){
       FIELDS.forEach(function(f){
@@ -667,7 +667,9 @@
     busy=true;updateBar();
     var chain=Promise.resolve();
     nos.forEach(function(m){chain=chain.then(function(){return saveOne(m)})});
-    chain.then(function(){toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;return reload(selCase,focusM)});
+    var okSave=false;
+    chain.then(function(){okSave=true;toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;return reload(selCase,focusM)})
+      .then(function(){if(okSave&&window.DOCS)return DOCS.afterSave(nos)});
   }
 
   /* ---------- новый клиент ---------- */
@@ -774,6 +776,7 @@
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     getClients:function(){return clients},
     openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
+    refreshBar:function(){updateBar()},
     getCase:function(){return {cn:selCase,rows:rows}},
     getPrevFile:function(m){return prevFile[m]}
   };

@@ -14,6 +14,8 @@
   var perm='none';    // 'none' — папка не выбрана, 'ask' — нужно разрешение, 'ok' — можно писать
   var cache={};       // 'номер.человек' -> {st:'load'|'ok'|'err', dir:имя папки или null, handle, files:[], msg}
   var docM=0;         // кому добавляем файлы (номер человека в деле)
+  var staged={};      // человек -> файлы, ожидающие создания папки (сохранятся после «Сохранить»)
+  var declined={};    // 'номер.человек' -> отказались создавать папку
   var HIDDEN=/^(\.|thumbs\.db$|desktop\.ini$)/i;
 
   /* ---------- запоминание выбранной папки (IndexedDB) ---------- */
@@ -141,12 +143,12 @@
 
   /* ---------- сохранение файлов ---------- */
   var saving=false;
-  async function saveFiles(m,files){
+  async function saveFiles(m,files,create){
     files=Array.prototype.slice.call(files||[]);
-    if(!files.length||saving)return;
+    if((!files.length&&!create)||saving)return;
     var c=ctx(),cn=c.cn,row=c.rows[m];
-    if(!row){toast('Сначала сохраните карточку, потом добавляйте документы');return}
-    if(!(await ensure()))return;
+    if(!row){toast('Сначала сохраните карточку');return false}
+    if(!(await ensure()))return false;
     saving=true;
     var ok=[],fail=[],dir;
     try{
@@ -161,10 +163,11 @@
           ok.push(name);
         }catch(e){fail.push(f.name)}
       }
-    }catch(e){saving=false;toast(errMsg(e));return}
+    }catch(e){saving=false;toast(errMsg(e));return false}
     saving=false;
     await load(cn,m);
-    if(ok.length&&!fail.length)toast(ok.length===1?'Сохранено в папку «'+dir.name+'»':'Сохранено файлов: '+ok.length+' (папка «'+dir.name+'»)');
+    if(!files.length)toast('Папка «'+dir.name+'» создана');
+    else if(ok.length&&!fail.length)toast(ok.length===1?'Сохранено в папку «'+dir.name+'»':'Сохранено файлов: '+ok.length+' (папка «'+dir.name+'»)');
     else if(ok.length)toast('Сохранено: '+ok.length+'. Не удалось сохранить: '+fail.join(', '));
     else toast('Не удалось сохранить: '+fail.join(', ')+'. Папки целиком добавлять нельзя, только файлы.');
   }
@@ -181,47 +184,139 @@
     }catch(err){toast(errMsg(err));load(c.cn,m)}
   }
 
+  /* ---------- предложение создать папку, файлы «в ожидании» ---------- */
+  function hasStaged(){return Object.keys(staged).some(function(m){return staged[m]&&staged[m].length})}
+  function bar(){if(C.refreshBar)C.refreshBar()}
+  async function folderOf(cn,m,row){
+    if(!root||perm!=='ok')return null;
+    try{return await findDir(cn,m,row,false)}catch(e){return null}
+  }
+  function scanFile(m){
+    var f=C.getPrevFile(m);if(!f)return null;
+    var x=/\.[A-Za-z0-9]{1,5}$/.exec(f.name||''),ext=x?x[0].toLowerCase():(/png/.test(f.type)?'.png':'.jpg');
+    return new File([f],'Паспорт'+ext,{type:f.type});
+  }
+  function scanStaged(m){return (staged[m]||[]).some(function(f){return /^Паспорт\./.test(f.name)})}
+  var askRes=null;
+  function ask(ms){
+    var c=ctx(),names=ms.map(function(m){return wantName(c.cn,m,c.rows[m])});
+    var files=0,scan=false;
+    ms.forEach(function(m){files+=(staged[m]||[]).length;if(C.getPrevFile(m)&&!scanStaged(m))scan=true});
+    var tx=(names.length>1?'Будут созданы папки на компьютере: ':'Будет создана папка на компьютере: ')+names.map(function(n){return '«'+n+'»'}).join(', ')+'.';
+    if(files||scan){
+      var parts=[];
+      if(files)parts.push('добавленные документы ('+files+')');
+      if(scan)parts.push('скан паспорта');
+      tx+=' Туда сохранятся: '+parts.join(' и ')+'.';
+    }
+    $('daT').textContent=names.length>1?'Создать папки клиентов?':'Создать папку клиента?';
+    $('daX').textContent=tx;
+    $('daYes').textContent=names.length>1?'Создать папки':'Создать папку';
+    $('docAsk').hidden=false;$('daYes').focus();
+    return new Promise(function(res){askRes=res});
+  }
+  function askDone(v){
+    $('docAsk').hidden=true;
+    var r=askRes;askRes=null;if(r)r(v);
+  }
+  $('daYes').addEventListener('click',function(){askDone(true)});
+  $('daNo').addEventListener('click',function(){askDone(false)});
+  $('docAsk').addEventListener('click',function(e){if(e.target.id==='docAsk')askDone(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('docAsk').hidden)askDone(false)});
+
+  // Создаёт папку (если нет) и кладёт в неё файлы из очереди; при создании папки добавляет и скан паспорта с экрана.
+  async function commit(m,withScan){
+    var c=ctx(),cn=c.cn,row=c.rows[m];
+    if(!row)return false;
+    if(!(await ensure()))return false;
+    var list=(staged[m]||[]).slice(),existed=!!(await folderOf(cn,m,row));
+    if(!existed&&withScan&&!scanStaged(m)){var sf=scanFile(m);if(sf)list.push(sf)}
+    staged[m]=[];bar();
+    var r=await saveFiles(m,list,true);
+    return r!==false;
+  }
+  async function decline(ms){
+    var c=ctx();
+    ms.forEach(function(m){declined[keyOf(c.cn,m)]=1;staged[m]=[]});
+    bar();paint();
+    toast('Папка клиента не создана, документы не сохранены');
+  }
+  // Вызывается после «Сохранить» в карточке: nos — кто сохранялся.
+  async function afterSave(nos){
+    if(!SUP)return;
+    var c=ctx(),set={};
+    (nos||[]).forEach(function(m){set[m]=1});
+    Object.keys(staged).forEach(function(m){if(staged[m]&&staged[m].length)set[m]=1});
+    var ms=Object.keys(set).map(Number).sort(function(a,b){return a-b}),need=[];
+    for(var i=0;i<ms.length;i++){
+      var m=ms[i],row=c.rows[m];
+      if(!row){
+        if(staged[m]&&staged[m].length){staged[m]=[];toast('Документы не сохранены: сначала заполните имя и фамилию и сохраните карточку')}
+        continue;
+      }
+      if(declined[keyOf(c.cn,m)]){staged[m]=[];continue}
+      if(await folderOf(c.cn,m,row)){if(staged[m]&&staged[m].length)await commit(m,false);continue}
+      need.push(m);
+    }
+    if(need.length){
+      if(await ask(need)){for(var j=0;j<need.length;j++)await commit(need[j],true)}
+      else await decline(need);
+    }
+    bar();paint();
+  }
+  // Файлы добавили (кнопкой, перетаскиванием или кнопкой у скана)
+  async function handleAdd(m,files){
+    files=Array.prototype.slice.call(files||[]);
+    if(!files.length)return;
+    var c=ctx(),row=c.rows[m],k=keyOf(c.cn,m);
+    delete declined[k];
+    if(row&&await folderOf(c.cn,m,row)){await saveFiles(m,files);return}
+    staged[m]=(staged[m]||[]).concat(files);
+    bar();paint();
+    if(!row)return; // файлы сохранятся после «Сохранить»
+    if(await ask([m])){await commit(m,true)}else await decline([m]);
+  }
+
   /* ---------- отрисовка блока «Документы» ---------- */
   function renderOne(el,m){
-    var c=ctx(),row=c.rows[m],h='<div class="dx-h"><b>Документы</b>';
+    var c=ctx(),row=c.rows[m],k=keyOf(c.cn,m),e=cache[k],st=staged[m]||[],h='<div class="dx-h"><b>Документы</b>';
     if(!SUP){
       el.innerHTML=h+'</div><p class="dx-n">Сохранение документов на компьютер работает в Chrome или Edge на компьютере (не на телефоне, не в Safari и не в Firefox).</p>';
       return;
     }
+    h+='<button class="btn small" type="button" data-dadd="'+m+'">+ Добавить файлы</button>';
+    if(!root)h+='<button class="btn small ghost" type="button" data-dpick="1">Выбрать папку для документов</button>';
+    else if(perm!=='ok')h+='<button class="btn small ghost" type="button" data-dperm="1">Разрешить доступ к папке «'+esc(root.name)+'»</button>';
+    h+='</div>';
     if(!row){
-      el.innerHTML=h+'</div><p class="dx-n">Сначала сохраните карточку, потом можно добавлять документы.</p>';
-      return;
+      h+='<p class="dx-n">Папка клиента будет предложена после сохранения карточки, документы сохранятся в неё.</p>';
+    }else if(root&&perm==='ok'){
+      if(!e){load(c.cn,m);e=cache[k]}
+      if(e.st==='err'){
+        h+='<p class="dx-n dx-bad">'+esc(e.msg)+'</p><button class="btn small ghost" type="button" data-dpick="1">Выбрать папку заново</button>';
+      }else if(e.st==='load'){
+        h+='<p class="dx-n">Загрузка списка файлов…</p>';
+      }else{
+        var want=wantName(c.cn,m,row);
+        h+='<div class="dx-f">'+(e.dir?'Папка: ':'Папка ещё не создана. Будет создана: ')+'<b>'+esc(e.dir?e.dir:want)+'</b></div>';
+        if(e.files.length){
+          h+='<div class="dx-list">'+e.files.map(function(f,i){
+            return '<div class="dx-row"><span class="dx-fn">'+esc(f.name)+'</span><span class="dx-fs">'+sizeText(f.size)+'</span>'
+              +'<button class="btn small ghost" type="button" data-dopen="'+m+'" data-i="'+i+'">Открыть</button></div>';
+          }).join('')+'</div>';
+        }else if(!st.length){
+          h+='<p class="dx-n">Файлов пока нет. Перетащите файлы сюда или нажмите «Добавить файлы».</p>';
+        }
+      }
+    }else{
+      h+='<p class="dx-n">Папка «'+esc(wantName(c.cn,m,row))+'» будет создана на компьютере (программа предложит это при сохранении).</p>';
     }
-    if(!root){
-      el.innerHTML=h+'<button class="btn small" type="button" data-dpick="1">Выбрать папку для документов</button></div>'
-        +'<p class="dx-n">Один раз выберите папку на компьютере (лучше отдельную, например «Клиенты»). Внутри неё программа сама создаст папку «'+esc(wantName(c.cn,m,row))+'» и положит туда файлы.</p>';
-      return;
+    if(st.length){
+      h+='<div class="dx-list dx-st">'+st.map(function(f,i){
+        return '<div class="dx-row"><span class="dx-fn">'+esc(f.name)+'</span><span class="dx-fs">'+sizeText(f.size)+'</span>'
+          +'<button class="btn small ghost" type="button" data-dunst="'+m+'" data-i="'+i+'" title="Убрать из списка">✕</button></div>';
+      }).join('')+'</div><p class="dx-n">Ждут сохранения: попадут в папку клиента после нажатия «Сохранить».</p>';
     }
-    if(perm!=='ok'){
-      el.innerHTML=h+'<button class="btn small" type="button" data-dperm="1">Разрешить доступ к папке «'+esc(root.name)+'»</button>'
-        +'<button class="btn small ghost" type="button" data-dpick="1">Выбрать другую папку</button></div>'
-        +'<p class="dx-n">После перезапуска браузера доступ к папке нужно подтвердить один раз.</p>';
-      return;
-    }
-    var k=keyOf(c.cn,m),e=cache[k];
-    if(!e){load(c.cn,m);e=cache[k]}
-    var want=wantName(c.cn,m,row);
-    h+='<button class="btn small" type="button" data-dadd="'+m+'">+ Добавить файлы</button></div>';
-    if(e&&e.st==='err'){
-      el.innerHTML=h+'<p class="dx-n dx-bad">'+esc(e.msg)+'</p><button class="btn small ghost" type="button" data-dpick="1">Выбрать папку заново</button>';
-      return;
-    }
-    if(!e||e.st==='load'){el.innerHTML=h+'<p class="dx-n">Загрузка списка файлов…</p>';return}
-    var folder=e.dir?e.dir:want;
-    h+='<div class="dx-f">'+(e.dir?'Папка: ':'Папка будет создана: ')+'<b>'+esc(folder)+'</b></div>';
-    if(!e.files.length){
-      el.innerHTML=h+'<p class="dx-n">Файлов пока нет. Перетащите файлы сюда или нажмите «Добавить файлы».</p>';
-      return;
-    }
-    h+='<div class="dx-list">'+e.files.map(function(f,i){
-      return '<div class="dx-row"><span class="dx-fn">'+esc(f.name)+'</span><span class="dx-fs">'+sizeText(f.size)+'</span>'
-        +'<button class="btn small ghost" type="button" data-dopen="'+m+'" data-i="'+i+'">Открыть</button></div>';
-    }).join('')+'</div><p class="dx-n">Можно перетащить сюда ещё файлы.</p>';
     el.innerHTML=h;
   }
   function paint(){
@@ -244,17 +339,19 @@
     if(b.hasAttribute('data-dpick')){chooseRoot();return}
     if(b.hasAttribute('data-dperm')){ensure();return}
     if(b.hasAttribute('data-dadd')){docM=Number(b.getAttribute('data-dadd'));$('docFile').click();return}
+    if(b.hasAttribute('data-dunst')){
+      var um=Number(b.getAttribute('data-dunst'));
+      (staged[um]||[]).splice(Number(b.getAttribute('data-i')),1);bar();paint();return;
+    }
     if(b.hasAttribute('data-dopen')){openFile(Number(b.getAttribute('data-dopen')),Number(b.getAttribute('data-i')));return}
     if(b.hasAttribute('data-ssave')){
-      var m=Number(b.getAttribute('data-ssave')),f=C.getPrevFile(m);
-      if(!f)return;
-      var x=/\.[A-Za-z0-9]{1,5}$/.exec(f.name||''),ext=x?x[0].toLowerCase():(/png/.test(f.type)?'.png':'.jpg');
-      saveFiles(m,[new File([f],'Паспорт'+ext,{type:f.type})]);
+      var m=Number(b.getAttribute('data-ssave')),sf=scanFile(m);
+      if(sf)handleAdd(m,[sf]);
     }
   });
   $('docFile').addEventListener('change',function(){
     var fs=Array.prototype.slice.call(this.files||[]);this.value='';
-    saveFiles(docM,fs);
+    handleAdd(docM,fs);
   });
   main.addEventListener('dragover',function(e){
     var d=e.target.closest&&e.target.closest('[data-docs]');
@@ -269,7 +366,7 @@
     var d=e.target.closest&&e.target.closest('[data-docs]');
     if(!d)return;
     e.preventDefault();d.classList.remove('dx-over');
-    saveFiles(Number(d.getAttribute('data-docs')),e.dataTransfer.files);
+    handleAdd(Number(d.getAttribute('data-docs')),e.dataTransfer.files);
   });
   var rb=$('docRoot');
   if(rb)rb.addEventListener('click',function(){if(root&&perm!=='ok')ensure();else chooseRoot()});
@@ -283,7 +380,10 @@
   window.DOCS={
     ok:SUP,
     paint:paint,
-    reset:function(){cache={}}
+    reset:function(){cache={};staged={};declined={}},
+    hasStaged:hasStaged,
+    clearStaged:function(){staged={};paint()},
+    afterSave:afterSave
   };
 
   /* ---------- запуск: вспоминаем выбранную папку ---------- */

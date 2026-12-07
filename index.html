@@ -363,6 +363,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .dx-fn{flex:1;min-width:0;overflow-wrap:anywhere}
 .dx-fs{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .scanprev .sph .btn{flex:none}
+.dx-st{border-style:dashed}
 </style>
 </head>
 <body data-mv="list">
@@ -452,6 +453,17 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
   </div>
 </div>
 
+<div class="modal" id="docAsk" role="alertdialog" aria-modal="true" aria-labelledby="daT" aria-describedby="daX" hidden>
+  <div class="mbox">
+    <h3 id="daT"></h3>
+    <p id="daX"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="daNo">Не сейчас</button>
+      <button class="btn" type="button" id="daYes">Создать папку</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="apConfirm" role="alertdialog" aria-modal="true" aria-labelledby="apCfT" aria-describedby="apCfX" hidden>
   <div class="mbox">
     <h3 id="apCfT"></h3>
@@ -465,9 +477,9 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=docs1"></script>
+<script src="app.js?v=docs2"></script>
 <script src="apps.js?v=edit22"></script>
 <script src="dict.js?v=dict1"></script>
-<script src="docs.js?v=docs1"></script>
+<script src="docs.js?v=docs2"></script>
 </body>
 </html>
