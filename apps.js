@@ -228,7 +228,9 @@
     var vr=visibleRows(),rows=vr.rows,cnt={};
     pruneOpen(rows);
     var cols=columns();
-    rows.forEach(function(r){cnt[r.cn]=(cnt[r.cn]||0)+1});
+    var mems={};
+    // семья = в деле несколько разных людей; две подачи одного человека семьёй не считаются
+    rows.forEach(function(r){(mems[r.cn]=mems[r.cn]||{})[r.mn]=1;cnt[r.cn]=Object.keys(mems[r.cn]).length});
     var urgent=rows.filter(function(r){return r.di&&r.di.cls==='crit'}).length;
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
