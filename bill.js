@@ -129,6 +129,9 @@
   };
   function svcColumns(){
     var its=secItems('services').filter(function(it){return showAll||usedItem(it)});
+    // «Нотариальные переводы» скрыты, пока ни у кого нет суммы (или не включена галочка «Все услуги»), как и пустые колонки услуг
+    var showNt=showAll||clients.some(function(c){return notaryTotal(c.id)!==0});
+    var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
       {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(c){return esc(nm(c))}}
@@ -136,18 +139,19 @@
     its.forEach(function(it,i){
       cols.push({id:'i'+it.id,h:it.name,c:'lft'+(it.qty_label?' qc':' ac'),f:function(c){return amtCell(c,it)},it:it});
       // «Нотариальные переводы» стоят после «Стоимости переводов» (как в Excel)
-      if(it.sort_order===4&&it.section==='services')cols.push({id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt});
+      if(showNt&&it.sort_order===4&&it.section==='services')cols.push(ntCol);
     });
-    if(!its.some(function(x){return x.sort_order===4}))cols.splice(2,0,{id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt});
+    if(showNt&&!its.some(function(x){return x.sort_order===4}))cols.splice(2,0,ntCol);
+    // порядок как в Excel: BS общая сумма, BT предоплата, BU остаток, BV дата, BW окончательный расчёт, BX дата, BY итог, затем доплаты
     cols.push(
-      {id:'tot',h:'Общая сумма\nуслуг, €',c:'lft ro tot',f:CALC.tot},
-      {id:'pre',g:1,h:'Предоплата, €',c:'lft',f:function(c){return pInp(c,'prepay',one(c.id,'prepay'))}},
+      {id:'tot',h:'Общая сумма\nуслуг в евро',c:'lft ro tot',f:CALC.tot},
+      {id:'pre',g:1,h:'Предоплата\nевро',c:'lft',f:function(c){return pInp(c,'prepay',one(c.id,'prepay'))}},
+      {id:'ap',h:'"+" Нам должны\nевро, "−" мы\nдолжны',c:'lft ro',f:CALC.ap},
       {id:'pred',g:1,h:'Дата\nпредоплаты',c:'dt',f:function(c){return dInp(c,'prepay',one(c.id,'prepay'))}},
-      {id:'ap',h:'Остаток после\nпредоплаты, €',c:'lft ro',f:CALC.ap},
-      {id:'fin',g:1,h:'Окончательный\nрасчёт, €',c:'lft',f:function(c){return pInp(c,'final',one(c.id,'final'))}},
-      {id:'find',g:1,h:'Дата окончат.\nрасчёта',c:'dt',f:function(c){return dInp(c,'final',one(c.id,'final'))}},
-      {id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines},
-      {id:'debt',h:'Итог, €\n«+» клиент должен,\n«−» мы должны',c:'lft ro',f:CALC.debt}
+      {id:'fin',g:1,h:'Окончательный\nрасчёт',c:'lft',f:function(c){return pInp(c,'final',one(c.id,'final'))}},
+      {id:'find',g:1,h:'Дата окончательного\nрасчёта',c:'dt',f:function(c){return dInp(c,'final',one(c.id,'final'))}},
+      {id:'debt',h:'Итог "+" Нам должны\nевро, "−" мы должны',c:'lft ro',f:CALC.debt},
+      {id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines}
     );
     return cols;
   }
