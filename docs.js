@@ -185,6 +185,59 @@
     }catch(err){toast(errMsg(err));load(c.cn,m)}
   }
 
+  /* ---------- переименование файла и открытие папки ---------- */
+  var renaming=null; // {m,i,val}
+  function startRename(m,i){
+    var c=ctx(),e=cache[keyOf(c.cn,m)];
+    if(!e||!e.files[i])return;
+    renaming={m:m,i:i,val:e.files[i].name};paint();
+    var inp=document.querySelector('.dx-in');
+    if(inp){
+      inp.focus();
+      var d=inp.value.lastIndexOf('.');inp.setSelectionRange(0,d>0?d:inp.value.length);
+    }
+  }
+  function stopRename(){renaming=null;paint()}
+  async function doRename(){
+    if(!renaming)return;
+    var inp=document.querySelector('.dx-in'),m=renaming.m,i=renaming.i;
+    var c=ctx(),e=cache[keyOf(c.cn,m)];
+    if(!e||!e.handle||!e.files[i]){stopRename();return}
+    var old=e.files[i].name,v=inp?inp.value:renaming.val;
+    var oi=old.lastIndexOf('.'),oext=oi>0?old.slice(oi):'';
+    var nn=fileName(v);
+    if(oext&&nn.lastIndexOf('.')<=0)nn+=oext;
+    if(nn===old){stopRename();return}
+    if(!(await nameFree(e.handle,nn))){toast('Файл с таким именем уже есть в папке');return}
+    try{
+      var fh=await e.handle.getFileHandle(old),done=false;
+      if(typeof fh.move==='function'){
+        try{await fh.move(nn);done=true}catch(err){done=false}
+      }
+      if(!done){ // браузер не умеет переименовывать на месте: копия под новым именем, затем удаление старого
+        var f=await fh.getFile();
+        var nf=await e.handle.getFileHandle(nn,{create:true});
+        var w=await nf.createWritable();await w.write(f);await w.close();
+        await e.handle.removeEntry(old);
+      }
+      renaming=null;
+      toast('Файл переименован');
+      await load(c.cn,m);
+    }catch(err){toast(errMsg(err))}
+  }
+  async function openFolder(m){
+    var c=ctx(),e=cache[keyOf(c.cn,m)];
+    if(!e||!e.handle)return;
+    if(typeof window.showOpenFilePicker!=='function'){toast('Браузер не умеет открывать папку');return}
+    try{
+      var hs=await window.showOpenFilePicker({startIn:e.handle,multiple:false});
+      var f=await hs[0].getFile(),url=URL.createObjectURL(f);
+      var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url)},120000);
+    }catch(err){if(!err||err.name!=='AbortError')toast(errMsg(err))}
+  }
+
   /* ---------- предложение создать папку, файлы «в ожидании» ---------- */
   var scanDone=[];    // сканы с экрана, которые уже сохранены или от которых отказались
   function pendingScan(m){var f=C.getPrevFile(m);return f&&scanDone.indexOf(f)<0?f:null}
@@ -198,8 +251,8 @@
   function scanTitle(m){return C.getPrevKind&&C.getPrevKind(m)==='tie'?'TIE':'Паспорт'}
   function scanFile(m){
     var f=pendingScan(m);if(!f)return null;
-    var x=/\.[A-Za-z0-9]{1,5}$/.exec(f.name||''),ext=x?x[0].toLowerCase():(/png/.test(f.type)?'.png':'.jpg');
-    var nf=new File([f],scanTitle(m)+ext,{type:f.type});nf._src=f;
+    var nm=f.name||('скан'+(/png/.test(f.type)?'.png':'.jpg'));
+    var nf=new File([f],nm,{type:f.type});nf._src=f;
     return nf;
   }
   function scanStaged(m){return (staged[m]||[]).some(function(f){return !!f._src})}
@@ -309,6 +362,7 @@
       return;
     }
     h+='<button class="btn small" type="button" data-dadd="'+m+'">+ Добавить файлы</button>';
+    if(row&&root&&perm==='ok'&&e&&e.st==='ok'&&e.dir)h+='<button class="btn small ghost" type="button" data-dfold="'+m+'" title="Откроется окно системы с содержимым папки клиента">Открыть папку</button>';
     if(!root)h+='<button class="btn small ghost" type="button" data-dpick="1">Выбрать папку для документов</button>';
     else if(perm!=='ok')h+='<button class="btn small ghost" type="button" data-dperm="1">Разрешить доступ к папке «'+esc(root.name)+'»</button>';
     h+='</div>';
@@ -325,7 +379,12 @@
         h+='<div class="dx-f">'+(e.dir?'Папка: ':'Папка ещё не создана. Будет создана: ')+'<b>'+esc(e.dir?e.dir:want)+'</b></div>';
         if(e.files.length){
           h+='<div class="dx-list">'+e.files.map(function(f,i){
+            if(renaming&&renaming.m===m&&renaming.i===i){
+              return '<div class="dx-row"><input class="inl dx-in" data-dri="1" value="'+esc(renaming.val)+'" autocomplete="off" spellcheck="false">'
+                +'<button class="btn small" type="button" data-drok="1">Сохранить</button><button class="btn small ghost" type="button" data-drno="1">Отмена</button></div>';
+            }
             return '<div class="dx-row"><span class="dx-fn">'+esc(f.name)+'</span><span class="dx-fs">'+sizeText(f.size)+'</span>'
+              +'<button class="btn small ghost" type="button" data-dren="'+m+'" data-i="'+i+'">Переименовать</button>'
               +'<button class="btn small ghost" type="button" data-dopen="'+m+'" data-i="'+i+'">Открыть</button></div>';
           }).join('')+'</div>';
         }else if(!st.length){
@@ -344,6 +403,7 @@
     el.innerHTML=h;
   }
   function paint(){
+    var cur=document.querySelector('.dx-in');if(cur&&renaming)renaming.val=cur.value;
     Array.prototype.forEach.call(document.querySelectorAll('[data-docs]'),function(el){
       renderOne(el,Number(el.getAttribute('data-docs')));
     });
@@ -367,11 +427,20 @@
       var um=Number(b.getAttribute('data-dunst'));
       (staged[um]||[]).splice(Number(b.getAttribute('data-i')),1);bar();paint();return;
     }
+    if(b.hasAttribute('data-dren')){startRename(Number(b.getAttribute('data-dren')),Number(b.getAttribute('data-i')));return}
+    if(b.hasAttribute('data-drok')){doRename();return}
+    if(b.hasAttribute('data-drno')){stopRename();return}
+    if(b.hasAttribute('data-dfold')){openFolder(Number(b.getAttribute('data-dfold')));return}
     if(b.hasAttribute('data-dopen')){openFile(Number(b.getAttribute('data-dopen')),Number(b.getAttribute('data-i')));return}
     if(b.hasAttribute('data-ssave')){
       var m=Number(b.getAttribute('data-ssave')),sf=scanFile(m);
       if(sf)handleAdd(m,[sf]);
     }
+  });
+  main.addEventListener('keydown',function(e){
+    if(!e.target.classList||!e.target.classList.contains('dx-in'))return;
+    if(e.key==='Enter'){e.preventDefault();doRename()}
+    if(e.key==='Escape'){e.preventDefault();stopRename()}
   });
   $('docFile').addEventListener('change',function(){
     var fs=Array.prototype.slice.call(this.files||[]);this.value='';
@@ -404,7 +473,7 @@
   window.DOCS={
     ok:SUP,
     paint:paint,
-    reset:function(){cache={};staged={};declined={};scanDone=[]},
+    reset:function(){cache={};staged={};declined={};scanDone=[];renaming=null},
     hasStaged:hasStaged,
     clearStaged:function(){staged={};pendingScans().forEach(function(m){scanDone.push(pendingScan(m))});paint()},
     afterSave:afterSave
