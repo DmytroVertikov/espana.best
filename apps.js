@@ -65,9 +65,11 @@
   function analyse(a,today){
     var st=stageOf(a),due=null,di=null,prio,sub;
     if(st.wait){due=reqDue(st.wait);if(due)di=dueInfo(due,today)}
-    if(st.done){prio=2;sub=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0}
-    else if(due){prio=0;sub=utcOf(due.date)/864e5}
-    else{prio=1;sub=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9}
+    // порядок: 0 просроченные, 1 ждут ответа на дозапрос (по сроку), 2 поданные (по дате подачи), 3 ещё не поданные, 4 завершённые
+    if(st.done){prio=4;sub=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0}
+    else if(st.wait){if(due){prio=di.left<0?0:1;sub=utcOf(due.date)/864e5}else{prio=1;sub=1e9}}
+    else if(st.cls==='mute'){prio=3;sub=0}
+    else{prio=2;sub=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9}
     var c=a.clients||{};
     return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c),reqs:sortReqs(a)};
   }
