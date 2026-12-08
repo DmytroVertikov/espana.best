@@ -731,12 +731,13 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
-  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',dict:'tabDict'};
+  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',med:'medPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',med:'tabMed',dict:'tabDict'};
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
     if((t==='svc'||t==='not')&&window.BILL&&BILL.isDirty())return 'Сначала сохраните или отмените изменения таблицы';
     if(t==='com'&&window.COMM&&COMM.isDirty())return 'Сначала сохраните или отмените изменения комиссий';
+    if(t==='med'&&window.MED&&MED.isDirty())return 'Сначала сохраните или отмените изменения выплат';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
     return '';
   }
@@ -759,6 +760,7 @@
       if(t==='svc'&&window.BILL)BILL.show('services');
       if(t==='not'&&window.BILL)BILL.show('notary');
       if(t==='com'&&window.COMM)COMM.show();
+      if(t==='med'&&window.MED)MED.show();
     }
   }
   function resetTabs(){
@@ -767,6 +769,7 @@
     if(window.DICT)DICT.reset();
     if(window.BILL)BILL.reset();
     if(window.COMM)COMM.reset();
+    if(window.MED)MED.reset();
     tab='data';document.body.setAttribute('data-tab','data');
     Object.keys(TABPANE).forEach(function(k){
       $(TABPANE[k]).hidden=k!=='data';
@@ -779,6 +782,7 @@
   $('tabSvc').addEventListener('click',function(){setTab('svc')});
   $('tabNot').addEventListener('click',function(){setTab('not')});
   $('tabCom').addEventListener('click',function(){setTab('com')});
+  $('tabMed').addEventListener('click',function(){setTab('med')});
   $('tabDict').addEventListener('click',function(){setTab('dict')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода

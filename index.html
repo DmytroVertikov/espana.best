@@ -489,6 +489,15 @@ body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmunit{border:0;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;padding:2px 7px;min-width:26px}
 button.cmunit{cursor:pointer}
 .cmrate.fix .cmunit{background:var(--warn-soft);color:var(--warn)}
+/* Вкладка «Комиссии посредникам» (остальное оформление общее с «Комиссиями») */
+body[data-tab="med"] .body{grid-template-columns:minmax(0,1fr)}
+body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
+.cmchip span.debt{color:var(--crit)}
+.aptbl .mdmd select{min-width:185px}
+.aptbl td.mdph{white-space:nowrap}
+.aptbl .mdpc input{min-width:44px}
+.mdadd{display:flex;gap:8px;align-items:center}
+.mdadd .inl{width:260px}
 </style>
 </head>
 <body data-mv="list">
@@ -511,6 +520,7 @@ button.cmunit{cursor:pointer}
       <button class="tab" role="tab" aria-selected="false" id="tabSvc" type="button">Услуги</button>
       <button class="tab" role="tab" aria-selected="false" id="tabNot" type="button">Нотариальные переводы</button>
       <button class="tab" role="tab" aria-selected="false" id="tabCom" type="button" hidden>Комиссии</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabMed" type="button" hidden>Комиссии посредникам</button>
       <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
     </div>
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
@@ -553,6 +563,7 @@ button.cmunit{cursor:pointer}
       <section class="pane" id="svcPane" aria-label="Услуги" hidden></section>
       <section class="pane" id="notPane" aria-label="Нотариальные переводы" hidden></section>
       <section class="pane" id="comPane" aria-label="Комиссии" hidden></section>
+      <section class="pane" id="medPane" aria-label="Комиссии посредникам" hidden></section>
       <section class="pane dictpane" id="dictPane" aria-label="Справочник" hidden>
         <div id="dictBody"></div>
         <div class="savebar dictbar" id="dictBar" role="region" aria-label="Сохранение справочника" hidden>
@@ -608,11 +619,12 @@ button.cmunit{cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=com1"></script>
+<script src="app.js?v=med1"></script>
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=bill21"></script>
 <script src="commissions.js?v=com1"></script>
+<script src="mediators.js?v=med1"></script>
 </body>
 </html>
