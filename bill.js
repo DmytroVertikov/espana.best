@@ -18,7 +18,9 @@
   var $=function(id){return document.getElementById(id)};
 
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
-  var cur='services',query='',showAll=false;
+  var cur='services',query='',sel={},fq='';
+  try{sel=JSON.parse(localStorage.getItem('bill_sel')||'{}')||{}}catch(_){sel={}}
+  function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel))}catch(_){}}
   var orig=null,seq=0,tmpItem=0,saving=false;
   function pkey(p){return p.id!=null?String(p.id):p._k}
 
@@ -90,7 +92,6 @@
 
   /* ---------- вывод ---------- */
   function nm(c){return ((c.first_name||'')+' '+(c.last_name||'')).trim()}
-  function usedItem(it){return clients.some(function(c){var a=am(c.id,it.id);return a&&((+a.amount||0)!==0||(+a.qty||0)!==0)})}
   function rowsOf(){
     var q=query.trim().toUpperCase();
     return clients.filter(function(c){return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
@@ -128,9 +129,9 @@
     debt:function(c){return total(c.id)||paidSum(c.id)?dText(debt(c.id)):''}
   };
   function svcColumns(){
-    var its=secItems('services').filter(function(){return showAll});
+    var its=secItems('services').filter(function(it){return sel[it.id]});
     // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
-    var showNt=showAll;
+    var showNt=!!sel.nt;
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
@@ -155,7 +156,7 @@
     );
     cols.pop();
     // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Показать колонки услуг»)
-    var showEx=showAll||clients.some(function(c){return payOf(c.id,'extra').length>0});
+    var showEx=!!sel.ex||clients.some(function(c){return payOf(c.id,'extra').length>0});
     if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
     return cols;
   }
@@ -296,6 +297,7 @@
     chain=chain.then(function(){
       Object.keys(idMap).forEach(function(t){
         items.forEach(function(i){if(i.id===+t)i.id=idMap[t]});
+        if(sel[t]){sel[idMap[t]]=true;delete sel[t];saveSel()}
         Object.keys(amounts).forEach(function(c){if(amounts[c][t]){amounts[c][idMap[t]]=amounts[c][t];amounts[c][idMap[t]].item_id=idMap[t];delete amounts[c][t]}});
       });
     });
@@ -405,7 +407,7 @@
   function colAdd(sec){
     var mx=secItems(sec).reduce(function(m,i){return Math.max(m,i.sort_order)},0);
     items.push({id:--tmpItem,section:sec,code:null,name:'Новая колонка',price:null,qty_label:null,sort_order:mx+1});
-    showAll=true;syncChecks();render();updateBar();
+    sel[items[items.length-1].id]=true;saveSel();render();renderFilter();updateBar();
     var l=document.querySelectorAll('#'+paneRefs(sec).tbl+' [data-hf="name"]');
     if(l.length){var e=l[l.length-1];e.focus();e.select();e.scrollIntoView({block:'nearest',inline:'end'})}
   }
@@ -419,12 +421,48 @@
   }
 
   /* ---------- панели и события ---------- */
-  function syncChecks(){['svcAll'].forEach(function(id){var e=$(id);if(e)e.checked=showAll})}
+  /* ---------- фильтр «какие услуги показывать» ---------- */
+  function filterEntries(){
+    var e=secItems('services').map(function(it){
+      var n=clients.filter(function(c){var a=am(c.id,it.id);return a&&((+a.amount||0)!==0||(+a.qty||0)!==0)}).length;
+      return {k:String(it.id),name:it.name,code:it.code,n:n};
+    });
+    e.push({k:'nt',name:'Нотариальные переводы (сумма)',n:clients.filter(function(c){return notaryTotal(c.id)!==0}).length});
+    e.push({k:'ex',name:'Доплаты и возвраты',n:clients.filter(function(c){return payOf(c.id,'extra').length>0}).length});
+    return e;
+  }
+  function filterCount(){return filterEntries().filter(function(e){return sel[e.k]}).length}
+  function renderFilter(){
+    var btn=$('svcFilterBtn'),pop=$('svcFilter');if(!btn||!pop)return;
+    var all=filterEntries(),q=fq.trim().toLowerCase();
+    var list=all.filter(function(e){return !q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0});
+    btn.textContent='Услуги: '+all.filter(function(e){return sel[e.k]}).length+' из '+all.length+' ▾';
+    var h='<input class="inl" type="search" id="svcFilterQ" placeholder="Найти услугу" autocomplete="off" value="'+esc(fq)+'">'
+      +'<div class="fltact"><button type="button" class="btn small ghost" data-fa="used">С суммами</button><button type="button" class="btn small ghost" data-fa="all">Все'+(q?' найденные':'')+'</button><button type="button" class="btn small ghost" data-fa="none">Снять'+(q?' найденные':' все')+'</button></div>'
+      +'<div class="fltlist">';
+    list.forEach(function(e){
+      h+='<label class="fltrow"><input type="checkbox" data-fk="'+esc(e.k)+'"'+(sel[e.k]?' checked':'')+'><span class="fn">'+esc(e.name)+(e.code?' <i>'+esc(e.code)+'</i>':'')+'</span><span class="fc">'+(e.n||'')+'</span></label>';
+    });
+    if(!list.length)h+='<div class="hint">Ничего не найдено</div>';
+    pop.innerHTML=h+'</div>';
+    var inp=$('svcFilterQ');
+    inp.addEventListener('input',function(){fq=this.value;var p=this.selectionStart;renderFilter();var n=$('svcFilterQ');n.focus();try{n.setSelectionRange(p,p)}catch(_){}});
+  }
+  function filterAct(a){
+    var q=fq.trim().toLowerCase(),all=filterEntries();
+    all.forEach(function(e){
+      var hit=!q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0;
+      if(a==='used'){if(e.n>0)sel[e.k]=true;else delete sel[e.k]}
+      else if(hit){if(a==='all')sel[e.k]=true;else delete sel[e.k]}
+    });
+    saveSel();renderFilter();render();
+  }
+  function closeFilter(){var p=$('svcFilter');if(p)p.hidden=true}
   function build(sec){
     var R=paneRefs(sec),svc=sec==='services',p=$(R.pane);
     p.innerHTML='<div class="apbar">'
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
-      +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Показать колонки услуг</label>':'')
+      +(svc?'<span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
       +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
@@ -433,7 +471,13 @@
     $(svc?'svcBarCancel':'notBarCancel').addEventListener('click',cancelAll);
     var tbl=$(R.tbl);
     $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
-    if(svc)$('svcAll').addEventListener('change',function(){showAll=this.checked;render()});
+    if(svc){
+      $('svcFilterBtn').addEventListener('click',function(e){e.stopPropagation();var p=$('svcFilter');p.hidden=!p.hidden;if(!p.hidden){renderFilter();$('svcFilterQ').focus()}});
+      $('svcFilter').addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('[data-fa]');if(b)filterAct(b.getAttribute('data-fa'))});
+      $('svcFilter').addEventListener('change',function(e){var k=e.target.getAttribute('data-fk');if(k==null)return;if(e.target.checked)sel[k]=true;else delete sel[k];saveSel();renderFilter();render()});
+      document.addEventListener('click',closeFilter);
+      document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFilter()});
+    }
     tbl.addEventListener('input',function(e){
       var el=e.target;
       if(el.getAttribute('data-pf')==='paid_on'){var v=maskDate(el.value);if(v!==el.value)el.value=v}
@@ -463,7 +507,7 @@
       cur=sec;query='';
       ['svcQ','notQ'].forEach(function(id){var e=$(id);if(e)e.value=''});
       var go=function(){
-        syncChecks();render();
+        renderFilter();render();
       };
       // свежие данные при каждом открытии вкладки
       return load0().then(go);
