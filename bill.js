@@ -18,9 +18,10 @@
   var $=function(id){return document.getElementById(id)};
 
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
-  var cur='services',query='',sel={},fq='';
+  var cur='services',query='',sel={},fq='',allOn=false;
   try{sel=JSON.parse(localStorage.getItem('bill_sel')||'{}')||{}}catch(_){sel={}}
-  function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel))}catch(_){}}
+  try{allOn=localStorage.getItem('bill_all')==='1'}catch(_){}
+  function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel));localStorage.setItem('bill_all',allOn?'1':'0')}catch(_){}}
   var orig=null,seq=0,tmpItem=0,saving=false;
   function pkey(p){return p.id!=null?String(p.id):p._k}
 
@@ -129,9 +130,9 @@
     debt:function(c){return total(c.id)||paidSum(c.id)?dText(debt(c.id)):''}
   };
   function svcColumns(){
-    var its=secItems('services').filter(function(it){return sel[it.id]});
+    var its=secItems('services').filter(function(it){return allOn||sel[it.id]});
     // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
-    var showNt=!!sel.nt;
+    var showNt=allOn||!!sel.nt;
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
@@ -156,7 +157,7 @@
     );
     cols.pop();
     // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Показать колонки услуг»)
-    var showEx=!!sel.ex||clients.some(function(c){return payOf(c.id,'extra').length>0});
+    var showEx=allOn||!!sel.ex||clients.some(function(c){return payOf(c.id,'extra').length>0});
     if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
     return cols;
   }
@@ -436,7 +437,8 @@
     var btn=$('svcFilterBtn'),pop=$('svcFilter');if(!btn||!pop)return;
     var all=filterEntries(),q=fq.trim().toLowerCase();
     var list=all.filter(function(e){return !q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0});
-    btn.textContent='Услуги: '+all.filter(function(e){return sel[e.k]}).length+' из '+all.length+' ▾';
+    btn.textContent='Услуги: '+(allOn?'все':all.filter(function(e){return sel[e.k]}).length+' из '+all.length)+' ▾';
+    var ac=$('svcAll');if(ac)ac.checked=allOn;
     var h='<input class="inl" type="search" id="svcFilterQ" placeholder="Найти услугу" autocomplete="off" value="'+esc(fq)+'">'
       +'<div class="fltact"><button type="button" class="btn small ghost" data-fa="used">С суммами</button><button type="button" class="btn small ghost" data-fa="all">Все'+(q?' найденные':'')+'</button><button type="button" class="btn small ghost" data-fa="none">Снять'+(q?' найденные':' все')+'</button></div>'
       +'<div class="fltlist">';
@@ -462,7 +464,7 @@
     var R=paneRefs(sec),svc=sec==='services',p=$(R.pane);
     p.innerHTML='<div class="apbar">'
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
-      +(svc?'<span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span>':'')
+      +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Показать все услуги</label><span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
       +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
@@ -472,6 +474,7 @@
     var tbl=$(R.tbl);
     $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
     if(svc){
+      $('svcAll').addEventListener('change',function(){allOn=this.checked;saveSel();renderFilter();render()});
       $('svcFilterBtn').addEventListener('click',function(e){e.stopPropagation();var p=$('svcFilter');p.hidden=!p.hidden;if(!p.hidden){renderFilter();$('svcFilterQ').focus()}});
       $('svcFilter').addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('[data-fa]');if(b)filterAct(b.getAttribute('data-fa'))});
       $('svcFilter').addEventListener('change',function(e){var k=e.target.getAttribute('data-fk');if(k==null)return;if(e.target.checked)sel[k]=true;else delete sel[k];saveSel();renderFilter();render()});
