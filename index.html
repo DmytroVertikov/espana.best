@@ -407,7 +407,8 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 .owe{color:var(--accent);font-weight:600}
 /* шапка колонок как в Excel: название, код, цена */
 .aptbl thead th{border-right:1px solid var(--line)}
-.aptbl thead th:last-child{border-right:0}
+.aptbl thead th.hadd{border-right:0}
+.aptbl thead tr.hr1 th:last-child,.aptbl thead tr.hr2 th:last-child,.aptbl thead tr.hr3 th:last-child{border-right:1px solid var(--line)}
 .aptbl thead th.hc{padding:2px 4px;vertical-align:top;text-align:left}
 .aptbl th .ce.hd{background:transparent;border:1px solid transparent;font:inherit;font-weight:600;color:inherit;margin:0;width:100%;min-width:64px;padding:2px 4px;box-sizing:border-box;resize:none;overflow:hidden;display:block;overflow-wrap:normal;word-break:normal;hyphens:manual}
 .aptbl th .ce.hd.sm{font-weight:500;min-width:56px}
@@ -550,6 +551,6 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill9"></script>
+<script src="bill.js?v=bill10"></script>
 </body>
 </html>
