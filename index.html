@@ -430,6 +430,12 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 .fltrow:hover{background:var(--bg)}
 .fltrow .fn{flex:1;min-width:0}.fltrow .fn i{font-style:normal;color:var(--muted);font-size:12px;margin-left:4px}
 .fltrow .fc{color:var(--muted);font-size:12px;min-width:20px;text-align:right}
+.aptbl th .hdrag{position:absolute;left:2px;top:3px;cursor:grab;color:var(--muted);font-size:12px;line-height:1;letter-spacing:-2px;padding:2px 3px;user-select:none;z-index:1}
+.aptbl th .hdrag:active{cursor:grabbing}
+.aptbl th.hc .ce.hd.nm{padding-left:16px}
+.aptbl th.dragging{opacity:.45}
+.aptbl th.dropL{box-shadow:inset 3px 0 0 var(--accent)}
+.aptbl th.dropR{box-shadow:inset -3px 0 0 var(--accent)}
 </style>
 </head>
 <body data-mv="list">
@@ -551,6 +557,6 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill11"></script>
+<script src="bill.js?v=bill12"></script>
 </body>
 </html>

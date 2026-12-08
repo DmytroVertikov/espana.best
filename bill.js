@@ -38,7 +38,7 @@
     var n=Number(s);
     return isNaN(n)?{err:1}:{v:n};
   }
-  function secItems(sec){return items.filter(function(i){return i.section===sec})}
+  function secItems(sec){return items.filter(function(i){return i.section===sec}).sort(function(a,b){return a.sort_order-b.sort_order})}
   function am(cid,iid){return (amounts[cid]||{})[iid]||null}
   function isAuto(cid,it){var a=am(cid,it.id);return !!(a&&a.amount==null&&a.qty!=null&&it.qty_label&&it.price!=null)}
   // сумма по позиции: вручную введённая, иначе кол-во × цена
@@ -133,6 +133,7 @@
     var its=secItems('services').filter(function(it){return allOn||sel[it.id]});
     // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
     var showNt=allOn||!!sel.nt;
+    var ntAfter=its.filter(function(x){return /^Стоимость переводов/i.test(x.name)})[0]||null;
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
@@ -141,9 +142,9 @@
     its.forEach(function(it,i){
       cols.push({id:'i'+it.id,h:it.name,c:'lft'+(it.qty_label?' qc':' ac'),f:function(c){return amtCell(c,it)},it:it});
       // «Нотариальные переводы» стоят после «Стоимости переводов» (как в Excel)
-      if(showNt&&it.sort_order===4&&it.section==='services')cols.push(ntCol);
+      if(showNt&&it===ntAfter)cols.push(ntCol);
     });
-    if(showNt&&!its.some(function(x){return x.sort_order===4}))cols.splice(2,0,ntCol);
+    if(showNt&&!ntAfter)cols.splice(2,0,ntCol);
     // порядок как в Excel: BS общая сумма, BT предоплата, BU остаток, BV дата, BW окончательный расчёт, BX дата, BY итог, затем доплаты
     cols.push(
       {id:'tot',h:'Общая сумма\nуслуг в евро',c:'lft ro tot',f:CALC.tot},
@@ -215,11 +216,11 @@
           return;
         }
         var it=c.it,cell;
-        if(r===0)cell=hInp(it,'name',it.name,'nm','Название')+(isAdmin?'<button type="button" class="hdel" data-hdel="'+it.id+'" title="Удалить колонку" aria-label="Удалить колонку">×</button>':'');
+        if(r===0)cell=(isAdmin?'<span class="hdrag" draggable="true" data-drag="'+it.id+'" title="Перетащите, чтобы переставить колонку" aria-label="Переставить колонку">⋮⋮</span>':'')+hInp(it,'name',it.name,'nm','Название')+(isAdmin?'<button type="button" class="hdel" data-hdel="'+it.id+'" title="Удалить колонку" aria-label="Удалить колонку">×</button>':'');
         else if(r===1)cell=hInp(it,'code',it.code,'sm','Код');
         else if(r===2)cell=hInp(it,'price',it.price==null?'':numStr(it.price),'sm','Цена');
         else cell=it.qty_label||isAdmin?hInp(it,'qty_label',it.qty_label,'sm','Подпись количества'):'';
-        h+='<th class="'+(c.c||'')+' hc">'+cell+'</th>';
+        h+='<th class="'+(c.c||'')+' hc" data-hid="'+it.id+'">'+cell+'</th>';
       });
       if(r===0&&isAdmin)h+='<th class="hadd" rowspan="'+n+'"><button type="button" class="btn small" data-hadd="'+sec+'">+ Колонка</button></th>';
       h+='</tr>';
@@ -405,6 +406,47 @@
     it[f]=v;
     render();updateBar();
   }
+  var dragId=null;
+  function clearDrop(tbl){Array.prototype.forEach.call(tbl.querySelectorAll('th.dropL,th.dropR,th.dragging'),function(t){t.classList.remove('dropL','dropR','dragging')})}
+  function moveCol(fromId,toId,after){
+    var list=secItems(cur),from=list.filter(function(i){return i.id===fromId})[0];
+    if(!from||fromId===toId)return;
+    list=list.filter(function(i){return i!==from});
+    var ti=-1;list.forEach(function(i,k){if(i.id===toId)ti=k});
+    if(ti<0)return;
+    list.splice(ti+(after?1:0),0,from);
+    list.forEach(function(i,k){i.sort_order=k+1});
+    render();updateBar();
+  }
+  function setupDrag(tbl){
+    var wrap=tbl.parentNode;
+    tbl.addEventListener('dragstart',function(e){
+      var h=e.target.closest&&e.target.closest('[data-drag]');if(!h||!isAdmin){return}
+      dragId=+h.getAttribute('data-drag');
+      try{e.dataTransfer.setData('text/plain',String(dragId));e.dataTransfer.effectAllowed='move'}catch(_){}
+      Array.prototype.forEach.call(tbl.querySelectorAll('th[data-hid="'+dragId+'"]'),function(t){t.classList.add('dragging')});
+    });
+    tbl.addEventListener('dragover',function(e){
+      if(dragId==null)return;
+      var th=e.target.closest&&e.target.closest('th[data-hid]');
+      var r=wrap.getBoundingClientRect();
+      if(e.clientX>r.right-60)wrap.scrollLeft+=18;else if(e.clientX<r.left+60)wrap.scrollLeft-=18;
+      if(!th)return;
+      var id=+th.getAttribute('data-hid');if(id===dragId)return;
+      e.preventDefault();
+      var b=th.getBoundingClientRect(),after=e.clientX>b.left+b.width/2;
+      Array.prototype.forEach.call(tbl.querySelectorAll('th.dropL,th.dropR'),function(t){t.classList.remove('dropL','dropR')});
+      Array.prototype.forEach.call(tbl.querySelectorAll('th[data-hid="'+id+'"]'),function(t){t.classList.add(after?'dropR':'dropL')});
+    });
+    tbl.addEventListener('drop',function(e){
+      if(dragId==null)return;
+      var th=e.target.closest&&e.target.closest('th[data-hid]');if(!th)return;
+      e.preventDefault();
+      var after=th.classList.contains('dropR'),from=dragId;dragId=null;
+      moveCol(from,+th.getAttribute('data-hid'),after);
+    });
+    tbl.addEventListener('dragend',function(){dragId=null;clearDrop(tbl)});
+  }
   function colAdd(sec){
     var mx=secItems(sec).reduce(function(m,i){return Math.max(m,i.sort_order)},0);
     items.push({id:--tmpItem,section:sec,code:null,name:'Новая колонка',price:null,qty_label:null,sort_order:mx+1});
@@ -472,6 +514,7 @@
     $(svc?'svcBarSave':'notBarSave').addEventListener('click',saveAll);
     $(svc?'svcBarCancel':'notBarCancel').addEventListener('click',cancelAll);
     var tbl=$(R.tbl);
+    setupDrag(tbl);
     $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
     if(svc){
       $('svcAll').addEventListener('change',function(){allOn=this.checked;saveSel();renderFilter();render()});
