@@ -150,6 +150,8 @@
     if(a!==document.activeElement){a.value=numStr(due(r));a.classList.toggle('auto',isAuto(r))}
     var cl=t.querySelector('input[data-f="client_name"]');
     if(cl!==document.activeElement)cl.value=r.client_name||'';
+    var no=t.querySelector('input[data-f="case_no"]');
+    if(no!==document.activeElement&&!no.classList.contains('bad'))no.value=fullNo(r);
     renderSummary();updateBar();
   }
 
@@ -199,6 +201,14 @@
     if(f==='case_no'&&v!=null){
       var c=clients.filter(function(x){return x.case_no===v&&x.member_no===r.member_no})[0];
       if(c)r.client_name=((c.first_name||'')+' '+(c.last_name||'')).trim();
+    }
+    // номер клиента зависит от того, кто выбран в поле «Клиент»; имени нет в базе — номер пустой
+    if(f==='client_name'){
+      var nm=String(v||'').toUpperCase(),found=clients.filter(function(x){return ((x.first_name||'')+' '+(x.last_name||'')).trim().toUpperCase()===nm});
+      // у тёзок оставляем уже указанный номер, если он подходит
+      var hit=found.filter(function(x){return x.case_no===r.case_no&&x.member_no===r.member_no})[0]||found[0];
+      r.case_no=hit?hit.case_no:null;r.member_no=hit?hit.member_no:0;
+      if(found.length>1)toast('Клиентов с таким именем несколько, проверьте номер');
     }
     refresh(r);
   }
