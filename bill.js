@@ -173,6 +173,12 @@
     // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Показать колонки услуг»)
     var showEx=allOn||!!sel.ex||clients.some(function(c){return payOf(c.id,'extra').length>0});
     if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
+    return withLink(cols);
+  }
+  // колонка-ссылка «открыть клиента с семьёй»: пока клиенты не выбраны; после выбора скрывается
+  function withLink(cols){
+    if(Object.keys(csel).length)return cols;
+    cols.splice(2,0,{id:'lnk',h:'',c:'lnk',f:function(c){return '<button type="button" class="lnkb" data-open="'+esc(c.case_no)+'" title="Показать услуги этого клиента и его семьи" aria-label="Показать услуги клиента">↗</button>'}});
     return cols;
   }
   function notColumns(){
@@ -183,7 +189,7 @@
     ];
     secItems('notary').forEach(function(it){cols.push({id:'i'+it.id,h:it.name,c:'lft ac',f:function(c){return amtCell(c,it)},it:it})});
     cols.push({id:'note',h:'Примечание',c:'cmt',f:function(c){return '<textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1">'+esc(notes[c.id]||'')+'</textarea>'}});
-    return cols;
+    return withLink(cols);
   }
   function paneRefs(sec){return sec==='services'?{pane:'svcPane',tbl:'svcTbl',sum:'svcSum'}:{pane:'notPane',tbl:'notTbl',sum:'notSum'}}
   function summary(sec,rows){
@@ -604,7 +610,11 @@
     tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
     tbl.addEventListener('click',function(e){
       var t=e.target.closest('button');if(!t)return;
-      if(t.hasAttribute('data-hadd'))colAdd(t.getAttribute('data-hadd'));
+      if(t.hasAttribute('data-open')){
+        csel={};csel[t.getAttribute('data-open')]=true;cq='';
+        closeFilter();syncCli();renderFilter();render();tbl.parentNode.scrollTop=0;
+      }
+      else if(t.hasAttribute('data-hadd'))colAdd(t.getAttribute('data-hadd'));
       else if(t.hasAttribute('data-hdel'))colDel(+t.getAttribute('data-hdel'));
       else if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
       else if(t.hasAttribute('data-delpay'))delPay(+t.getAttribute('data-c'),t.getAttribute('data-delpay'));
