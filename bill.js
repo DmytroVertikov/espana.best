@@ -541,7 +541,7 @@
     var pop=$(pfx+'Cli');if(!pop)return;
     syncCli();
     var list=cliShown();
-    var h='<div class="fltact"><button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cq.trim()?' найденных':' всех')+'</button><button type="button" class="btn small ghost" data-ca="clear">Показать всех</button></div>'
+    var h='<div class="fltact"><button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cq.trim()?' найденных':' всех')+'</button><button type="button" class="btn small ghost" data-ca="clear">Снять выбор</button></div>'
       +'<div class="hint" style="margin:0 0 6px">Выбор одного члена семьи выбирает всю семью. У выбранных автоматически показываются услуги с суммами.</div><div class="fltlist">';
     list.forEach(function(c){
       h+='<label class="fltrow'+(c.member_no>0?' fam':'')+'"><input type="checkbox" data-cc="'+c.case_no+'"'+(csel[c.case_no]?' checked':'')+'><span class="fn"><i class="cn">'+c.case_no+'.'+c.member_no+'</i> '+esc(nm(c))+'</span></label>';
