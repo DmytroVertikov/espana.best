@@ -18,7 +18,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
-  var cur='services',query='',sel={},fq='',allOn=false,csel={},cq='';
+  var cur='services',sel={},fq='',allOn=false,csel={},cq='';
   try{sel=JSON.parse(localStorage.getItem('bill_sel')||'{}')||{}}catch(_){sel={}}
   try{allOn=localStorage.getItem('bill_all')==='1'}catch(_){}
   function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel));localStorage.setItem('bill_all',allOn?'1':'0')}catch(_){}}
@@ -94,11 +94,10 @@
   /* ---------- вывод ---------- */
   function nm(c){return ((c.first_name||'')+' '+(c.last_name||'')).trim()}
   function rowsOf(){
-    var q=query.trim().toUpperCase(),any=Object.keys(csel).length>0;
-    return clients.filter(function(c){
-      if(any&&!csel[c.case_no])return false;
-      return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0;
-    });
+    // выбраны клиенты галочками: показываем их семьи; иначе строка поиска фильтрует таблицу на лету
+    if(Object.keys(csel).length)return clients.filter(function(c){return csel[c.case_no]});
+    var q=cq.trim().toUpperCase();
+    return clients.filter(function(c){return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
   }
   function amtCell(c,it){
     var a=am(c.id,it.id)||{},auto=isAuto(c.id,it);
@@ -132,10 +131,21 @@
     ap:function(c){var v=afterPre(c.id);return one(c.id,'prepay')?dText(v):''},
     debt:function(c){return total(c.id)||paidSum(c.id)?dText(debt(c.id)):''}
   };
+  // у выбранных клиентов автоматически показываем услуги, по которым есть суммы
+  function autoKeys(){
+    var o={};if(!Object.keys(csel).length)return o;
+    var rows=clients.filter(function(c){return csel[c.case_no]});
+    secItems('services').forEach(function(it){
+      if(rows.some(function(c){var a=am(c.id,it.id);return a&&((+a.amount||0)!==0||(+a.qty||0)!==0)}))o[it.id]=1;
+    });
+    if(rows.some(function(c){return notaryTotal(c.id)!==0}))o.nt=1;
+    return o;
+  }
   function svcColumns(){
-    var its=secItems('services').filter(function(it){return allOn||sel[it.id]});
+    var auto=autoKeys();
+    var its=secItems('services').filter(function(it){return allOn||sel[it.id]||auto[it.id]});
     // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
-    var showNt=allOn||!!sel.nt;
+    var showNt=allOn||!!sel.nt||!!auto.nt;
     var ntAfter=its.filter(function(x){return /^Стоимость переводов/i.test(x.name)})[0]||null;
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
@@ -482,13 +492,14 @@
     var btn=$('svcFilterBtn'),pop=$('svcFilter');if(!btn||!pop)return;
     var all=filterEntries(),q=fq.trim().toLowerCase();
     var list=all.filter(function(e){return !q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0});
-    btn.textContent='Услуги: '+(allOn?'все':all.filter(function(e){return sel[e.k]}).length+' из '+all.length)+' ▾';
+    var auto=autoKeys();
+    btn.textContent='Услуги: '+(allOn?'все':all.filter(function(e){return sel[e.k]||auto[e.k]}).length+' из '+all.length)+' ▾';
     var ac=$('svcAll');if(ac)ac.checked=allOn;
     var h='<input class="inl" type="search" id="svcFilterQ" placeholder="Найти услугу" autocomplete="off" value="'+esc(fq)+'">'
       +'<div class="fltact"><button type="button" class="btn small ghost" data-fa="used">С суммами</button><button type="button" class="btn small ghost" data-fa="all">Все'+(q?' найденные':'')+'</button><button type="button" class="btn small ghost" data-fa="none">Снять'+(q?' найденные':' все')+'</button></div>'
       +'<div class="fltlist">';
     list.forEach(function(e){
-      h+='<label class="fltrow"><input type="checkbox" data-fk="'+esc(e.k)+'"'+(sel[e.k]?' checked':'')+'><span class="fn">'+esc(e.name)+(e.code?' <i>'+esc(e.code)+'</i>':'')+'</span><span class="fc">'+(e.n||'')+'</span></label>';
+      h+='<label class="fltrow"><input type="checkbox" data-fk="'+esc(e.k)+'"'+(sel[e.k]?' checked':'')+'><span class="fn">'+esc(e.name)+(e.code?' <i>'+esc(e.code)+'</i>':'')+(auto[e.k]&&!sel[e.k]&&!allOn?' <i>· у выбранных клиентов</i>':'')+'</span><span class="fc">'+(e.n||'')+'</span></label>';
     });
     if(!list.length)h+='<div class="hint">Ничего не найдено</div>';
     pop.innerHTML=h+'</div>';
@@ -516,41 +527,51 @@
     // показываем семью целиком, если совпал хотя бы один её член
     return clients.filter(function(c){return cases[c.case_no]});
   }
+  function syncCli(){
+    var n=clients.filter(function(c){return csel[c.case_no]}).length;
+    ['svc','not'].forEach(function(p){
+      var i=$(p+'CliQ');if(!i)return;
+      if(i.value!==cq)i.value=cq;
+      i.placeholder=n?'Выбрано клиентов: '+n+' (нажмите, чтобы изменить)':'Клиенты: имя, фамилия, номер';
+      i.classList.toggle('has',n>0);
+    });
+    return n;
+  }
   function renderClientFilter(pfx){
-    var btn=$(pfx+'CliBtn'),pop=$(pfx+'Cli');if(!btn||!pop)return;
-    var chosen=clients.filter(function(c){return csel[c.case_no]}).length,list=cliShown();
-    btn.textContent='Клиенты: '+(chosen?'выбрано '+chosen:'все')+' ▾';
-    var h='<input class="inl" type="search" id="'+pfx+'CliQ" placeholder="Номер, имя или фамилия" autocomplete="off" value="'+esc(cq)+'">'
-      +'<div class="fltact"><button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cq.trim()?' найденных':' всех')+'</button><button type="button" class="btn small ghost" data-ca="clear">Показать всех</button></div>'
-      +'<div class="hint" style="margin:0 0 6px">Выбор одного члена семьи выбирает всю семью.</div><div class="fltlist">';
+    var pop=$(pfx+'Cli');if(!pop)return;
+    syncCli();
+    var list=cliShown();
+    var h='<div class="fltact"><button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cq.trim()?' найденных':' всех')+'</button><button type="button" class="btn small ghost" data-ca="clear">Показать всех</button></div>'
+      +'<div class="hint" style="margin:0 0 6px">Выбор одного члена семьи выбирает всю семью. У выбранных автоматически показываются услуги с суммами.</div><div class="fltlist">';
     list.forEach(function(c){
       h+='<label class="fltrow'+(c.member_no>0?' fam':'')+'"><input type="checkbox" data-cc="'+c.case_no+'"'+(csel[c.case_no]?' checked':'')+'><span class="fn"><i class="cn">'+c.case_no+'.'+c.member_no+'</i> '+esc(nm(c))+'</span></label>';
     });
     if(!list.length)h+='<div class="hint">Никого не найдено</div>';
     pop.innerHTML=h+'</div>';
-    $(pfx+'CliQ').addEventListener('input',function(){cq=this.value;var p=this.selectionStart;renderClientFilter(pfx);var n=$(pfx+'CliQ');n.focus();try{n.setSelectionRange(p,p)}catch(_){}});
   }
+  function openCli(pfx){closeFilter();$(pfx+'Cli').hidden=false;renderClientFilter(pfx)}
   function setupClientFilter(pfx){
-    var btn=$(pfx+'CliBtn'),pop=$(pfx+'Cli');
-    btn.addEventListener('click',function(e){e.stopPropagation();var was=pop.hidden;closeFilter();pop.hidden=!was;if(was){renderClientFilter(pfx);$(pfx+'CliQ').focus()}});
+    var inp=$(pfx+'CliQ'),pop=$(pfx+'Cli');
+    inp.addEventListener('click',function(e){e.stopPropagation();if(pop.hidden)openCli(pfx)});
+    inp.addEventListener('focus',function(){if(pop.hidden)openCli(pfx)});
+    inp.addEventListener('input',function(){cq=this.value;if(pop.hidden)openCli(pfx);else renderClientFilter(pfx);render()});
     pop.addEventListener('click',function(e){
       e.stopPropagation();
       var b=e.target.closest('[data-ca]');if(!b)return;
-      if(b.getAttribute('data-ca')==='clear')csel={};
+      if(b.getAttribute('data-ca')==='clear'){csel={};cq=''}
       else cliShown().forEach(function(c){csel[c.case_no]=true});
-      renderClientFilter(pfx);render();
+      renderClientFilter(pfx);renderFilter();render();
     });
     pop.addEventListener('change',function(e){
       var k=e.target.getAttribute('data-cc');if(k==null)return;
       if(e.target.checked)csel[k]=true;else delete csel[k];
-      renderClientFilter(pfx);render();
+      renderClientFilter(pfx);renderFilter();render();
     });
   }
   function build(sec){
     var R=paneRefs(sec),svc=sec==='services',p=$(R.pane);
     p.innerHTML='<div class="apbar">'
-      +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
-      +'<span class="fltwrap"><button class="btn small ghost" type="button" id="'+(svc?'svc':'not')+'CliBtn" aria-haspopup="true">Клиенты: все ▾</button><div class="fltpop" id="'+(svc?'svc':'not')+'Cli" hidden></div></span>'
+      +'<span class="fltwrap clifld"><input class="inl apq" type="search" id="'+(svc?'svc':'not')+'CliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="'+(svc?'svc':'not')+'Cli" hidden></div></span>'
       +(svc?'<span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span><label class="chk2"><input type="checkbox" id="svcAll"> Показать все услуги</label>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
@@ -561,7 +582,6 @@
     var tbl=$(R.tbl);
     setupDrag(tbl);
     setupClientFilter(svc?'svc':'not');
-    $(svc?'svcQ':'notQ').addEventListener('input',function(){query=this.value;render()});
     if(svc){
       $('svcAll').addEventListener('change',function(){allOn=this.checked;saveSel();renderFilter();render()});
       $('svcFilterBtn').addEventListener('click',function(e){e.stopPropagation();var p=$('svcFilter'),was=p.hidden;closeFilter();p.hidden=!was;if(was){renderFilter();$('svcFilterQ').focus()}});
@@ -595,10 +615,9 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.BILL={
     show:function(sec){
-      cur=sec;query='';
-      ['svcQ','notQ'].forEach(function(id){var e=$(id);if(e)e.value=''});
+      cur=sec;cq='';
       var go=function(){
-        renderFilter();renderClientFilter('svc');renderClientFilter('not');render();
+        renderFilter();syncCli();render();
       };
       // свежие данные при каждом открытии вкладки
       return load0().then(go);
