@@ -170,7 +170,7 @@
       ['cmrt',rateCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
       ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
-      ['cmad',inp(r,'address',r.address,'','aria-label="Адрес объекта"')],
+      ['cmad','<textarea class="ce" rows="2" data-k="'+key(r)+'" data-f="address" aria-label="Адрес объекта">'+esc(r.address||'')+'</textarea>'],
       ['cmbs',baseCell(r)],
       ['cmres ro',resCell(r)],
       ['cmiv',inp(r,'invoice_no',r.invoice_no,'','aria-label="Номер фактуры"')],
@@ -278,7 +278,7 @@
     }else if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){
       if(!v)v=null;else{v=ruToIso(v);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
     }else if(f==='company_id')v=v?+v:null;
-    else v=v||null;
+    else v=v.replace(/\s*\n\s*/g,' ')||null;
     el.classList.remove('bad');
     r[f]=v;
     if(f==='company_id'||f==='product')applyRate(r);
@@ -336,7 +336,7 @@
     p.addEventListener('change',function(e){
       if(e.target.hasAttribute('data-f')||e.target.hasAttribute('data-comp')||e.target.hasAttribute('data-rc'))change(e.target);
     });
-    p.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
+    p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
       if(b.id==='cmAddComp')addCompany();
