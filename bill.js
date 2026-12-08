@@ -178,7 +178,7 @@
   // колонка-ссылка «открыть клиента с семьёй»: пока клиенты не выбраны; после выбора скрывается
   function withLink(cols){
     if(Object.keys(csel).length)return cols;
-    cols.splice(2,0,{id:'lnk',h:'',c:'lnk',f:function(c){return '<button type="button" class="lnkb" data-open="'+esc(c.case_no)+'" title="Показать услуги этого клиента и его семьи" aria-label="Показать услуги клиента">↗</button>'}});
+    cols.splice(2,0,{id:'lnk',h:'',c:'lnk',f:function(c){return '<button type="button" class="lnkb" data-open="'+esc(c.case_no)+'" title="Показать услуги этого клиента и его семьи" aria-label="Показать услуги клиента">Показать услуги клиента</button>'}});
     return cols;
   }
   function notColumns(){
@@ -540,6 +540,7 @@
       if(i.value!==cq)i.value=cq;
       i.placeholder=n?'Выбрано клиентов: '+n+' (нажмите, чтобы изменить)':'Клиенты: имя, фамилия, номер';
       i.classList.toggle('has',n>0);
+      var bk=$(p+'Back');if(bk)bk.hidden=!n;
     });
     return n;
   }
@@ -578,6 +579,7 @@
     var R=paneRefs(sec),svc=sec==='services',p=$(R.pane);
     p.innerHTML='<div class="apbar">'
       +'<span class="fltwrap clifld"><input class="inl apq" type="search" id="'+(svc?'svc':'not')+'CliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="'+(svc?'svc':'not')+'Cli" hidden></div></span>'
+      +'<button type="button" class="btn small backb" id="'+(svc?'svc':'not')+'Back" hidden>← Все клиенты</button>'
       +(svc?'<span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span><label class="chk2"><input type="checkbox" id="svcAll"> Показать все услуги</label>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
@@ -588,6 +590,7 @@
     var tbl=$(R.tbl);
     setupDrag(tbl);
     setupClientFilter(svc?'svc':'not');
+    $(svc?'svcBack':'notBack').addEventListener('click',function(){csel={};cq='';closeFilter();syncCli();renderFilter();render();tbl.parentNode.scrollTop=0});
     if(svc){
       $('svcAll').addEventListener('change',function(){allOn=this.checked;saveSel();renderFilter();render()});
       $('svcFilterBtn').addEventListener('click',function(e){e.stopPropagation();var p=$('svcFilter'),was=p.hidden;closeFilter();p.hidden=!was;if(was){renderFilter();$('svcFilterQ').focus()}});
