@@ -169,7 +169,7 @@
       ['cmpr',selProd(r)],
       ['cmrt',rateCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
-      ['cmcl',inp(r,'client_name',r.client_name,'','list="cmClients" aria-label="Клиент"')],
+      ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
       ['cmad',inp(r,'address',r.address,'','aria-label="Адрес объекта"')],
       ['cmbs',baseCell(r)],
       ['cmres ro',resCell(r)],
@@ -194,7 +194,6 @@
   }
   function render(){
     renderCompanyFilter();
-    $('cmClients').innerHTML=clients.map(function(c){return '<option value="'+esc(((c.first_name||'')+' '+(c.last_name||'')).trim())+'">'+c.case_no+'.'+c.member_no+'</option>'}).join('');
     renderTable();renderSummary();renderRates();updateBar();
   }
   // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
@@ -318,7 +317,6 @@
       +'<div class="cmchips" id="cmChips"></div>'
       +'<div class="cmrates" id="cmRates" hidden></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'
-      +'<datalist id="cmClients"></datalist>'
       +'<div class="savebar" id="cmBar" role="region" aria-label="Сохранение комиссий" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
     $('cmNew').addEventListener('click',addRow);
@@ -330,6 +328,7 @@
     $('cmSave').addEventListener('click',saveAll);
     $('cmCancel').addEventListener('click',function(){load().then(function(){render();toast('Изменения отменены')})});
     var p=$('comPane');
+    CLIENTPICK.attach(p,function(){return clients});
     p.addEventListener('input',function(e){
       var f=e.target.getAttribute('data-f');
       if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}

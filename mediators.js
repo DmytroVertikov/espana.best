@@ -115,7 +115,7 @@
       ['mdmd',selMed(r)],
       ['mdph',phoneCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
-      ['cmcl',inp(r,'client_name',r.client_name,'','list="mdClients" aria-label="Клиент"')],
+      ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
       ['cmbs',inp(r,'base',numStr(r.base),'mn','inputmode="decimal" aria-label="Сумма для расчёта"')],
       ['mdpc',inp(r,'pct',numStr(r.pct),'mn','inputmode="decimal" aria-label="Процент"')],
       ['cmbs mdam',amountInp(r)],
@@ -133,7 +133,6 @@
     var list=rows.filter(function(r){return matches(r)});
     $('mdMed').innerHTML='<option value="">Все посредники</option>'+meds.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>'}).join('');
     $('mdMed').value=flt.med;
-    $('mdClients').innerHTML=clients.map(function(c){return '<option value="'+esc(((c.first_name||'')+' '+(c.last_name||'')).trim())+'">'+c.case_no+'.'+c.member_no+'</option>'}).join('');
     var wrap=$('mdTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
     $('mdTbl').innerHTML='<thead><tr>'+HEAD.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Выплат пока нет.')+'</td></tr>')+'</tbody>';
@@ -232,7 +231,6 @@
       +'<div class="cmchips" id="mdChips"></div>'
       +'<div class="cmrates" id="mdList" hidden></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="mdTbl"></table></div>'
-      +'<datalist id="mdClients"></datalist>'
       +'<div class="savebar" id="mdBar" role="region" aria-label="Сохранение выплат посредникам" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="mdCancel">Отмена</button><button class="btn" type="button" id="mdSave">Сохранить</button></div>';
     $('mdNew').addEventListener('click',addRow);
@@ -243,6 +241,7 @@
     $('mdSave').addEventListener('click',saveAll);
     $('mdCancel').addEventListener('click',function(){load().then(function(){render();toast('Изменения отменены')})});
     var p=$('medPane');
+    CLIENTPICK.attach(p,function(){return clients});
     p.addEventListener('input',function(e){
       if(e.target.getAttribute('data-f')==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
