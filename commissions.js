@@ -33,6 +33,8 @@
   var ST={new:['Счёт не выставлен','warn'],wait:['Ждём оплату','info'],paid:['Оплачено','ok']};
   function money(v){return v==null?'':(+v).toLocaleString('ru-RU',{maximumFractionDigits:2})}
   function numStr(v){return v==null?'':String(+v)}
+  // полный номер клиента, как на других вкладках: номер дела.номер человека в семье
+  function fullNo(r){return r.case_no==null?'':r.case_no+'.'+(r.member_no||0)}
   function parseNum(s){
     s=String(s==null?'':s).replace(/[\s€%]/g,'').replace(',','.');
     if(s==='')return {v:null};
@@ -61,7 +63,7 @@
   }
 
   /* ---------- черновик: в базу правки уходят по кнопке «Сохранить» ---------- */
-  var COLS=['deal_date','company_id','product','case_no','client_name','address','base','rate_type','rate','invoice_no','invoiced_on','paid_on'];
+  var COLS=['deal_date','company_id','product','case_no','member_no','client_name','address','base','rate_type','rate','invoice_no','invoiced_on','paid_on'];
   function key(r){return r.id!=null?String(r.id):r._k}
   function pick(r){var o={};COLS.forEach(function(k){o[k]=r[k]==null?null:r[k]});return o}
   function snap(){
@@ -117,7 +119,7 @@
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
-    return [r.client_name,r.case_no,r.address,r.invoice_no].join(' ').toUpperCase().indexOf(q)>=0;
+    return [r.client_name,fullNo(r),r.address,r.invoice_no].join(' ').toUpperCase().indexOf(q)>=0;
   }
   function total(list){return r2(list.reduce(function(s,r){return s+(commission(r)||0)},0))}
   function renderSummary(){
@@ -165,7 +167,7 @@
       ['cmno',selNo(r)],
       ['cmpr',selProd(r)],
       ['cmrt',rateCell(r)],
-      ['cmcn',inp(r,'case_no',r.case_no,'','inputmode="numeric" aria-label="Номер клиента"')],
+      ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
       ['cmcl',inp(r,'client_name',r.client_name,'','list="cmClients" aria-label="Клиент"')],
       ['cmad',inp(r,'address',r.address,'','aria-label="Адрес объекта"')],
       ['cmbs',baseCell(r)],
@@ -258,9 +260,13 @@
     }
     var r=row(el.getAttribute('data-k')),f=el.getAttribute('data-f');if(!r||!f)return;
     var v=el.value.trim();
-    if(f==='base'||f==='rate'||f==='case_no'){
+    if(f==='case_no'){
+      var no=/^(\d{1,6})(?:[.,](\d{1,3}))?$/.exec(v);
+      if(v&&!no){el.classList.add('bad');toast('Номер клиента: например 195 или 195.1');return}
+      v=no?+no[1]:null;r.member_no=no&&no[2]?+no[2]:0;el.value=no?v+'.'+r.member_no:'';
+    }else if(f==='base'||f==='rate'){
       var m=parseNum(v);
-      if(m.err||(f==='case_no'&&m.v!=null&&m.v!==Math.floor(m.v))){el.classList.add('bad');toast('Введите число');return}
+      if(m.err){el.classList.add('bad');toast('Введите число');return}
       v=m.v;el.value=numStr(v);
     }else if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){
       if(!v)v=null;else{v=ruToIso(v);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
@@ -270,14 +276,14 @@
     r[f]=v;
     if(f==='company_id'||f==='product')applyRate(r);
     if(f==='case_no'&&v!=null){
-      var c=clients.filter(function(x){return x.case_no===v})[0];
+      var c=clients.filter(function(x){return x.case_no===v&&x.member_no===r.member_no})[0];
       if(c)r.client_name=((c.first_name||'')+' '+(c.last_name||'')).trim();
     }
     refresh(r);
   }
   function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
   function addRow(){
-    var r={id:null,_k:'n'+(++seq),deal_date:today(),company_id:flt.company?+flt.company:null,product:null,case_no:null,client_name:null,address:null,base:null,rate_type:'pct',rate:null,invoice_no:null,invoiced_on:null,paid_on:null};
+    var r={id:null,_k:'n'+(++seq),deal_date:today(),company_id:flt.company?+flt.company:null,product:null,case_no:null,member_no:0,client_name:null,address:null,base:null,rate_type:'pct',rate:null,invoice_no:null,invoiced_on:null,paid_on:null};
     applyRate(r);rows.push(r);render();
     var t=$('cmTbl').querySelector('tr.row[data-k="'+r._k+'"]');
     if(t){t.scrollIntoView({block:'nearest'});t.querySelector('select[data-f="company_id"]').focus()}
