@@ -551,7 +551,7 @@
     p.innerHTML='<div class="apbar">'
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
       +'<span class="fltwrap"><button class="btn small ghost" type="button" id="'+(svc?'svc':'not')+'CliBtn" aria-haspopup="true">Клиенты: все ▾</button><div class="fltpop" id="'+(svc?'svc':'not')+'Cli" hidden></div></span>'
-      +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Показать все услуги</label><span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span>':'')
+      +(svc?'<span class="fltwrap"><button class="btn small ghost" type="button" id="svcFilterBtn" aria-haspopup="true">Услуги ▾</button><div class="fltpop" id="svcFilter" hidden></div></span><label class="chk2"><input type="checkbox" id="svcAll"> Показать все услуги</label>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
       +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
