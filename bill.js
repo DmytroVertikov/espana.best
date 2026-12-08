@@ -216,7 +216,7 @@
           return;
         }
         var it=c.it,cell;
-        if(r===0)cell=(isAdmin?'<span class="hdrag" draggable="true" data-drag="'+it.id+'" title="Перетащите, чтобы переставить колонку" aria-label="Переставить колонку">⋮⋮</span>':'')+hInp(it,'name',it.name,'nm','Название')+(isAdmin?'<button type="button" class="hdel" data-hdel="'+it.id+'" title="Удалить колонку" aria-label="Удалить колонку">×</button>':'');
+        if(r===0)cell=(isAdmin?'<span class="hdrag" draggable="true" data-drag="'+it.id+'" title="Перетащите, чтобы переставить колонку" aria-label="Переставить колонку">⋯⋯</span>':'')+hInp(it,'name',it.name,'nm','Название')+(isAdmin?'<button type="button" class="hdel" data-hdel="'+it.id+'" title="Удалить колонку" aria-label="Удалить колонку">×</button>':'');
         else if(r===1)cell=hInp(it,'code',it.code,'sm','Код');
         else if(r===2)cell=hInp(it,'price',it.price==null?'':numStr(it.price),'sm','Цена');
         else cell=it.qty_label||isAdmin?hInp(it,'qty_label',it.qty_label,'sm','Подпись количества'):'';
