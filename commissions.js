@@ -139,6 +139,7 @@
     return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>';
   }
   function dinp(r,f,label){return inp(r,f,r[f]?isoToRu(r[f]):'','dt','inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="'+label+'"')}
+  function coText(r){var c=comp(r.company_id);return c?esc(compLabel(c)):''}
   function selCo(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания"><option value=""></option>'
       +byName().map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join('')+'</select>';
@@ -165,7 +166,7 @@
   function tr(r){
     var cells=[
       ['dt',dinp(r,'deal_date','Дата')],
-      ['cmco',selCo(r)],
+      ['cmco','<span class="selw"><span class="selt">'+coText(r)+'</span>'+selCo(r)+'</span>'],
       ['cmno',cNo(r)],
       ['cmpr','<span class="selw"><span class="selt">'+prodText(r)+'</span>'+selProd(r)+'</span>'],
       ['cmrt',rateCell(r)],
@@ -200,6 +201,7 @@
   // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
   function refresh(r){
     var t=$('cmTbl').querySelector('tr.row[data-k="'+key(r)+'"]');if(!t)return;
+    t.querySelector('.cmco .selt').innerHTML=coText(r);
     t.querySelector('.cmno').innerHTML=cNo(r);
     t.querySelector('.cmres').innerHTML=resCell(r);
     t.querySelector('.cmpr .selt').innerHTML=prodText(r);
