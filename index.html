@@ -460,6 +460,35 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 .aptbl th .hlink{display:block;padding:2px 4px;font-weight:600;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:normal}
 .aptbl th .hlink:hover{text-decoration:none}
 .aptbl th.nth{vertical-align:top}
+
+/* Вкладка «Комиссии» */
+body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
+body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
+.cmsel{width:auto}
+.cmchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;flex:none}
+.cmchip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap;font-size:13.5px}
+.cmchip span{font-size:12px;color:var(--muted)}
+.cmchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.cmrates{flex:none;max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 12px 12px;margin-bottom:10px}
+.cmrates p{margin:0 0 8px}
+.cmrates .aptbl{margin-bottom:8px}
+.cmrates .aptbl th{position:static}
+.aptbl .cmco{min-width:90px}
+.cmtbl .ce.dt{width:100px}
+.cmtbl th,.cmtbl td{padding-left:6px;padding-right:6px}
+.aptbl .cmno select{width:52px}
+.aptbl .cmpr select{min-width:158px}
+.aptbl .cmcn input{width:62px}
+.aptbl .cmcl input{min-width:128px}
+.aptbl .cmad input{min-width:110px}
+.aptbl .cmbs input{min-width:68px}
+.aptbl .cmiv input{min-width:70px}
+.aptbl td.cmst{min-width:92px}
+.cmrate{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.aptbl td .cmrate .ce.rt{width:52px;margin:0;text-align:right;border-color:var(--line2)}
+.cmunit{border:0;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;padding:2px 7px;min-width:26px}
+button.cmunit{cursor:pointer}
+.cmrate.fix .cmunit{background:var(--warn-soft);color:var(--warn)}
 </style>
 </head>
 <body data-mv="list">
@@ -481,6 +510,7 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
       <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
       <button class="tab" role="tab" aria-selected="false" id="tabSvc" type="button">Услуги</button>
       <button class="tab" role="tab" aria-selected="false" id="tabNot" type="button">Нотариальные переводы</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabCom" type="button" hidden>Комиссии</button>
       <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
     </div>
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
@@ -522,6 +552,7 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
       </section>
       <section class="pane" id="svcPane" aria-label="Услуги" hidden></section>
       <section class="pane" id="notPane" aria-label="Нотариальные переводы" hidden></section>
+      <section class="pane" id="comPane" aria-label="Комиссии" hidden></section>
       <section class="pane dictpane" id="dictPane" aria-label="Справочник" hidden>
         <div id="dictBody"></div>
         <div class="savebar dictbar" id="dictBar" role="region" aria-label="Сохранение справочника" hidden>
@@ -577,10 +608,11 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=bill2"></script>
+<script src="app.js?v=com1"></script>
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=bill21"></script>
+<script src="commissions.js?v=com1"></script>
 </body>
 </html>

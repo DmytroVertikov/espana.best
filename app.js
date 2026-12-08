@@ -731,11 +731,12 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
-  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',dict:'tabDict'};
+  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',dict:'tabDict'};
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
     if((t==='svc'||t==='not')&&window.BILL&&BILL.isDirty())return 'Сначала сохраните или отмените изменения таблицы';
+    if(t==='com'&&window.COMM&&COMM.isDirty())return 'Сначала сохраните или отмените изменения комиссий';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
     return '';
   }
@@ -757,6 +758,7 @@
       if(t==='dict'&&window.DICT)DICT.show();
       if(t==='svc'&&window.BILL)BILL.show('services');
       if(t==='not'&&window.BILL)BILL.show('notary');
+      if(t==='com'&&window.COMM)COMM.show();
     }
   }
   function resetTabs(){
@@ -764,6 +766,7 @@
     if(window.APPS)APPS.reset();
     if(window.DICT)DICT.reset();
     if(window.BILL)BILL.reset();
+    if(window.COMM)COMM.reset();
     tab='data';document.body.setAttribute('data-tab','data');
     Object.keys(TABPANE).forEach(function(k){
       $(TABPANE[k]).hidden=k!=='data';
@@ -775,6 +778,7 @@
   $('tabApps').addEventListener('click',function(){setTab('apps')});
   $('tabSvc').addEventListener('click',function(){setTab('svc')});
   $('tabNot').addEventListener('click',function(){setTab('not')});
+  $('tabCom').addEventListener('click',function(){setTab('com')});
   $('tabDict').addEventListener('click',function(){setTab('dict')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода
