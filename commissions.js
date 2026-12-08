@@ -41,7 +41,8 @@
     var n=Number(s);return isFinite(n)?{v:n}:{err:1};
   }
   function comp(id){return comps.filter(function(c){return c.id===id})[0]||null}
-  function compLabel(c){return '№'+c.number+(c.name?' · '+c.name:'')}
+  function compLabel(c){return c.name||'Без названия (№'+c.number+')'}
+  function byName(){return comps.slice().sort(function(a,b){return compLabel(a).localeCompare(compLabel(b),'ru',{numeric:true})})}
   function rateOf(cid,prod){return rates[cid+':'+prod]||null}
   function ratesOf(cid){return Object.keys(PROD).filter(function(p){return rateOf(cid,p)})}
 
@@ -127,7 +128,7 @@
     function by(s){return total(list.filter(function(r){return status(r)===s}))}
     $('cmSum').innerHTML='Наша комиссия: <b>'+money(total(list))+' €</b> · оплачено: <b>'+money(by('paid'))+' €</b> · ждём оплату: <b>'+money(by('wait'))+' €</b> · счёт не выставлен: <b class="crit">'+money(by('new'))+' €</b>';
     var base=rows.filter(function(r){return matches(r,true)});
-    $('cmChips').innerHTML=comps.map(function(c){
+    $('cmChips').innerHTML=byName().map(function(c){
       var l=base.filter(function(r){return r.company_id===c.id});
       var rt=ratesOf(c.id).map(function(p){var x=rateOf(c.id,p);return x.rate_type==='fix'?money(x.rate)+' € фикс.':money(x.rate)+' %'});
       return '<button type="button" class="cmchip" data-chip="'+c.id+'" aria-pressed="'+(flt.company===String(c.id))+'">'
@@ -138,15 +139,15 @@
     return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>';
   }
   function dinp(r,f,label){return inp(r,f,r[f]?isoToRu(r[f]):'','dt','inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="'+label+'"')}
-  function selNo(r){
-    return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Номер компании"><option value=""></option>'
-      +comps.map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+c.number+'</option>'}).join('')+'</select>';
+  function selCo(r){
+    return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания"><option value=""></option>'
+      +byName().map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join('')+'</select>';
   }
   function selProd(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="product" aria-label="Услуга"><option value=""></option>'
       +GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(r.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join('')+'</select>';
   }
-  function cName(r){var c=comp(r.company_id);return c?(c.name?esc(c.name):'<span class="hint">без названия</span>'):''}
+  function cNo(r){var c=comp(r.company_id);return c?String(c.number):''}
   function rateCell(r){
     var fix=r.rate_type==='fix';
     return '<span class="cmrate'+(fix?' fix':'')+'">'+inp(r,'rate',numStr(r.rate),'rt','inputmode="decimal" aria-label="Ставка"')
@@ -163,8 +164,8 @@
   function tr(r){
     var cells=[
       ['dt',dinp(r,'deal_date','Дата')],
-      ['cmco',cName(r)],
-      ['cmno',selNo(r)],
+      ['cmco',selCo(r)],
+      ['cmno',cNo(r)],
       ['cmpr',selProd(r)],
       ['cmrt',rateCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
@@ -180,21 +181,26 @@
     ];
     return '<tr class="row" data-k="'+key(r)+'">'+cells.map(function(c){return '<td class="'+c[0]+'">'+c[1]+'</td>'}).join('')+'</tr>';
   }
-  function render(){
-    var list=rows.filter(function(r){return matches(r)});
-    $('cmCompany').innerHTML='<option value="">Все компании</option>'+comps.map(function(c){return '<option value="'+c.id+'">'+esc(compLabel(c))+'</option>'}).join('');
+  function renderCompanyFilter(){
+    $('cmCompany').innerHTML='<option value="">Все компании</option>'+byName().map(function(c){return '<option value="'+c.id+'">'+esc(compLabel(c))+'</option>'}).join('');
     $('cmCompany').value=flt.company;
-    $('cmClients').innerHTML=clients.map(function(c){return '<option value="'+esc(((c.first_name||'')+' '+(c.last_name||'')).trim())+'">'+c.case_no+'.'+c.member_no+'</option>'}).join('');
+  }
+  function renderTable(){
+    var list=rows.filter(function(r){return matches(r)});
     var wrap=$('cmTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
     $('cmTbl').innerHTML='<thead><tr>'+HEAD.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Комиссий пока нет.')+'</td></tr>')+'</tbody>';
     wrap.scrollTop=st;wrap.scrollLeft=sl;
-    renderSummary();renderRates();updateBar();
+  }
+  function render(){
+    renderCompanyFilter();
+    $('cmClients').innerHTML=clients.map(function(c){return '<option value="'+esc(((c.first_name||'')+' '+(c.last_name||'')).trim())+'">'+c.case_no+'.'+c.member_no+'</option>'}).join('');
+    renderTable();renderSummary();renderRates();updateBar();
   }
   // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
   function refresh(r){
     var t=$('cmTbl').querySelector('tr.row[data-k="'+key(r)+'"]');if(!t)return;
-    t.querySelector('.cmco').innerHTML=cName(r);
+    t.querySelector('.cmno').innerHTML=cNo(r);
     t.querySelector('.cmres').innerHTML=resCell(r);
     t.querySelector('.cmst').innerHTML=stCell(r);
     var rt=t.querySelector('input[data-f="rate"]');
@@ -247,8 +253,7 @@
   function change(el){
     if(el.hasAttribute('data-comp')){
       comp(+el.getAttribute('data-comp')).name=el.value.trim()||null;
-      renderSummary();updateBar();
-      rows.forEach(function(r){var t=$('cmTbl').querySelector('tr.row[data-k="'+key(r)+'"] .cmco');if(t)t.innerHTML=cName(r)});
+      renderSummary();renderCompanyFilter();renderTable();updateBar();
       return;
     }
     if(el.hasAttribute('data-rc')){
