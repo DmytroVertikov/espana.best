@@ -151,8 +151,12 @@
       {id:'fin',g:1,h:'Окончательный\nрасчёт',c:'lft',f:function(c){return pInp(c,'final',one(c.id,'final'))}},
       {id:'find',g:1,h:'Дата окончательного\nрасчёта',c:'dt',f:function(c){return dInp(c,'final',one(c.id,'final'))}},
       {id:'debt',h:'Итог "+" Нам должны\nевро, "−" мы должны',c:'lft ro',f:CALC.debt},
-      {id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines}
+      {id:'debt_end',skip:1}
     );
+    cols.pop();
+    // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Все услуги»)
+    var showEx=showAll||clients.some(function(c){return payOf(c.id,'extra').length>0});
+    if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
     return cols;
   }
   function notColumns(){
