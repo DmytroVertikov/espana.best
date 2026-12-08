@@ -128,9 +128,9 @@
     debt:function(c){return total(c.id)||paidSum(c.id)?dText(debt(c.id)):''}
   };
   function svcColumns(){
-    var its=secItems('services').filter(function(it){return showAll||usedItem(it)});
-    // «Нотариальные переводы» скрыты, пока ни у кого нет суммы (или не включена галочка «Все услуги»), как и пустые колонки услуг
-    var showNt=showAll||clients.some(function(c){return notaryTotal(c.id)!==0});
+    var its=secItems('services').filter(function(){return showAll});
+    // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
+    var showNt=showAll;
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
@@ -154,7 +154,7 @@
       {id:'debt_end',skip:1}
     );
     cols.pop();
-    // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Все услуги»)
+    // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Показать колонки услуг»)
     var showEx=showAll||clients.some(function(c){return payOf(c.id,'extra').length>0});
     if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
     return cols;
@@ -424,7 +424,7 @@
     var R=paneRefs(sec),svc=sec==='services',p=$(R.pane);
     p.innerHTML='<div class="apbar">'
       +'<input class="inl apq" type="search" id="'+(svc?'svcQ':'notQ')+'" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">'
-      +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Все услуги (в т. ч. пустые колонки)</label>':'')
+      +(svc?'<label class="chk2"><input type="checkbox" id="svcAll"> Показать колонки услуг</label>':'')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
       +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
