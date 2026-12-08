@@ -210,6 +210,7 @@
   function renderRates(){
     var box=$('cmRates');box.hidden=!ratesOpen;
     $('cmRatesBtn').setAttribute('aria-expanded',ratesOpen?'true':'false');
+    $('cmRatesBtn').textContent=ratesOpen?'Скрыть ставки ▴':'Показать ставки ▾';
     if(!ratesOpen)return;
     var h='<p class="hint">Ставка подставляется в новую строку, когда выбраны компания и услуга. Старые строки не пересчитываются. Чтобы убрать ставку, сотрите число.</p><table class="aptbl cmrtbl"><thead><tr><th>№</th><th>Название компании</th>'
       +Object.keys(PROD).map(function(p){return '<th>'+esc(PROD[p].l)+'</th>'}).join('')+'</tr></thead><tbody>';
@@ -297,7 +298,7 @@
       +'<select class="inl cmsel" id="cmCompany" aria-label="Компания"></select>'
       +'<select class="inl cmsel" id="cmGroup" aria-label="Вид услуги"><option value="">Все услуги</option>'+GROUPS.map(function(g){return '<option value="'+g.k+'">'+g.l+'</option>'}).join('')+'</select>'
       +'<select class="inl cmsel" id="cmStatus" aria-label="Статус"><option value="">Любой статус</option>'+Object.keys(ST).map(function(k){return '<option value="'+k+'">'+ST[k][0]+'</option>'}).join('')+'</select>'
-      +'<button type="button" class="btn small ghost" id="cmRatesBtn" aria-controls="cmRates">Компании и ставки</button>'
+      +'<button type="button" class="btn small ghost" id="cmRatesBtn" aria-controls="cmRates" aria-expanded="false">Показать ставки ▾</button>'
       +'<span class="apsum" id="cmSum"></span></div>'
       +'<div class="cmchips" id="cmChips"></div>'
       +'<div class="cmrates" id="cmRates" hidden></div>'
@@ -349,7 +350,7 @@
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={
-    show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
+    show:function(){ratesOpen=false;renderRates();return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
     reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;ratesOpen=false;flt={q:'',company:'',group:'',status:''};$('cmTbl').innerHTML='';$('cmChips').innerHTML='';$('cmRates').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmGroup').value='';$('cmStatus').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
     _t:{commission:commission,status:status}
