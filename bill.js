@@ -21,6 +21,9 @@
   var cur='services',sel={},fq='',allOn=false,csel={},cq='';
   try{sel=JSON.parse(localStorage.getItem('bill_sel')||'{}')||{}}catch(_){sel={}}
   try{allOn=localStorage.getItem('bill_all')==='1'}catch(_){}
+  var ntPos=null;
+  try{var _np=localStorage.getItem('bill_ntpos');if(_np!==null)ntPos=_np}catch(_){}
+  function setNtPos(v){ntPos=v;try{localStorage.setItem('bill_ntpos',v)}catch(_){}}
   function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel));localStorage.setItem('bill_all',allOn?'1':'0')}catch(_){}}
   var orig=null,seq=0,tmpItem=0,saving=false;
   function pkey(p){return p.id!=null?String(p.id):p._k}
@@ -103,7 +106,7 @@
     var a=am(c.id,it.id)||{},auto=isAuto(c.id,it);
     var val=auto?eff(c.id,it):a.amount;
     var h='';
-    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" value="'+esc(numStr(a.qty))+'">';
+    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" placeholder="'+esc(String(it.qty_label).split(/\s+/)[0].slice(0,6))+'" value="'+esc(numStr(a.qty))+'">';
     h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
     return h;
   }
@@ -141,32 +144,49 @@
     if(rows.some(function(c){return notaryTotal(c.id)!==0}))o.nt=1;
     return o;
   }
-  function svcColumns(){
+  function visItems(){
     var auto=autoKeys();
-    var its=secItems('services').filter(function(it){return allOn||sel[it.id]||auto[it.id]});
+    return secItems('services').filter(function(it){return allOn||sel[it.id]||auto[it.id]});
+  }
+  function ntDefault(){
+    var f=secItems('services').filter(function(x){return /^Стоимость переводов/i.test(x.name)})[0];
+    return f?String(f.id):'';
+  }
+  // услуга, после которой стоит колонка «Нотариальные переводы» (ближайшая видимая слева), null — в начале
+  function ntAnchor(its){
+    var full=secItems('services'),p=ntPos==null?ntDefault():ntPos,k=-1;
+    function ix(v){var r=-1;full.forEach(function(x,i){if(String(x.id)===v)r=i});return r}
+    k=ix(p);
+    if(p!==''&&k<0){p=ntDefault();k=ix(p)}
+    if(p===''||k<0)return null;
+    for(var i=k;i>=0;i--)if(its.indexOf(full[i])>=0)return full[i];
+    return null;
+  }
+  function svcColumns(){
+    var auto=autoKeys(),its=visItems();
     // колонки услуг и «Нотариальные переводы» показываются только по галочке «Показать колонки услуг»
     var showNt=allOn||!!sel.nt||!!auto.nt;
-    var ntAfter=its.filter(function(x){return /^Стоимость переводов/i.test(x.name)})[0]||null;
+    var ntAfter=ntAnchor(its);
     var ntCol={id:'nt',h:'Нотариальные\nпереводы',c:'lft ro',f:CALC.nt};
     var cols=[
       {id:'no',h:'№',c:'c-no',f:function(c){return c.case_no+'.'+c.member_no}},
       {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(c){return esc(nm(c))}}
     ];
+    if(showNt&&!ntAfter)cols.push(ntCol);
     its.forEach(function(it,i){
       cols.push({id:'i'+it.id,h:it.name,c:'lft'+(it.qty_label?' qc':' ac'),f:function(c){return amtCell(c,it)},it:it});
-      // «Нотариальные переводы» стоят после «Стоимости переводов» (как в Excel)
+      // «Нотариальные переводы» по умолчанию после «Стоимости переводов» (как в Excel), положение можно менять перетаскиванием
       if(showNt&&it===ntAfter)cols.push(ntCol);
     });
-    if(showNt&&!ntAfter)cols.splice(2,0,ntCol);
     // порядок как в Excel: BS общая сумма, BT предоплата, BU остаток, BV дата, BW окончательный расчёт, BX дата, BY итог, затем доплаты
     cols.push(
       {id:'tot',h:'Общая сумма\nуслуг в евро',c:'lft ro tot',f:CALC.tot},
       {id:'pre',g:1,h:'Предоплата\nевро',c:'lft',f:function(c){return pInp(c,'prepay',one(c.id,'prepay'))}},
-      {id:'ap',h:'"+" Нам должны\nевро, "−" мы\nдолжны',c:'lft ro',f:CALC.ap},
+      {id:'ap',h:'"+" Нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.ap},
       {id:'pred',g:1,h:'Дата\nпредоплаты',c:'dt',f:function(c){return dInp(c,'prepay',one(c.id,'prepay'))}},
       {id:'fin',g:1,h:'Окончательный\nрасчёт',c:'lft',f:function(c){return pInp(c,'final',one(c.id,'final'))}},
       {id:'find',g:1,h:'Дата окончательного\nрасчёта',c:'dt',f:function(c){return dInp(c,'final',one(c.id,'final'))}},
-      {id:'debt',h:'Итог "+" Нам должны\nевро, "−" мы должны',c:'lft ro',f:CALC.debt},
+      {id:'debt',h:'Итог\n"+" Нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.debt},
       {id:'debt_end',skip:1}
     );
     cols.pop();
@@ -177,6 +197,7 @@
   }
   // колонка-ссылка «открыть клиента с семьёй»: пока клиенты не выбраны; после выбора скрывается
   function withLink(cols){
+    cols.forEach(function(k){if(!k.skip&&['no','nm','note','ex','lnk'].indexOf(k.id)<0)k.c=(k.c||'')+' eq'});
     if(Object.keys(csel).length)return cols;
     cols.splice(2,0,{id:'lnk',h:'',c:'lnk',f:function(c){return '<button type="button" class="lnkb" data-open="'+esc(c.case_no)+'" title="Показать услуги этого клиента и его семьи" aria-label="Показать услуги клиента">Показать услуги клиента</button>'}});
     return cols;
@@ -230,7 +251,10 @@
       h+='<tr class="hr'+r+'">';
       cols.forEach(function(c,ci){
         if(!c.it){
-          if(c.id==='nm')h+='<th class="'+(c.c||'')+(r?' hl':'')+'">'+(r?esc(labels[r]):esc(c.h))+'</th>';
+          if(c.id==='nt'&&svc){
+            if(r===0)h+='<th class="'+(c.c||'')+' hc nth" rowspan="'+n+'" data-hid="nt"><span class="hdrag" draggable="true" data-drag="nt" title="Перетащите, чтобы переставить колонку" aria-label="Переставить колонку">⋯⋯</span><a href="#" class="hlink" data-gonot="1" title="Открыть вкладку «Нотариальные переводы»">Нотариальные переводы</a></th>';
+          }
+          else if(c.id==='nm')h+='<th class="'+(c.c||'')+(r?' hl':'')+'">'+(r?esc(labels[r]):esc(c.h))+'</th>';
           else if(r===0)h+='<th class="'+(c.c||'')+'" rowspan="'+n+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>';
           return;
         }
@@ -241,7 +265,7 @@
         else cell=it.qty_label||isAdmin?hInp(it,'qty_label',it.qty_label,'sm','Подпись количества'):'';
         h+='<th class="'+(c.c||'')+' hc" data-hid="'+it.id+'">'+cell+'</th>';
       });
-      if(r===0&&isAdmin)h+='<th class="hadd" rowspan="'+n+'"><button type="button" class="btn small" data-hadd="'+sec+'">+ Колонка</button></th>';
+      if(r===0&&isAdmin)h+='<th class="hadd" rowspan="'+n+'"><button type="button" class="btn small" data-hadd="'+sec+'">+ Новая услуга</button></th>';
       h+='</tr>';
     }
     return h+'</thead>';
@@ -432,6 +456,7 @@
     if(!from||fromId===toId)return;
     list=list.filter(function(i){return i!==from});
     var ti=-1;list.forEach(function(i,k){if(i.id===toId)ti=k});
+    if(toId==null){ti=0;after=false}
     if(ti<0)return;
     list.splice(ti+(after?1:0),0,from);
     list.forEach(function(i,k){i.sort_order=k+1});
@@ -440,8 +465,8 @@
   function setupDrag(tbl){
     var wrap=tbl.parentNode;
     tbl.addEventListener('dragstart',function(e){
-      var h=e.target.closest&&e.target.closest('[data-drag]');if(!h||!isAdmin){return}
-      dragId=+h.getAttribute('data-drag');
+      var h=e.target.closest&&e.target.closest('[data-drag]');if(!h||(!isAdmin&&h.getAttribute('data-drag')!=='nt')){return}
+      dragId=h.getAttribute('data-drag');if(dragId!=='nt')dragId=+dragId;
       try{e.dataTransfer.setData('text/plain',String(dragId));e.dataTransfer.effectAllowed='move'}catch(_){}
       Array.prototype.forEach.call(tbl.querySelectorAll('th[data-hid="'+dragId+'"]'),function(t){t.classList.add('dragging')});
     });
@@ -451,7 +476,7 @@
       var r=wrap.getBoundingClientRect();
       if(e.clientX>r.right-60)wrap.scrollLeft+=18;else if(e.clientX<r.left+60)wrap.scrollLeft-=18;
       if(!th)return;
-      var id=+th.getAttribute('data-hid');if(id===dragId)return;
+      var id=th.getAttribute('data-hid');if(id===String(dragId))return;if(dragId!=='nt'&&!isAdmin)return;
       e.preventDefault();
       var b=th.getBoundingClientRect(),after=e.clientX>b.left+b.width/2;
       Array.prototype.forEach.call(tbl.querySelectorAll('th.dropL,th.dropR'),function(t){t.classList.remove('dropL','dropR')});
@@ -461,14 +486,30 @@
       if(dragId==null)return;
       var th=e.target.closest&&e.target.closest('th[data-hid]');if(!th)return;
       e.preventDefault();
-      var after=th.classList.contains('dropR'),from=dragId;dragId=null;
-      moveCol(from,+th.getAttribute('data-hid'),after);
+      var after=th.classList.contains('dropR'),from=dragId,tid=th.getAttribute('data-hid');dragId=null;
+      if(from==='nt'){
+        if(tid==='nt')return;
+        var full=secItems(cur),ti=-1;full.forEach(function(x,i){if(String(x.id)===tid)ti=i});
+        if(after)setNtPos(tid);else setNtPos(ti>0?String(full[ti-1].id):'');
+        clearDrop(tbl);render();return;
+      }
+      if(tid==='nt'){
+        var vi=visItems(),A=ntAnchor(vi);
+        if(A&&A.id===from){
+          if(after){var k=vi.indexOf(A);setNtPos(k>0?String(vi[k-1].id):'')}
+          clearDrop(tbl);render();return;
+        }
+        setNtPos(after?(A?String(A.id):''):String(from));
+        moveCol(from,A?A.id:null,true);
+        return;
+      }
+      moveCol(from,+tid,after);
     });
     tbl.addEventListener('dragend',function(){dragId=null;clearDrop(tbl)});
   }
   function colAdd(sec){
     var mx=secItems(sec).reduce(function(m,i){return Math.max(m,i.sort_order)},0);
-    items.push({id:--tmpItem,section:sec,code:null,name:'Новая колонка',price:null,qty_label:null,sort_order:mx+1});
+    items.push({id:--tmpItem,section:sec,code:null,name:'Новая услуга',price:null,qty_label:null,sort_order:mx+1});
     sel[items[items.length-1].id]=true;saveSel();render();renderFilter();updateBar();
     var l=document.querySelectorAll('#'+paneRefs(sec).tbl+' [data-hf="name"]');
     if(l.length){var e=l[l.length-1];e.focus();e.select();e.scrollIntoView({block:'nearest',inline:'end'})}
@@ -612,6 +653,8 @@
     });
     tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
     tbl.addEventListener('click',function(e){
+      var ga=e.target.closest('a[data-gonot]');
+      if(ga){e.preventDefault();var tb=document.getElementById('tabNot');if(tb)tb.click();return}
       var t=e.target.closest('button');if(!t)return;
       if(t.hasAttribute('data-open')){
         csel={};csel[t.getAttribute('data-open')]=true;cq='';

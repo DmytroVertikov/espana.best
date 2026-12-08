@@ -446,6 +446,16 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 .clifld .inl{width:100%;box-sizing:border-box}
 .clifld .inl.has::placeholder{color:var(--accent);opacity:1;font-weight:600}
 .clifld .fltpop{width:100%;min-width:300px}
+
+/* одинаковая ширина колонок с суммами, видимые поля количества, ссылка в шапке */
+.aptbl th.eq,.aptbl td.eq{width:156px;min-width:156px;max-width:156px;box-sizing:border-box}
+.aptbl th.nw{white-space:nowrap}
+.aptbl td.qc .ce.q{border-color:var(--line2);background:var(--surface)}
+.aptbl td.qc .ce.q::placeholder{font-size:11px;color:var(--muted);opacity:.8}
+.aptbl th.hadd .btn{white-space:nowrap}
+.aptbl th .hlink{display:block;padding:2px 4px;font-weight:600;color:var(--accent);text-decoration:underline;cursor:pointer;white-space:normal}
+.aptbl th .hlink:hover{text-decoration:none}
+.aptbl th.nth{vertical-align:top}
 </style>
 </head>
 <body data-mv="list">
@@ -567,6 +577,6 @@ body[data-tab="svc"] .left,body[data-tab="svc"] .mnav,body[data-tab="not"] .left
 <script src="apps.js?v=edit38"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill19"></script>
+<script src="bill.js?v=bill20"></script>
 </body>
 </html>
