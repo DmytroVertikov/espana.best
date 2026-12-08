@@ -143,6 +143,7 @@
     return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания"><option value=""></option>'
       +byName().map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join('')+'</select>';
   }
+  function prodText(r){return PROD[r.product]?esc(PROD[r.product].l).replace(': ',':<br>'):''}
   function selProd(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="product" aria-label="Услуга"><option value=""></option>'
       +GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(r.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join('')+'</select>';
@@ -166,7 +167,7 @@
       ['dt',dinp(r,'deal_date','Дата')],
       ['cmco',selCo(r)],
       ['cmno',cNo(r)],
-      ['cmpr',selProd(r)],
+      ['cmpr','<span class="selw"><span class="selt">'+prodText(r)+'</span>'+selProd(r)+'</span>'],
       ['cmrt',rateCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
       ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
@@ -201,6 +202,7 @@
     var t=$('cmTbl').querySelector('tr.row[data-k="'+key(r)+'"]');if(!t)return;
     t.querySelector('.cmno').innerHTML=cNo(r);
     t.querySelector('.cmres').innerHTML=resCell(r);
+    t.querySelector('.cmpr .selt').innerHTML=prodText(r);
     t.querySelector('.cmst').innerHTML=stCell(r);
     var rt=t.querySelector('input[data-f="rate"]');
     if(rt!==document.activeElement)t.querySelector('.cmrt').innerHTML=rateCell(r);
