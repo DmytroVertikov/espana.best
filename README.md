@@ -133,7 +133,7 @@ Dashboard -> **Edge Functions -> Secrets** (или `supabase secrets set ИМЯ=
 
 ### 4. Деплой функции
 
-Код лежит в `supabase/functions/daily-report/index.ts`.
+Код лежит в `index.ts` в корне репозитория.
 
 Через Dashboard: Edge Functions -> **Deploy a new function** -> имя `daily-report` -> вставить код -> Deploy.
 
@@ -142,6 +142,12 @@ Dashboard -> **Edge Functions -> Secrets** (или `supabase secrets set ИМЯ=
 ```bash
 supabase functions deploy daily-report --no-verify-jwt
 ```
+
+> **Адрес функции строится по slug, а не по названию.** Если создать функцию через редактор в
+> Dashboard, Supabase может присвоить случайный slug (например, `swift-function`), хотя название
+> будет `daily-report`. Тогда `/functions/v1/daily-report` отвечает `404 NOT_FOUND`, и расписание
+> молча не работает. После деплоя открой функцию и убедись, что в адресе (Details -> Endpoint URL)
+> стоит именно `daily-report`. Если там другое слово, задеплой функцию заново через CLI.
 
 ### 5. Тест
 
@@ -181,9 +187,13 @@ Invoke-RestMethod -Method Post `
 
 **Какой ключ использовать.** Проще всего отключить проверку JWT у функции: Edge Functions ->
 `daily-report` -> Details (Settings) -> выключить **Verify JWT** (или задеплоить с флагом
-`--no-verify-jwt`). Тогда значение ключа не важно, подойдёт любой. Если проверку оставить включённой,
-используй legacy-ключ `anon` (начинается с `eyJ`). С новыми ключами `sb_publishable_...` поведение
-стоит проверить отдельно.
+`--no-verify-jwt`). Тогда значение ключа не важно, подойдёт любой, в том числе `sb_publishable_...`
+(проверено на этом проекте). Если проверку оставить включённой, используй legacy-ключ `anon`
+(начинается с `eyJ`): новые ключи `sb_publishable_...` не JWT, и функция ответит 401.
+
+> Без проверки JWT функцию может вызвать любой, кто знает её адрес, а запрос с `{"force": true}`
+> отправит отчёт с именами клиентов в чат. Адрес не публикуй. Чтобы закрыть это совсем, добавь в
+> функцию проверку секретного заголовка, который шлёт расписание.
 
 **Запрос:**
 
@@ -201,11 +211,16 @@ select cron.schedule(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer <ANON_KEY>'
     ),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
   );
   $$
 );
 ```
+
+`timeout_milliseconds` обязателен на практике: по умолчанию `pg_net` ждёт ответ 5 секунд, а холодный
+старт функции может занять около 7. Функция при этом всё равно отработает, но в
+`net._http_response` будет ошибка `Timeout of 5000 ms reached`.
 
 Результат `Success. No rows returned` или число (id задания) означает, что задание создано.
 
@@ -223,6 +238,17 @@ select jobname, schedule, active from cron.job;
 select status, return_message, start_time
 from cron.job_run_details order by start_time desc limit 5;
 ```
+
+> Статус `succeeded` здесь означает только, что запрос поставлен в очередь, а не что функция
+> отработала. Настоящий ответ функции лежит в `net._http_response` (хранится около 6 часов):
+>
+> ```sql
+> select status_code, left(content, 300) as content, error_msg, created
+> from net._http_response order by created desc limit 5;
+> ```
+>
+> Ожидаемо: в 08:00 или 09:00 UTC (смотря где 10:00 по Мадриду) ответ `200` с телом `[200]` или `[200,200]`,
+> в другой запуск суток `200` с телом `skip`.
 
 **Отключить расписание:**
 
@@ -277,6 +303,8 @@ select cron.unschedule('daily-telegram-report');
 | Ошибка про relationship | в базе нет внешних ключей между таблицами, запрос нужно переписать без вложенных связей |
 | Даты в отчёте и на сайте расходятся | разные правила подсчёта или разный набор праздников |
 | В `cron.job_run_details` статус `failed` или ответ 401 от функции | проверь ключ в запросе расписания или отключи **Verify JWT** у функции |
+| В `net._http_response` ответ `404 NOT_FOUND`, а `cron.job_run_details` показывает `succeeded` | slug функции не `daily-report` (см. шаг 4). Задеплой функцию под этим slug |
+| В `net._http_response` ошибка `Timeout of 5000 ms reached` | в запросе расписания нет `timeout_milliseconds := 30000` (см. шаг 6) |
 | Сообщений нет несколько дней | проект на паузе (бесплатный тариф) или не выполняется `cron.job_run_details` |
 
 ## Перенос на другую базу
