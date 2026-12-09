@@ -83,7 +83,8 @@
     if(flt.status==='debt'&&debt(r)<=0)return false;
     if(flt.status==='paid'&&status(r)!=='paid')return false;
     var q=flt.q.trim().toUpperCase();
-    return !q||LK.has([r.client_name,fullNo(r),r.comment,r.note].join(' '),q);
+    var m=med(r.mediator_id);
+    return !q||LK.has([m?m.name:'',fullNo(r),r.client_name].join(' '),q);
   }
   function totals(list){
     var t={due:0,paid:0,debt:0};
@@ -223,7 +224,7 @@
   function build(){
     $('medPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="mdNew">+ Новая выплата</button>'
-      +'<input class="inl apq" type="search" id="mdQ" placeholder="Клиент, номер, комментарий" autocomplete="off">'
+      +'<input class="inl apq" type="search" id="mdQ" placeholder="Посредник, № клиента, клиент" autocomplete="off">'
       +'<select class="inl cmsel" id="mdMed" aria-label="Посредник"></select>'
       +'<select class="inl cmsel" id="mdStatus" aria-label="Статус"><option value="">Любой статус</option><option value="debt">Есть долг</option><option value="paid">Выплачено</option></select>'
       +'<button type="button" class="btn small ghost" id="mdListBtn" aria-controls="mdList">Посредники</button>'
