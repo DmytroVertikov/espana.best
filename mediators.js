@@ -83,7 +83,7 @@
     if(flt.status==='debt'&&debt(r)<=0)return false;
     if(flt.status==='paid'&&status(r)!=='paid')return false;
     var q=flt.q.trim().toUpperCase();
-    return !q||[r.client_name,fullNo(r),r.comment,r.note].join(' ').toUpperCase().indexOf(q)>=0;
+    return !q||LK.has([r.client_name,fullNo(r),r.comment,r.note].join(' '),q);
   }
   function totals(list){
     var t={due:0,paid:0,debt:0};

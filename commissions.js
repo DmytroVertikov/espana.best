@@ -120,7 +120,7 @@
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
-    return [r.client_name,fullNo(r),r.address,r.invoice_no].join(' ').toUpperCase().indexOf(q)>=0;
+    return LK.has([r.client_name,fullNo(r),r.address,r.invoice_no].join(' '),q);
   }
   function total(list){return r2(list.reduce(function(s,r){return s+(commission(r)||0)},0))}
   function renderSummary(){

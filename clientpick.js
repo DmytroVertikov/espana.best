@@ -24,7 +24,7 @@
   }
   function draw(q){
     q=q.trim().toUpperCase();
-    shown=list.filter(function(c){return !q||name(c).toUpperCase().indexOf(q)>=0||no(c).indexOf(q)===0});
+    shown=list.filter(function(c){return !q||LK.has(name(c),q)||no(c).indexOf(q)===0});
     box.innerHTML='';
     shown.forEach(function(c,i){
       var d=document.createElement('div'),n=document.createElement('span');

@@ -100,7 +100,7 @@
     // выбраны клиенты галочками: показываем их семьи; иначе строка поиска фильтрует таблицу на лету
     if(Object.keys(csel).length)return clients.filter(function(c){return csel[c.case_no]});
     var q=cq.trim().toUpperCase();
-    return clients.filter(function(c){return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
+    return clients.filter(function(c){return !q||LK.has(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
   }
   // короткая подсказка в пустом поле количества: первое слово подписи, «часов» → «час.»
   function qtyHint(label){
@@ -549,7 +549,7 @@
   function renderFilter(){
     var btn=$('svcFilterBtn'),pop=$('svcFilter');if(!btn||!pop)return;
     var all=filterEntries(),q=fq.trim().toLowerCase();
-    var list=all.filter(function(e){return !q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0});
+    var list=all.filter(function(e){return !q||LK.has(e.name+' '+(e.code||''),q)});
     var auto=autoKeys();
     btn.textContent='Услуги: '+(allOn?'все':all.filter(function(e){return sel[e.k]||auto[e.k]}).length+' из '+all.length)+' ▾';
     var ac=$('svcAll');if(ac)ac.checked=allOn;
@@ -567,7 +567,7 @@
   function filterAct(a){
     var q=fq.trim().toLowerCase(),all=filterEntries();
     all.forEach(function(e){
-      var hit=!q||(e.name+' '+(e.code||'')).toLowerCase().indexOf(q)>=0;
+      var hit=!q||LK.has(e.name+' '+(e.code||''),q);
       if(a==='used'){if(e.n>0)sel[e.k]=true;else delete sel[e.k]}
       else if(hit){if(a==='all')sel[e.k]=true;else delete sel[e.k]}
     });
@@ -581,7 +581,7 @@
     var q=cq.trim().toUpperCase();
     if(!q)return clients;
     var cases={};
-    clients.forEach(function(c){if(nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0||String(c.case_no)===q)cases[c.case_no]=1});
+    clients.forEach(function(c){if(LK.has(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0||String(c.case_no)===q)cases[c.case_no]=1});
     // показываем семью целиком, если совпал хотя бы один её член
     return clients.filter(function(c){return cases[c.case_no]});
   }

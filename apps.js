@@ -208,7 +208,7 @@
     var total=rows.length;
     rows=rows.filter(function(r){
       if(!showDone&&r.st.done)return false;
-      if(q&&(r.name.toUpperCase().indexOf(q)<0&&String(r.a.expediente||'').toUpperCase().indexOf(q)<0&&String(r.a.service||'').toUpperCase().indexOf(q)<0))return false;
+      if(q&&(!LK.has(r.name,q)&&!LK.has(r.a.expediente||'',q)&&!LK.has(r.a.service||'',q)))return false;
       return true;
     });
     // Вместе остаются только члены одной семьи (в деле несколько людей); их место определяет самая срочная подача.
@@ -362,7 +362,7 @@
       var no=c.case_no+'.'+c.member_no,nm=nameOf(c).toUpperCase();
       return toks.every(function(t){
         if(/^\d/.test(t))return no.indexOf(t)===0; // цифры: номер дела начинается с введённого (5 → 5.0, 5.1, 50.0)
-        return nm.indexOf(t)>=0;
+        return LK.has(nm,t);
       });
     }).slice(0,50);
   }
@@ -745,11 +745,11 @@
   }
   function svcShow(ta){
     var q=ta.value.trim().toLowerCase();
-    var m=svcList.map(function(x){return x.name}).filter(function(n){return !q||n.toLowerCase().indexOf(q)>=0});
-    m.sort(function(a,b){return (a.toLowerCase().indexOf(q)===0?0:1)-(b.toLowerCase().indexOf(q)===0?0:1)});
-    if(!m.length||(m.length===1&&m[0].toLowerCase()===q)){svcHide();return}
+    var m=svcList.map(function(x){return x.name}).filter(function(n){return !q||LK.has(n,q)});
+    m.sort(function(a,b){return (LK.starts(a,q)?0:1)-(LK.starts(b,q)?0:1)});
+    if(!m.length||(m.length===1&&LK.variants(q).indexOf(m[0].toLowerCase())>=0)){svcHide();return}
     svcNames=m;svcTa=ta;
-    svcIdx=q&&m[0].toLowerCase().indexOf(q)===0?0:-1; // подсказка, с которой совпадает начало, выбрана сразу
+    svcIdx=q&&LK.starts(m[0],q)?0:-1; // подсказка, с которой совпадает начало, выбрана сразу
     if(!svcPop){svcPop=document.createElement('div');svcPop.className='svcac';svcPop.setAttribute('role','listbox');document.body.appendChild(svcPop)}
     svcPop.innerHTML=m.map(function(n,i){return '<div role="option" data-i="'+i+'">'+esc(n)+'</div>'}).join('');
     var r=ta.getBoundingClientRect(),w=Math.max(r.width,260);
