@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=false,showMoney=false,showMed=false,showDates=false,openReqs={},openFees={},openMed={},query='';
+  var showDone=true,showMoney=false,showMed=false,showDates=false,openReqs={},openFees={},openMed={},query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -250,7 +250,7 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
-      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Включите «Показывать завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
+      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Снимите «Скрыть завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
       h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
@@ -573,7 +573,7 @@
       return refresh().then(function(){
         // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
         var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
-        if(!vis()&&payload.decision&&!showDone){showDone=true;$('apDone').checked=true;note=' Подача завершена (есть решение), поэтому включён показ завершённых.'}
+        if(!vis()&&payload.decision&&!showDone){showDone=true;$('apHideDone').checked=false;note=' Подача завершена (есть решение), поэтому показ завершённых включён обратно.'}
         if(!vis()&&query){query='';$('apQ').value='';note+=' Поиск очищен.'}
         render();
         var tr=trOf(savedId);
@@ -700,7 +700,7 @@
     });
     chain.then(function(){
       apps.forEach(function(a){if(a.decision&&ids.indexOf(a.id)>=0&&!showDone)hid=true});
-      return refresh().then(function(){toast('Сохранено: '+done+(hid?'. Подачи с решением ушли в завершённые, включите «Показывать завершённые», чтобы увидеть их.':''))});
+      return refresh().then(function(){toast('Сохранено: '+done+(hid?'. Подачи с решением ушли в завершённые, снимите «Скрыть завершённые», чтобы увидеть их.':''))});
     },function(err){
       toast('Ошибка, часть изменений не сохранена: '+(err&&err.message||err));
     }).then(function(){btn.disabled=false;updateBar()});
@@ -827,7 +827,7 @@
   /* ---------- панель над таблицей ---------- */
   $('apNew').addEventListener('click',function(){openDrawer(null)});
   $('apQ').addEventListener('input',function(){query=this.value;render()});
-  $('apDone').addEventListener('change',function(){showDone=this.checked;render()});
+  $('apHideDone').addEventListener('change',function(){showDone=!this.checked;render()});
   // группы колонок: можно включить по отдельности или все сразу («Все поля»); выбор запоминается в браузере
   function saveView(){try{localStorage.setItem('apView',JSON.stringify({d:showDates,m:showMoney,p:showMed}))}catch(_){}}
   function loadView(){try{var v=JSON.parse(localStorage.getItem('apView')||'{}');showDates=!!v.d;showMoney=!!v.m;showMed=!!v.p}catch(_){}}

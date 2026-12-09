@@ -278,10 +278,11 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="billbox" id="billBox"></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
     renderMembers();
     refreshAllWa();
+    if(window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
   }
   // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
   function renderMembers(){
@@ -742,9 +743,9 @@
     return '';
   }
   function setTab(t){
-    if(t===tab)return;
+    if(t===tab)return true;
     var why=tabBusy(tab);
-    if(why){toast(why);return}
+    if(why){toast(why);return false}
     tab=t;
     document.body.setAttribute('data-tab',t);
     Object.keys(TABPANE).forEach(function(k){
@@ -762,6 +763,7 @@
       if(t==='com'&&window.COMM)COMM.show();
       if(t==='med'&&window.MED)MED.show();
     }
+    return true;
   }
   function resetTabs(){
     if(window.DOCS)DOCS.reset();
@@ -789,6 +791,7 @@
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     getClients:function(){return clients},
+    showTab:function(t){return setTab(t)},
     openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
     refreshBar:function(){updateBar()},
     getCase:function(){return {cn:selCase,rows:rows}},
