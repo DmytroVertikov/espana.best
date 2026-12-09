@@ -246,7 +246,8 @@
   function hInp(it,f,val,cls,ph){
     var v=val==null?'':String(val);
     if(!isAdmin)return '<span class="hv">'+esc(v)+'</span>';
-    if(f==='name')return '<textarea class="ce hd '+cls+'" rows="1" data-hi="'+it.id+'" data-hf="name" aria-label="Название">'+esc(v)+'</textarea>';
+    // название и подпись количества — многострочные поля: длинный текст переносится, а не обрезается
+    if(f==='name'||f==='qty_label')return '<textarea class="ce hd '+cls+'" rows="1" data-hi="'+it.id+'" data-hf="'+f+'" aria-label="'+esc(ph)+'">'+esc(v)+'</textarea>';
     return '<input class="ce hd '+cls+'" type="text" autocomplete="off" data-hi="'+it.id+'" data-hf="'+f+'" aria-label="'+esc(ph)+'" value="'+esc(v)+'">';
   }
   function headHtml(cols,sec){
@@ -657,7 +658,7 @@
       else if(el.hasAttribute('data-pk'))savePay(el);
       else if(el.hasAttribute('data-f'))saveAmount(el);
     });
-    tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();e.target.blur()}});
+    tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||(e.target.tagName==='TEXTAREA'&&e.target.getAttribute('data-hf')==='qty_label'))){e.preventDefault();e.target.blur()}});
     tbl.addEventListener('click',function(e){
       var ga=e.target.closest('a[data-gonot]');
       if(ga){e.preventDefault();var tb=document.getElementById('tabNot');if(tb)tb.click();return}
