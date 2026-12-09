@@ -107,7 +107,10 @@
     // поиск ищет среди всех клиентов; без поиска и без галочки остаются только клиенты с ненулевой общей суммой
     if(q)return clients.filter(function(c){return LK.has(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
     if(allCli[cur])return clients;
-    return clients.filter(function(c){return (cur==='services'?total(c.id):notaryTotal(c.id))!==0});
+    // семья показывается целиком, если хотя бы у одного её члена сумма не нулевая
+    var cases={};
+    clients.forEach(function(c){if((cur==='services'?total(c.id):notaryTotal(c.id))!==0)cases[c.case_no]=1});
+    return clients.filter(function(c){return cases[c.case_no]});
   }
   // короткая подсказка в пустом поле количества: первое слово подписи, «часов» → «час.»
   function qtyHint(label){
