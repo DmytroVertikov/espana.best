@@ -734,8 +734,64 @@
     else if(mk)saveMed(a,mk,el);
     else if(k)saveField(a,k,el);
   });
+  /* Автоподстановка в колонке «Услуга»: при вводе (и при входе в пустое поле) под полем появляется список подходящих
+     видов услуг из справочника. Стрелки ↑↓ выбирают, Enter/Tab/клик подставляют, Esc закрывает; своё значение вводить можно. */
+  var svcPop=null,svcTa=null,svcIdx=-1,svcNames=[];
+  function svcHide(){if(svcPop&&svcPop.parentNode)svcPop.parentNode.removeChild(svcPop);svcPop=null;svcTa=null;svcIdx=-1;svcNames=[]}
+  function svcMark(){
+    if(!svcPop)return;
+    Array.prototype.forEach.call(svcPop.children,function(d,i){d.classList.toggle('on',i===svcIdx)});
+    if(svcIdx>=0&&svcPop.children[svcIdx])svcPop.children[svcIdx].scrollIntoView({block:'nearest'});
+  }
+  function svcShow(ta){
+    var q=ta.value.trim().toLowerCase();
+    var m=svcList.map(function(x){return x.name}).filter(function(n){return !q||n.toLowerCase().indexOf(q)>=0});
+    m.sort(function(a,b){return (a.toLowerCase().indexOf(q)===0?0:1)-(b.toLowerCase().indexOf(q)===0?0:1)});
+    if(!m.length||(m.length===1&&m[0].toLowerCase()===q)){svcHide();return}
+    svcNames=m;svcTa=ta;
+    svcIdx=q&&m[0].toLowerCase().indexOf(q)===0?0:-1; // подсказка, с которой совпадает начало, выбрана сразу
+    if(!svcPop){svcPop=document.createElement('div');svcPop.className='svcac';svcPop.setAttribute('role','listbox');document.body.appendChild(svcPop)}
+    svcPop.innerHTML=m.map(function(n,i){return '<div role="option" data-i="'+i+'">'+esc(n)+'</div>'}).join('');
+    var r=ta.getBoundingClientRect(),w=Math.max(r.width,260);
+    svcPop.style.width=w+'px';
+    svcPop.style.left=Math.max(4,Math.min(r.left,window.innerWidth-w-4))+'px';
+    var below=window.innerHeight-r.bottom;
+    if(below<200&&r.top>below){svcPop.style.top='';svcPop.style.bottom=(window.innerHeight-r.top+2)+'px'}
+    else{svcPop.style.bottom='';svcPop.style.top=(r.bottom+2)+'px'}
+    svcMark();
+  }
+  function svcPick(name){
+    var ta=svcTa;svcHide();
+    if(!ta)return;
+    ta.value=name;
+    ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function svcKey(e){
+    if(!svcPop||e.target!==svcTa)return false;
+    if(e.key==='ArrowDown'){e.preventDefault();svcIdx=(svcIdx+1)%svcNames.length;svcMark();return true}
+    if(e.key==='ArrowUp'){e.preventDefault();svcIdx=svcIdx<=0?svcNames.length-1:svcIdx-1;svcMark();return true}
+    if(e.key==='Escape'){e.preventDefault();svcHide();return true}
+    if((e.key==='Enter'||e.key==='Tab')&&svcIdx>=0){
+      if(e.key==='Enter')e.preventDefault();
+      var ta=e.target;svcPick(svcNames[svcIdx]);
+      if(e.key==='Enter')ta.blur();
+      return true;
+    }
+    return false;
+  }
+  function isSvcTa(el){return el&&el.tagName==='TEXTAREA'&&el.getAttribute&&el.getAttribute('data-k')==='service'}
+  $('apTbl').addEventListener('input',function(e){if(isSvcTa(e.target)&&document.activeElement===e.target)svcShow(e.target)});
+  $('apTbl').addEventListener('focusin',function(e){if(isSvcTa(e.target))svcShow(e.target)});
+  $('apTbl').addEventListener('focusout',function(e){if(isSvcTa(e.target))svcHide()});
+  document.addEventListener('mousedown',function(e){
+    var d=e.target.closest&&e.target.closest('.svcac>div');
+    if(d){e.preventDefault();svcPick(svcNames[+d.getAttribute('data-i')])}
+  });
+  window.addEventListener('resize',svcHide);
+  window.addEventListener('scroll',function(e){if(svcPop&&e.target&&(e.target===svcPop||(svcPop.contains&&svcPop.contains(e.target))))return;svcHide()},true);
   $('apTbl').addEventListener('keydown',function(e){
     var el=e.target;
+    if(svcKey(e))return;
     if(e.key==='Enter'&&el.classList.contains('ce')&&(el.tagName==='INPUT'||el.getAttribute('data-k')==='service')){e.preventDefault();el.blur()}
   });
   $('apTbl').addEventListener('click',function(e){
