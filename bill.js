@@ -26,7 +26,8 @@
   try{var _np=localStorage.getItem('bill_ntpos');if(_np!==null)ntPos=_np}catch(_){}
   function setNtPos(v){ntPos=v;try{localStorage.setItem('bill_ntpos',v)}catch(_){}}
   function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel));localStorage.setItem('bill_all',allOn?'1':'0');localStorage.setItem('bill_all_not',allNot?'1':'0')}catch(_){}}
-  function allFlag(sec){return sec==='services'?allOn:allNot}
+  // вкладка переводов без выбранного клиента показывает все колонки; галочка «Показать все переводы» нужна только при выборе клиента
+  function allFlag(sec){return sec==='services'?allOn:(allNot||!Object.keys(csel).length)}
   var orig=null,seq=0,tmpItem=0,saving=false;
   function pkey(p){return p.id!=null?String(p.id):p._k}
 
@@ -606,6 +607,7 @@
       i.classList.toggle('has',n>0);
       var bk=$(p+'Back');if(bk)bk.hidden=!n;
       var ac=$(p+'AllCli');if(ac)ac.checked=!!allCli[p==='svc'?'services':'notary'];
+      if(p==='not'){var sh=n?'':'none',w1=$('notAllWrap'),w2=$('notFilterWrap');if(w1)w1.style.display=sh;if(w2)w2.style.display=sh}
     });
     return n;
   }
@@ -646,7 +648,7 @@
       +'<span class="fltwrap clifld"><input class="inl apq" type="search" id="'+(svc?'svc':'not')+'CliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="'+(svc?'svc':'not')+'Cli" hidden></div></span>'
       +'<button type="button" class="btn small backb" id="'+(svc?'svc':'not')+'Back" hidden>← Все клиенты</button>'
       +'<label class="chk2"><input type="checkbox" id="'+(svc?'svc':'not')+'AllCli"> Показать всех клиентов</label>'
-      +'<span class="fltwrap"><button class="btn small ghost" type="button" id="'+(svc?'svc':'not')+'FilterBtn" aria-haspopup="true">'+(svc?'Услуги':'Переводы')+' ▾</button><div class="fltpop" id="'+(svc?'svc':'not')+'Filter" hidden></div></span><label class="chk2"><input type="checkbox" id="'+(svc?'svc':'not')+'All"> '+(svc?'Показать все услуги':'Показать все переводы')+'</label>'
+      +'<span class="fltwrap" id="'+(svc?'svc':'not')+'FilterWrap"><button class="btn small ghost" type="button" id="'+(svc?'svc':'not')+'FilterBtn" aria-haspopup="true">'+(svc?'Услуги':'Переводы')+' ▾</button><div class="fltpop" id="'+(svc?'svc':'not')+'Filter" hidden></div></span><label class="chk2" id="'+(svc?'svc':'not')+'AllWrap"><input type="checkbox" id="'+(svc?'svc':'not')+'All"> '+(svc?'Показать все услуги':'Показать все переводы')+'</label>'
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +'<div class="apwrap"><table class="aptbl" id="'+R.tbl+'"></table></div>'
       +'<div class="savebar" id="'+(svc?'svcBar':'notBar')+'" role="region" aria-label="Сохранение изменений в таблице" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
