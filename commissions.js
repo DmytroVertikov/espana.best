@@ -120,7 +120,8 @@
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
-    return LK.has([r.client_name,fullNo(r),r.address,r.invoice_no].join(' '),q);
+    var c=comp(r.company_id);
+    return LK.has([c?compLabel(c):'',r.client_name,fullNo(r),r.invoice_no].join(' '),q);
   }
   function total(list){return r2(list.reduce(function(s,r){return s+(commission(r)||0)},0))}
   function renderSummary(){
@@ -312,7 +313,7 @@
   function build(){
     $('comPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="cmNew">+ Новая комиссия</button>'
-      +'<input class="inl apq" type="search" id="cmQ" placeholder="Клиент, адрес, фактура" autocomplete="off">'
+      +'<input class="inl apq" type="search" id="cmQ" placeholder="Компания, клиент, фактура" autocomplete="off">'
       +'<select class="inl cmsel" id="cmCompany" aria-label="Компания"></select>'
       +'<select class="inl cmsel" id="cmGroup" aria-label="Вид услуги"><option value="">Все услуги</option>'+GROUPS.map(function(g){return '<option value="'+g.k+'">'+g.l+'</option>'}).join('')+'</select>'
       +'<select class="inl cmsel" id="cmStatus" aria-label="Статус"><option value="">Любой статус</option>'+Object.keys(ST).map(function(k){return '<option value="'+k+'">'+ST[k][0]+'</option>'}).join('')+'</select>'
