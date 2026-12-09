@@ -478,6 +478,20 @@ body[data-tab="svc"] .aptbl .c-nm,body[data-tab="not"] .aptbl .c-nm{left:66px}
 .aptbl td.exl .ln .ce::placeholder{color:var(--muted);font-weight:400;opacity:.75}
 .aptbl td.exl .ln{gap:4px}
 
+/* Услуги / Нотариальные переводы: меньше отступов слева и справа, семьи выделены оттенком */
+body[data-tab="svc"] .aptbl th,body[data-tab="not"] .aptbl th{padding-left:4px;padding-right:4px}
+body[data-tab="svc"] .aptbl td,body[data-tab="not"] .aptbl td{padding-left:3px;padding-right:3px}
+body[data-tab="svc"] .aptbl thead th.hc,body[data-tab="not"] .aptbl thead th.hc{padding-left:2px;padding-right:2px}
+body[data-tab="svc"] .aptbl .c-no,body[data-tab="not"] .aptbl .c-no{width:56px;min-width:56px;max-width:56px;padding-left:6px;padding-right:2px}
+body[data-tab="svc"] .aptbl .c-nm,body[data-tab="not"] .aptbl .c-nm{left:56px;min-width:100px}
+body[data-tab="svc"] .aptbl .lnk,body[data-tab="not"] .aptbl .lnk{width:76px;min-width:76px;max-width:76px;padding-left:4px;padding-right:2px}
+body[data-tab="svc"] .aptbl th.eq,body[data-tab="svc"] .aptbl td.eq,body[data-tab="not"] .aptbl th.eq,body[data-tab="not"] .aptbl td.eq{width:104px;min-width:104px;max-width:104px}
+body[data-tab="svc"] .aptbl th.exl,body[data-tab="svc"] .aptbl td.exl{min-width:310px}
+.aptbl tr.row.f0 td{background:#eef3fb}
+.aptbl tr.row.f1 td{background:#f1eefa}
+@media (prefers-color-scheme:dark){.aptbl tr.row.f0 td{background:#1c2a3a}.aptbl tr.row.f1 td{background:#262238}}
+.aptbl tr.row.fam:hover td{background:var(--sel)}
+
 /* Вкладка «Комиссии» */
 body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
@@ -645,7 +659,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="apps.js?v=edit39"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill23"></script>
+<script src="bill.js?v=bill24"></script>
 <script src="clientpick.js?v=pick1"></script>
 <script src="commissions.js?v=com9"></script>
 <script src="mediators.js?v=med4"></script>

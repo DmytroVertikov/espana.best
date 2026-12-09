@@ -234,8 +234,15 @@
     $(R.sum).innerHTML=summary(sec,rows);
     var h=headHtml(cols,sec)+'<tbody>';
     if(!rows.length)h+='<tr><td colspan="'+cols.length+'" class="empty">'+(clients.length?'Никто не найден.':'В «Данных клиентов» пока нет клиентов.')+'</td></tr>';
+    // семья (один номер дела, больше одного человека) подсвечивается оттенком; соседние семьи чередуют два оттенка
+    var famN={},famTone={},tones=0;
+    clients.forEach(function(c){famN[c.case_no]=(famN[c.case_no]||0)+1});
     rows.forEach(function(c){
-      h+='<tr class="row" data-id="'+c.id+'">'+cols.map(function(k){return '<td class="'+(k.c||'')+'" data-col="'+k.id+'">'+k.f(c)+'</td>'}).join('')+'</tr>';
+      if(famN[c.case_no]>1&&!(c.case_no in famTone))famTone[c.case_no]=tones++%2;
+    });
+    rows.forEach(function(c){
+      var fc=famN[c.case_no]>1?' fam f'+famTone[c.case_no]:'';
+      h+='<tr class="row'+fc+'" data-id="'+c.id+'">'+cols.map(function(k){return '<td class="'+(k.c||'')+'" data-col="'+k.id+'">'+k.f(c)+'</td>'}).join('')+'</tr>';
     });
     tbl.innerHTML=h+'</tbody>';
     autosize(tbl);
