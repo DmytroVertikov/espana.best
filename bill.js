@@ -102,24 +102,30 @@
     var q=cq.trim().toUpperCase();
     return clients.filter(function(c){return !q||nm(c).toUpperCase().indexOf(q)>=0||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
   }
+  // короткая подсказка в пустом поле количества: первое слово подписи, «часов» → «час.»
+  function qtyHint(label){
+    var w=String(label).split(/\s+/)[0];
+    if(/^час(ов|а)?\.?$/i.test(w))w='час.';
+    return w.slice(0,6);
+  }
   function amtCell(c,it){
     var a=am(c.id,it.id)||{},auto=isAuto(c.id,it);
     var val=auto?eff(c.id,it):a.amount;
     var h='';
-    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" placeholder="'+esc(String(it.qty_label).split(/\s+/)[0].slice(0,6))+'" value="'+esc(numStr(a.qty))+'">';
+    if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'">';
     h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
     return h;
   }
-  function dInp(c,kind,p,pid){
-    return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
+  function dInp(c,kind,p,pid,ph){
+    return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off"'+(ph?' placeholder="'+esc(ph)+'"':'')+' data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="paid_on" value="'+esc(p&&p.paid_on?isoToRu(p.paid_on):'')+'">';
   }
-  function pInp(c,kind,p,pid){
-    return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="amount" value="'+esc(p?numStr(p.amount):'')+'">';
+  function pInp(c,kind,p,pid,ph){
+    return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off"'+(ph?' placeholder="'+esc(ph)+'"':'')+' data-c="'+c.id+'" data-pk="'+kind+'" '+(pid!=null?'data-pid="'+pid+'" ':'')+'data-pf="amount" value="'+esc(p?numStr(p.amount):'')+'">';
   }
   function extraLines(c){
     var h=payOf(c.id,'extra').map(function(p){
-      return '<div class="ln">'+pInp(c,'extra',p,pkey(p))+dInp(c,'extra',p,pkey(p))
-        +'<input class="ce nt" type="text" autocomplete="off" data-c="'+c.id+'" data-pk="extra" data-pid="'+pkey(p)+'" data-pf="note" value="'+esc(p.note||'')+'">'
+      return '<div class="ln">'+pInp(c,'extra',p,pkey(p),'сумма, €')+dInp(c,'extra',p,pkey(p),'дд.мм.гггг')
+        +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" data-c="'+c.id+'" data-pk="extra" data-pid="'+pkey(p)+'" data-pf="note" value="'+esc(p.note||'')+'">'
         +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить платёж" aria-label="Удалить платёж">×</button></div>';
     }).join('');
     return h+'<button type="button" class="lnadd" data-addpay="'+c.id+'">+ платёж / возврат</button>';
@@ -182,17 +188,17 @@
     cols.push(
       {id:'tot',h:'Общая сумма\nуслуг в евро',c:'lft ro tot',f:CALC.tot},
       {id:'pre',g:1,h:'Предоплата\nевро',c:'lft',f:function(c){return pInp(c,'prepay',one(c.id,'prepay'))}},
-      {id:'ap',h:'"+" Нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.ap},
+      {id:'ap',h:'"+" нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.ap},
       {id:'pred',g:1,h:'Дата\nпредоплаты',c:'dt',f:function(c){return dInp(c,'prepay',one(c.id,'prepay'))}},
       {id:'fin',g:1,h:'Окончательный\nрасчёт',c:'lft',f:function(c){return pInp(c,'final',one(c.id,'final'))}},
       {id:'find',g:1,h:'Дата окончательного\nрасчёта',c:'dt',f:function(c){return dInp(c,'final',one(c.id,'final'))}},
-      {id:'debt',h:'Итог\n"+" Нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.debt},
+      {id:'debt',h:'Итог\n"+" нам должны евро\n"−" мы должны',c:'lft ro nw',f:CALC.debt},
       {id:'debt_end',skip:1}
     );
     cols.pop();
     // в Excel это безымянные колонки BZ и CA, заполнены у единичных клиентов: скрыты, пока нет ни одной доплаты (или не включена галочка «Показать колонки услуг»)
     var showEx=allOn||!!sel.ex||clients.some(function(c){return payOf(c.id,'extra').length>0});
-    if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком −)',c:'rl exl',f:extraLines});
+    if(showEx)cols.push({id:'ex',h:'Доплаты и возвраты\n(возврат со знаком "−")',c:'rl exl',f:extraLines});
     return withLink(cols);
   }
   // колонка-ссылка «открыть клиента с семьёй»: пока клиенты не выбраны; после выбора скрывается
@@ -254,7 +260,7 @@
           if(c.id==='nt'&&svc){
             if(r===0)h+='<th class="'+(c.c||'')+' hc nth" rowspan="'+n+'" data-hid="nt"><span class="hdrag" draggable="true" data-drag="nt" title="Перетащите, чтобы переставить колонку" aria-label="Переставить колонку">⋯⋯</span><a href="#" class="hlink" data-gonot="1" title="Открыть вкладку «Нотариальные переводы»">Нотариальные переводы</a></th>';
           }
-          else if(c.id==='nm')h+='<th class="'+(c.c||'')+(r?' hl':'')+'">'+(r?esc(labels[r]):esc(c.h))+'</th>';
+          else if(c.id==='nm')h+='<th class="'+(c.c||'')+(r?' hl':'')+'">'+(r?esc(labels[r]).replace('Подпись количества','Подпись<br>количества'):esc(c.h))+'</th>';
           else if(r===0)h+='<th class="'+(c.c||'')+'" rowspan="'+n+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>';
           return;
         }
