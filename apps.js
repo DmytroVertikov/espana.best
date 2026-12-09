@@ -124,11 +124,12 @@
     var m=a.mediator||{};
     return '<input class="ce '+cls+'" type="text" autocomplete="off" '+(cls==='mn'?'inputmode="decimal" ':'')+'data-mk="'+k+'" value="'+esc(cls==='mn'?numStr(m[k]):(m[k]||''))+'">';
   }
+  // Услуга: можно выбрать из справочника (стрелка) или ввести своё значение
   function svcSel(a){
-    var v=a.service||'',found=!v,o='<option value=""></option>';
-    svcList.forEach(function(x){if(x.name===v)found=true;o+='<option'+(x.name===v?' selected':'')+'>'+esc(x.name)+'</option>'});
-    if(!found)o+='<option selected>'+esc(v)+'</option>';
-    return '<div class="selw"><span class="selt">'+esc(v)+'</span><select class="ce" data-k="service">'+o+'</select></div>';
+    var v=a.service||'',o='<option value="">▾</option>';
+    svcList.forEach(function(x){o+='<option>'+esc(x.name)+'</option>'});
+    return '<div class="svcw"><textarea class="ce" rows="1" data-k="service" spellcheck="false">'+esc(v)+'</textarea>'
+      +'<select class="svcpick" tabindex="-1" aria-label="Выбрать из справочника">'+o+'</select></div>';
   }
   function decSel(a){
     return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value=""></option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select></div>';
@@ -386,10 +387,9 @@
   }
   // Список «Вид услуги» берётся из справочника; если у подачи значение, которого в справочнике нет, оно остаётся выбранным
   function serviceSelect(){
-    var v=cur.d.service,found=!v,o='<option value="">— не выбрано —</option>';
-    svcList.forEach(function(x){if(x.name===v)found=true;o+='<option'+(x.name===v?' selected':'')+'>'+esc(x.name)+'</option>'});
-    if(!found)o+='<option selected>'+esc(v)+'</option>';
-    return '<select class="inl" data-k="service">'+o+'</select>';
+    var o=svcList.map(function(x){return '<option value="'+esc(x.name)+'">'}).join('');
+    return '<input class="inl" data-k="service" list="dSvcList" autocomplete="off" value="'+esc(cur.d.service||'')+'" placeholder="Выберите из списка или введите своё">'
+      +'<datalist id="dSvcList">'+o+'</datalist>';
   }
   function dockPad(){
     var dr=$('apDrawer'),pane=$('appsPane');if(!pane)return;
@@ -722,7 +722,13 @@
     if(el.tagName==='TEXTAREA'){el.style.height='auto';el.style.height=Math.max(26,el.scrollHeight+2)+'px'}
   });
   $('apTbl').addEventListener('change',function(e){
-    var el=e.target,id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
+    var el=e.target;
+    if(el.classList&&el.classList.contains('svcpick')){
+      var ta=el.parentNode.querySelector('textarea');
+      if(el.value&&ta){ta.value=el.value;ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}))}
+      el.selectedIndex=0;return;
+    }
+    var id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
     var k=el.getAttribute('data-k'),mk=el.getAttribute('data-mk'),rq=el.getAttribute('data-rq');
     if(rq)saveReqField(a,rq,el.getAttribute('data-rf'),el);
     else if(mk)saveMed(a,mk,el);
@@ -730,7 +736,7 @@
   });
   $('apTbl').addEventListener('keydown',function(e){
     var el=e.target;
-    if(e.key==='Enter'&&el.tagName==='INPUT'&&el.classList.contains('ce')){e.preventDefault();el.blur()}
+    if(e.key==='Enter'&&el.classList.contains('ce')&&(el.tagName==='INPUT'||el.getAttribute('data-k')==='service')){e.preventDefault();el.blur()}
   });
   $('apTbl').addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('button');if(!b)return;
