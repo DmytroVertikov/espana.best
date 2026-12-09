@@ -489,6 +489,16 @@ body[data-tab="svc"] .aptbl th.eq,body[data-tab="svc"] .aptbl td.eq,body[data-ta
 body[data-tab="svc"] .aptbl th.exl,body[data-tab="svc"] .aptbl td.exl{min-width:310px}
 .aptbl tr.row.fam:hover td{background:var(--sel)}
 
+/* поля ввода выровнены по новым (меньшим) отступам ячеек */
+body[data-tab="svc"] .aptbl td .ce,body[data-tab="not"] .aptbl td .ce{margin-left:-3px;width:calc(100% + 3px)}
+body[data-tab="svc"] .aptbl td.lft .ce.mn,body[data-tab="not"] .aptbl td.lft .ce.mn{margin-left:-3px;margin-right:0;width:calc(100% + 3px)}
+body[data-tab="svc"] .aptbl td.qc .ce.q,body[data-tab="not"] .aptbl td.qc .ce.q{width:38px;margin-left:-3px;margin-right:2px}
+body[data-tab="svc"] .aptbl td.qc .ce.mn,body[data-tab="not"] .aptbl td.qc .ce.mn{width:54px;margin-left:0}
+body[data-tab="svc"] .aptbl td.exl .ce{margin-left:0}
+body[data-tab="svc"] .aptbl td.exl .ce.mn{width:72px;margin-right:0}
+body[data-tab="svc"] .aptbl td.exl .ce.nt{width:120px}
+body[data-tab="svc"] .aptbl td.exl .ce.dt{width:92px}
+
 /* Вкладка «Комиссии» */
 body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
@@ -656,7 +666,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="apps.js?v=edit39"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill25"></script>
+<script src="bill.js?v=bill26"></script>
 <script src="clientpick.js?v=pick1"></script>
 <script src="commissions.js?v=com9"></script>
 <script src="mediators.js?v=med4"></script>
