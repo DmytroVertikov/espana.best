@@ -10,7 +10,7 @@ const supabase = createClient(
 const BUSINESS_DAYS = 10; // срок ответа на дозапрос: рабочих дней без выходных и праздников
 const SOON_DAYS = 14;     // показывать в отчёте, если осталось <= N календарных дней
 const INS_MONTHS = 2;     // страховка: уведомить за N месяцев до конца срока
-const EXPIRED_GRACE = 30; // «срок истёк» присылать, только если истёк не раньше N дней назад
+const INS_LABEL: Record<string, string> = { health: "здоровья", home: "жилья", life: "смерти", car: "автомобиль" };
 const SHORT_NAMES = Deno.env.get("NAMES") === "short"; // "short" -> «А. П.» вместо полного имени
 
 type Row = { name: string; stage: string; deadline: string; days: number };
@@ -41,13 +41,32 @@ function minusMonths(isoDate: string, n: number) {
   return iso(new Date(Date.UTC(y, m - 1, Math.min(d, last))));
 }
 
+const dayNo = (s: string) => Date.parse(s + "T00:00:00Z") / 864e5;
+
+/* Дни уведомлений (то же правило на сайте, app.js -> isNoticeDay):
+   резиденция — за N месяцев, затем каждый месяц, в последний месяц каждую неделю (за 21, 14, 7 дней),
+                в день окончания и далее каждый день просрочки;
+   страховка  — за 2 месяца, затем каждые две недели, в день окончания и далее каждую неделю. */
+function isNoticeDay(kind: "res" | "ins", until: string, n: number, day: string) {
+  const left = dayNo(until) - dayNo(day);
+  if (kind === "res") {
+    if (left <= 0) return true;
+    for (let k = n; k >= 1; k--) if (day === minusMonths(until, k)) return true;
+    return n >= 1 && (left === 21 || left === 14 || left === 7);
+  }
+  if (left === 0) return true;
+  if (left < 0) return -left % 7 === 0;
+  const st = minusMonths(until, n);
+  return day >= st && (dayNo(day) - dayNo(st)) % 14 === 0;
+}
+
 function nameOf(first: string, last: string) {
   return SHORT_NAMES ? `${first[0]}. ${last[0]}.` : `${first} ${last}`.toUpperCase();
 }
 
 Deno.serve(async (req) => {
-  // force: отправить сразу; dry: не отмечать уведомления о резиденциях/страховках как отправленные (для теста)
-  const { force, dry } = await req.json().catch(() => ({}));
+  // force: отправить сразу, не дожидаясь 10:00
+  const { force } = await req.json().catch(() => ({}));
 
   // Отправляем только когда в Мадриде 10:00 (учёт зимнего/летнего времени)
   const hour = Number(
@@ -66,7 +85,9 @@ Deno.serve(async (req) => {
     { data: hol, error: e2 },
     { data: cl, error: e3 },
     { data: rt, error: e4 },
-    { data: sent, error: e5 },
+    { data: com, error: e5 },
+    { data: comp, error: e6 },
+    { data: ci, error: e7 },
   ] = await Promise.all([
     supabase
       .from("application_requests")
@@ -75,12 +96,15 @@ Deno.serve(async (req) => {
       ),
     supabase.from("holidays").select("day"),
     supabase.from("clients").select(
-      "id, case_no, member_no, first_name, last_name, residence_type, residence_until, insurance, insurance_until",
+      "case_no, member_no, first_name, last_name, residence_type, residence_until, residence_notify_stop",
     ),
     supabase.from("residence_types").select("name, notify_months"),
-    supabase.from("expiry_notices").select("client_id, kind, until"),
+    supabase.from("commissions").select("id, case_no, member_no, product, company_id")
+      .in("product", Object.keys(INS_LABEL)),
+    supabase.from("commission_companies").select("id, name, number"),
+    supabase.from("client_insurances").select("commission_id, until, notify_stop"),
   ]);
-  const dbErr = e1 || e2 || e3 || e4 || e5;
+  const dbErr = e1 || e2 || e3 || e4 || e5 || e6 || e7;
   if (dbErr) return new Response(dbErr.message, { status: 500 });
 
   const holidays = new Set((hol ?? []).map((h) => h.day as string));
@@ -112,33 +136,40 @@ Deno.serve(async (req) => {
   }
   rows.sort((a, b) => a.days - b.days);
 
-  // Резиденции и страховки: одно уведомление за N месяцев до конца срока и одно в день окончания.
-  // Что уже отправлено, хранится в expiry_notices (клиент + вид + дата окончания): новый срок -> новые уведомления.
-  type Exp = { id: number; kind: string; until: string; line: string; days: number };
-  const done = new Set((sent ?? []).map((s) => `${s.client_id}|${s.kind}|${s.until}`));
-  const months = new Map((rt ?? []).map((r) => [r.name as string, r.notify_months as number]));
-  const soonExp: Exp[] = [], expired: Exp[] = [];
-  for (const c of cl ?? []) {
-    const who = `${nameOf(c.first_name, c.last_name)} (№ ${c.case_no}.${c.member_no})`;
-    const items: [string, string | null, number | undefined, string][] = [
-      ["residence", c.residence_until, months.get(c.residence_type ?? ""), `резиденция ${c.residence_type ?? ""}`],
-      ["insurance", c.insurance_until, INS_MONTHS, `страховка${c.insurance ? " " + c.insurance : ""}`],
-    ];
-    for (const [kind, until, n, what] of items) {
-      if (!until || n == null) continue;
-      const days = Math.round((new Date(until + "T00:00:00Z").getTime() - today.getTime()) / 864e5);
-      if (days <= 0) {
-        if (-days > EXPIRED_GRACE || done.has(`${c.id}|${kind}_expired|${until}`)) continue;
-        expired.push({ id: c.id, kind: `${kind}_expired`, until, days,
-          line: `• ${esc(who)} — ${esc(what)}, ${days === 0 ? "истекает сегодня" : `истекла ${ru(until)}`}` });
-      } else if (todayStr >= minusMonths(until, n) && !done.has(`${c.id}|${kind}_soon|${until}`)) {
-        soonExp.push({ id: c.id, kind: `${kind}_soon`, until, days,
-          line: `• ${esc(who)} — ${esc(what)}, до ${ru(until)} (осталось ${days} дн.)` });
-      }
-    }
+  // Резиденции и страховки: в отчёт попадают те, у кого сегодня день уведомления (см. isNoticeDay)
+  // и уведомления не прекращены кнопкой на сайте (notify_stop = текущий срок).
+  type Exp = { line: string; days: number };
+  const when = (until: string, days: number) =>
+    days > 0 ? `до ${ru(until)} (осталось ${days} дн.)`
+    : days === 0 ? `истекает сегодня`
+    : `истекла ${ru(until)} (просрочено на ${-days} дн.)`;
+  const left = (until: string) => Math.round(dayNo(until) - dayNo(todayStr));
+  const months = new Map((rt ?? []).map((r: any) => [r.name as string, r.notify_months as number]));
+  const people = new Map((cl ?? []).map((c: any) => [`${c.case_no}.${c.member_no}`, c]));
+  const who = (c: any, no: string) => c ? `${nameOf(c.first_name, c.last_name)} (№ ${no})` : `№ ${no}`;
+
+  const resList: Exp[] = [];
+  for (const c of (cl ?? []) as any[]) {
+    const n = months.get(c.residence_type ?? "");
+    const u = c.residence_until as string | null;
+    if (!u || n == null || c.residence_notify_stop === u || !isNoticeDay("res", u, n, todayStr)) continue;
+    const days = left(u);
+    resList.push({ days, line: `• ${esc(who(c, `${c.case_no}.${c.member_no}`))} — ${esc(c.residence_type)}, ${when(u, days)}` });
   }
-  soonExp.sort((a, b) => a.days - b.days);
-  expired.sort((a, b) => a.days - b.days);
+
+  const compName = new Map((comp ?? []).map((x: any) => [x.id, x.name || `№${x.number}`]));
+  const insById = new Map((ci ?? []).map((x: any) => [x.commission_id, x]));
+  const insList: Exp[] = [];
+  for (const r of (com ?? []) as any[]) {
+    const i = insById.get(r.id) as any;
+    const u = i?.until as string | null;
+    if (!u || i.notify_stop === u || !isNoticeDay("ins", u, INS_MONTHS, todayStr)) continue;
+    const no = `${r.case_no}.${r.member_no}`, days = left(u);
+    const what = `страховка ${INS_LABEL[r.product]}${r.company_id ? " — " + compName.get(r.company_id) : ""}`;
+    insList.push({ days, line: `• ${esc(who(people.get(no), no))} — ${esc(what)}, ${when(u, days)}` });
+  }
+  resList.sort((a, b) => a.days - b.days);
+  insList.sort((a, b) => a.days - b.days);
 
   const fmt = (r: Row) =>
     `• ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)} (${
@@ -149,11 +180,11 @@ Deno.serve(async (req) => {
   const soon = rows.filter((r) => r.days >= 0);
 
   let text = `📋 <b>Сроки на ${ru(todayStr)}</b>\n`;
-  if (!rows.length && !soonExp.length && !expired.length) text += "\nВсё спокойно, срочных нет ✅";
+  if (!rows.length && !resList.length && !insList.length) text += "\nВсё спокойно, срочных нет ✅";
   if (overdue.length) text += `\n🔴 <b>Просрочено:</b>\n${overdue.map(fmt).join("\n")}\n`;
   if (soon.length) text += `\n🟡 <b>Скоро:</b>\n${soon.map(fmt).join("\n")}\n`;
-  if (expired.length) text += `\n⛔ <b>Срок резиденции / страховки истёк:</b>\n${expired.map((e) => e.line).join("\n")}\n`;
-  if (soonExp.length) text += `\n🔔 <b>Пора продлевать резиденцию / страховку:</b>\n${soonExp.map((e) => e.line).join("\n")}`;
+  if (resList.length) text += `\n🪪 <b>Резиденции:</b>\n${resList.map((e) => e.line).join("\n")}\n`;
+  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}`;
 
   const chatIds = (Deno.env.get("TELEGRAM_CHAT_IDS") ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
@@ -172,12 +203,5 @@ Deno.serve(async (req) => {
     ),
   );
 
-  // Отмечаем уведомления отправленными, только если сообщение дошло хотя бы одному получателю
-  const notices = [...soonExp, ...expired].map((e) => ({ client_id: e.id, kind: e.kind, until: e.until }));
-  if (!dry && notices.length && results.some((s) => s === 200)) {
-    const { error } = await supabase.from("expiry_notices")
-      .upsert(notices, { onConflict: "client_id,kind,until", ignoreDuplicates: true });
-    if (error) return new Response(JSON.stringify({ results, notices_error: error.message }), { status: 500 });
-  }
   return new Response(JSON.stringify(results));
 });

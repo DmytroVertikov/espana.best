@@ -28,20 +28,22 @@
     {k:'birth_place',l:'Место рождения',t:'text',up:true},
     {k:'residence_type',l:'Резиденция',kind:'residence'},
     {k:'residence_until',l:'Срок действия резиденции',t:'date',kind:'date',notify:'res'},
-    {k:'insurance',l:'Страховка',t:'text'},
-    {k:'insurance_until',l:'Срок действия страховки',t:'date',kind:'date',notify:'ins'},
+    {k:'residence_notify_stop',kind:'hidden'}, // = срок резиденции, по которому уведомления прекращены
     {k:'phone_wa',kind:'bool'},
     {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
   // Поля, которые у основного клиента выводятся не в карточке, а в верхнем зелёном блоке (у членов семьи остаются в карточке).
-  var TOP_KEYS=['residence_type','residence_until','insurance','insurance_until'];
+  var TOP_KEYS=['residence_type','residence_until'];
   function topFieldsHtml(){
     var d=drafts[0];if(!d)return '';
-    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('');
+    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('')+'<div class="insbox full" data-ins="0">'+insHtml(0)+'</div>';
   }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
   var resTypes=[],INS_MONTHS=2;
+  // Страховки клиента берутся из вкладки «Комиссии» (строки со страховкой), срок действия хранится в client_insurances.
+  var INS_LABEL={health:'здоровья',home:'жилья',life:'смерти',car:'автомобиль'};
+  var insFor=null,insList=[],insBase={},insDraft={};
 
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -118,7 +120,7 @@
     if(f.kind==='date'&&v&&!validIso(v))return 'Дата в формате ДД.ММ.ГГГГ';
     return '';
   }
-  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'}
+  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'||f.kind==='residence'}
   // Дата уведомления: срок действия минус N месяцев (если такого дня в месяце нет, берётся последний день месяца).
   function minusMonths(iso,n){
     var r=ISO_RE.exec(iso);if(!r)return '';
@@ -126,6 +128,37 @@
     while(mo<1){mo+=12;y--}
     var last=new Date(Date.UTC(y,mo,0)).getUTCDate();if(d>last)d=last;
     return y+'-'+(mo<10?'0':'')+mo+'-'+(d<10?'0':'')+d;
+  }
+  function dayNo(iso){var r=ISO_RE.exec(iso);return r?Date.UTC(+r[1],+r[2]-1,+r[3])/864e5:NaN}
+  function addDays(iso,n){return new Date((dayNo(iso)+n)*864e5).toISOString().slice(0,10)}
+  function todayIso(){var t=new Date();return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
+  /* Дни уведомлений (то же правило в index.ts, функция отчёта в Telegram):
+     резиденция — за N месяцев, затем каждый месяц, в последний месяц каждую неделю (за 21, 14, 7 дней),
+                  в день окончания и далее каждый день просрочки;
+     страховка  — за 2 месяца, затем каждые две недели, в день окончания и далее каждую неделю. */
+  function isNoticeDay(kind,until,n,day){
+    var left=dayNo(until)-dayNo(day);
+    if(kind==='res'){
+      if(left<=0)return true;
+      for(var k=n;k>=1;k--)if(day===minusMonths(until,k))return true;
+      return n>=1&&(left===21||left===14||left===7);
+    }
+    if(left===0)return true;
+    if(left<0)return -left%7===0;
+    var st=minusMonths(until,n);
+    return day>=st&&(dayNo(day)-dayNo(st))%14===0;
+  }
+  function nextNotice(kind,until,n,from){
+    for(var i=0;i<1200;i++){var d=addDays(from,i);if(isNoticeDay(kind,until,n,d))return d}
+    return '';
+  }
+  // Текст под датой: следующее уведомление и кнопка «Прекратить уведомления» / «Возобновить уведомления»
+  function noticeHtml(kind,until,n,stopped,attr){
+    var td=todayIso(),left=dayNo(until)-dayNo(td);
+    var st=left<0?'Срок истёк '+(-left)+' дн. назад. ':left===0?'Срок истекает сегодня. ':'';
+    if(stopped)return esc(st)+'Уведомления прекращены. <button class="hlnk" type="button" '+attr+'>Возобновить уведомления</button>';
+    var nx=nextNotice(kind,until,n,td);
+    return esc(st)+'Следующее уведомление в Telegram: '+(nx===td?'сегодня':isoToRu(nx))+'. <button class="hlnk" type="button" '+attr+'>Прекратить уведомления</button>';
   }
   function resMonths(name){
     var t=resTypes.filter(function(x){return x.name===name})[0];
@@ -135,14 +168,15 @@
     var d=drafts[m];if(!d)return '&nbsp;';
     var v=norm(d[f.k]);
     if(!validIso(v))return '&nbsp;';
-    var n=f.notify==='ins'?INS_MONTHS:resMonths(norm(d.residence_type));
-    if(n==null)return 'Выберите вид резиденции, чтобы включить уведомление';
-    var t=new Date(),td=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
-    if(v<td)return 'Срок истёк';
-    var nd=minusMonths(v,n);
-    return 'Уведомление в Telegram '+(nd<=td?'уже отправлено или придёт в ближайшем отчёте':'с '+isoToRu(nd))+' (за '+n+' мес.)';
+    var n=resMonths(norm(d.residence_type));
+    if(n==null)return 'Выберите вид резиденции, чтобы включить уведомления';
+    return noticeHtml('res',v,n,norm(d.residence_notify_stop)===v,'data-rstop="'+m+'"');
   }
-  function neutralHint(f,m){return f.kind==='nie'?'Формат: X1234567L':f.notify?notifyHint(f,m):'&nbsp;'}
+  function neutralHint(f,m){
+    if(f.kind==='nie')return 'Формат: X1234567L';
+    if(f.kind==='residence')return 'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
+    return f.notify?notifyHint(f,m):'&nbsp;';
+  }
   function refreshHint(m,k){
     var f=F[k];if(!hasHint(f)||!drafts[m])return;
     var inp=document.querySelector('[data-m="'+m+'"][data-f="'+k+'"]'),h=document.querySelector('[data-hm="'+m+'"][data-hk="'+k+'"]');
@@ -188,7 +222,8 @@
     clients.forEach(function(c){
       if(c.case_no===cn){rows[c.member_no]=c;saved[c.member_no]=fromRow(c);drafts[c.member_no]=clone(saved[c.member_no])}
     });
-    renderList();renderCard();
+    insFor=null;insList=[];insBase={};insDraft={};
+    renderList();renderCard();loadIns(cn);
     document.body.setAttribute('data-mv',rows[0]?'card':'list');
     if(focusM)showBox(focusM);
   }
@@ -212,7 +247,7 @@
     if(!d||!base)return false;
     return FIELDS.some(function(f){return !(f.main&&m>0)&&norm(d[f.k])!==norm(base[f.k])});
   }
-  function isDirty(){return visibleNos().some(formDirty)||!!(window.DOCS&&DOCS.hasStaged())}
+  function isDirty(){return visibleNos().some(formDirty)||insDirtyIds().length>0||!!(window.DOCS&&DOCS.hasStaged())}
 
   /* ---------- список слева ---------- */
   function renderList(){
@@ -335,13 +370,49 @@
       +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>'
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
-    FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;h+=fieldHtml(f,m,d[f.k])});
-    h+='</div><div class="docs" data-docs="'+m+'"></div></section>';
+    FIELDS.forEach(function(f){if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;h+=fieldHtml(f,m,d[f.k])});
+    h+='</div>'+(isMain?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+'<div class="docs" data-docs="'+m+'"></div></section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
       +(saved[m]?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')+'</div>';
   }
+  /* ---------- страховки из «Комиссий» ---------- */
+  function insHtml(m){
+    if(insFor!==selCase)return '';
+    var list=insList.filter(function(x){return x.member_no===m});
+    var h='<h5 class="insh">Страховки</h5>';
+    if(!list.length)return h+'<p class="hint">Страховок нет. Они подставляются из вкладки «Комиссии» (строки со страховкой для этого клиента).</p>';
+    h+='<div class="g2">';
+    list.forEach(function(x){
+      var id=x.commission_id,d=insDraft[id];
+      var name='Страховка '+(INS_LABEL[x.product]||x.product)+(x.company?' — '+x.company:'')+(x.deal_date?' (от '+isoToRu(x.deal_date)+')':'');
+      h+='<label class="insl">'+esc(name)+'<input class="inl" data-insid="'+id+'" value="'+esc(isoToRu(d.until))+'" inputmode="numeric" placeholder="Срок действия, ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" aria-label="Срок действия: '+esc(name)+'">'
+        +'<span class="hint" data-inshint="'+id+'">'+insHint(id)+'</span></label>';
+    });
+    return h+'</div>';
+  }
+  function insHint(id){
+    var d=insDraft[id];if(!d)return '&nbsp;';
+    if(!d.until)return 'Укажите срок действия, чтобы включить уведомления';
+    if(!validIso(d.until))return '<span class="bad">Дата в формате ДД.ММ.ГГГГ</span>';
+    return noticeHtml('ins',d.until,INS_MONTHS,d.notify_stop===d.until,'data-istop="'+id+'"');
+  }
+  function paintIns(){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ins]'),function(b){b.innerHTML=insHtml(Number(b.getAttribute('data-ins')))});
+  }
+  function loadIns(cn){
+    insFor=null;insList=[];insBase={};insDraft={};
+    if(cn==null)return Promise.resolve();
+    return sb.rpc('case_insurances',{p_case:cn}).then(function(r){
+      if(selCase!==cn)return;
+      if(r.error){toast('Не удалось загрузить страховки: '+r.error.message);return}
+      insList=r.data||[];insFor=cn;
+      insList.forEach(function(x){insBase[x.commission_id]={until:x.until||'',notify_stop:x.notify_stop||''};insDraft[x.commission_id]=clone(insBase[x.commission_id])});
+      paintIns();updateBar();
+    });
+  }
+  function insDirtyIds(){return Object.keys(insDraft).filter(function(id){var a=insDraft[id],b=insBase[id];return a.until!==b.until||a.notify_stop!==b.notify_stop})}
   function renderCard(){
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
@@ -404,10 +475,18 @@
     if(f.wa)refreshWa(m,k);
     if(warn[m+':'+k]){delete warn[m+':'+k];el.classList.remove('chk')}
     refreshHint(m,k);
-    if(k==='residence_type')refreshHint(m,'residence_until');
+    if(k==='residence_type'||k==='residence_notify_stop')refreshHint(m,'residence_until');
     return true;
   }
+  function onInsInput(el){
+    var id=el.getAttribute&&el.getAttribute('data-insid');if(!id||!insDraft[id])return false;
+    var mv=maskDate(el.value);if(mv!==el.value){el.value=mv;try{el.setSelectionRange(mv.length,mv.length)}catch(_){}}
+    insDraft[id].until=ruToIso(mv)||mv;
+    var h=document.querySelector('[data-inshint="'+id+'"]');if(h)h.innerHTML=insHint(id);
+    updateBar();return true;
+  }
   $('main').addEventListener('input',function(e){
+    if(onInsInput(e.target))return;
     if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
@@ -415,6 +494,7 @@
     updateBar();
   });
   $('main').addEventListener('change',function(e){
+    if(e.target.hasAttribute&&e.target.hasAttribute('data-insid'))return;
     if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
@@ -434,6 +514,18 @@
   });
   $('main').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-opendict')){setTab('dict');return}
+    if(b.hasAttribute('data-rstop')){
+      var rm=Number(b.getAttribute('data-rstop')),rd=drafts[rm];if(!rd)return;
+      rd.residence_notify_stop=norm(rd.residence_notify_stop)===norm(rd.residence_until)?'':rd.residence_until;
+      refreshHint(rm,'residence_until');updateBar();return;
+    }
+    if(b.hasAttribute('data-istop')){
+      var iid=b.getAttribute('data-istop'),idd=insDraft[iid];if(!idd)return;
+      idd.notify_stop=idd.notify_stop===idd.until?'':idd.until;
+      var ih=document.querySelector('[data-inshint="'+iid+'"]');if(ih)ih.innerHTML=insHint(iid);
+      updateBar();return;
+    }
     if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));updateBar();return}
     if(b.hasAttribute('data-scan')){scanM=Number(b.getAttribute('data-scan'));if(!scanBusy)$('scanFile').click();return}
     if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
@@ -712,6 +804,7 @@
     var d=drafts[m],o={};
     FIELDS.forEach(function(f){
       if(f.kind==='bool'){o[f.k]=!!d[f.k];return}
+      if(f.kind==='hidden'){var hv=norm(d[f.k]);o[f.k]=hv&&hv===norm(d.residence_until)?hv:null;return}
       if(f.main){
         if(m>0){o[f.k]=null;return}
         var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
@@ -730,8 +823,8 @@
   }
   function save(){
     if(busy||!drafts[0])return;
-    var nos=visibleNos().filter(formDirty);
-    if(!nos.length&&!(window.DOCS&&DOCS.hasStaged()))return;
+    var nos=visibleNos().filter(formDirty),insIds=insDirtyIds();
+    if(!nos.length&&!insIds.length&&!(window.DOCS&&DOCS.hasStaged()))return;
     var bad=false;
     nos.forEach(function(m){
       FIELDS.forEach(function(f){
@@ -739,10 +832,15 @@
         if(errOf(f,drafts[m][f.k])){bad=true;touched[m+':'+f.k]=1;refreshHint(m,f.k)}
       });
     });
+    insIds.forEach(function(id){var u=insDraft[id].until;if(u&&!validIso(u))bad=true});
     if(bad){toast('Проверьте выделенные поля');return}
     busy=true;updateBar();
     var chain=Promise.resolve();
     nos.forEach(function(m){chain=chain.then(function(){return saveOne(m)})});
+    if(insIds.length)chain=chain.then(function(){
+      var up=insIds.map(function(id){var d=insDraft[id];return {commission_id:+id,until:d.until||null,notify_stop:d.notify_stop&&d.notify_stop===d.until?d.notify_stop:null}});
+      return sb.from('client_insurances').upsert(up).then(function(r){if(r.error)throw r.error});
+    });
     var okSave=false;
     chain.then(function(){okSave=true;toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;return reload(selCase,focusM)})
       .then(function(){if(okSave&&window.DOCS)return DOCS.afterSave(nos)});
