@@ -15,7 +15,7 @@
   --accent:#1c5566; --accent-ink:#ffffff; --accent-soft:#e1eef1;
   --crit:#b3261e; --crit-soft:#fbe7e5;
   --warn:#8a5a00; --warn-soft:#fbefd2;
-  --tb-violet:#F1EEFA; --ta-violet:#7B68C9;
+  --tb-violet:#F1EEFA; --ta-violet:#7B68C9; --tb-res:#FFF6C4; --tb-resf:#FFECA0; --ta-res:#C9A100;
   --scan:#c2410c; --scan-ink:#ffffff;
   --font:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -26,7 +26,7 @@
     --accent:#6fb7c9; --accent-ink:#0c1a20; --accent-soft:#1d3640;
     --crit:#ff8c84; --crit-soft:#3a1f1d;
     --warn:#f0c36a; --warn-soft:#3a2f14;
-    --tb-violet:#262238; --ta-violet:#a897ee;
+    --tb-violet:#262238; --ta-violet:#a897ee; --tb-res:#3a3416; --tb-resf:#463b12; --ta-res:#e0c040;
     --scan:#f4a259; --scan-ink:#1b1206;
   }
 }
@@ -496,6 +496,16 @@ body[data-tab="svc"] .aptbl .lnk,body[data-tab="not"] .aptbl .lnk{width:76px;min
 body[data-tab="svc"] .aptbl th.eq,body[data-tab="svc"] .aptbl td.eq,body[data-tab="not"] .aptbl th.eq,body[data-tab="not"] .aptbl td.eq{width:104px;min-width:104px;max-width:104px}
 body[data-tab="svc"] .aptbl th.exl,body[data-tab="svc"] .aptbl td.exl{min-width:310px}
 .aptbl tr.row.fam:hover td{background:var(--sel)}
+/* «Получен результат»: жёлтая строка, у членов семьи — соседний, чуть более тёплый жёлтый */
+.aptbl tr.row.res td{background:var(--tb-res)}
+.aptbl tr.row.res.fam td{background:var(--tb-resf)}
+.aptbl tr.row.res td.c-no{box-shadow:inset 3px 0 0 var(--ta-res)}
+.aptbl tr.row.res:hover td{background:var(--sel)}
+.aptbl td.resc,.aptbl th.resc,.aptbl td.vatc,.aptbl th.vatc{text-align:center;width:74px;min-width:74px;max-width:74px}
+.resck{display:inline-flex;align-items:center;justify-content:center;padding:4px;cursor:pointer}
+.aptbl .resck input.ce{width:18px;height:18px;min-width:18px;margin:0;padding:0;cursor:pointer;accent-color:var(--ta-res)}
+.vatn{display:block;font-size:11.5px;color:var(--muted);font-weight:400;white-space:nowrap}
+.resd{margin-top:8px}
 
 /* поля ввода выровнены по новым (меньшим) отступам ячеек */
 body[data-tab="svc"] .aptbl td .ce,body[data-tab="not"] .aptbl td .ce{margin-left:-3px;width:calc(100% + 3px)}
@@ -602,10 +612,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
           <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
-          <label class="chk2"><input type="checkbox" id="apAll"> Все поля</label>
           <label class="chk2"><input type="checkbox" id="apDates"> Даты и дозапросы</label>
-          <label class="chk2"><input type="checkbox" id="apMoney"> Деньги</label>
-          <label class="chk2" id="apMedWrap" hidden><input type="checkbox" id="apMed"> Посредник</label>
           <label class="chk2"><input type="checkbox" id="apHideDone"> Скрыть завершённые</label>
           <span class="apsum" id="apSum"></span>
         </div>
@@ -678,10 +685,10 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=med2"></script>
-<script src="apps.js?v=edit42"></script>
+<script src="apps.js?v=res1"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
-<script src="bill.js?v=bill30"></script>
+<script src="bill.js?v=vat1"></script>
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=com11"></script>
 <script src="mediators.js?v=med6"></script>

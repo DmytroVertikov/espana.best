@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=true,showMoney=false,showMed=false,showDates=false,openReqs={},openFees={},openMed={},query='';
+  var showDone=true,showDates=false,openReqs={},query='';
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -93,11 +93,6 @@
       holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
       svcList=rs[3].data||[];
       isAdmin=!!(rs[2].data&&rs[2].data.role==='admin');
-      if(!isAdmin)return;
-      return sb.from('application_mediator').select('*').then(function(r){
-        var m={};(r.data||[]).forEach(function(x){m[x.application_id]=x});
-        apps.forEach(function(a){a.mediator=m[a.id]||null});
-      });
     }).then(function(){takeOrig();loaded=true},function(e){toast('Не удалось загрузить подачи: '+(e&&e.message||e))}).then(function(){loading=false});
   }
 
@@ -106,7 +101,6 @@
     if(v==null||v==='')return '';
     return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
   }
-  function hasMoney(a){return a.fee_filing!=null||a.fee_translation!=null||a.fee_state!=null||a.paid!=null}
   // Дозапросов может быть сколько угодно: они идут построчно внутри ячейки (1, 2, 3...),
   // поэтому ширина таблицы не растёт, а строка клиента становится выше только у тех, у кого их много.
   // Колонки «Дозапросы» и «Ответы» выровнены построчно: строка N слева и справа относится к одному дозапросу.
@@ -117,12 +111,9 @@
   function dcell(a,k){
     return '<input class="ce dt" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" data-k="'+k+'" value="'+esc(a[k]?isoToRu(a[k]):'')+'">';
   }
-  function mcell(a,k){
-    return '<input class="ce mn" type="text" inputmode="decimal" autocomplete="off" data-k="'+k+'" value="'+esc(numStr(a[k]))+'">';
-  }
-  function mmcell(a,k,cls){
-    var m=a.mediator||{};
-    return '<input class="ce '+cls+'" type="text" autocomplete="off" '+(cls==='mn'?'inputmode="decimal" ':'')+'data-mk="'+k+'" value="'+esc(cls==='mn'?numStr(m[k]):(m[k]||''))+'">';
+  // «Получен результат»: галочка; строка с галочкой подсвечивается жёлтым
+  function rescell(a){
+    return '<label class="resck" title="Получен результат"><input type="checkbox" class="ce" data-k="result_received"'+(a.result_received?' checked':'')+' aria-label="Получен результат"></label>';
   }
   // Услуга: можно выбрать из справочника (стрелка) или ввести своё значение
   function svcSel(a){
@@ -149,19 +140,9 @@
     if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
     return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
   }
-  function debtCell(r){
-    if(!hasMoney(r.a))return '';
-    var d=+r.a.debt;return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
-  }
-  // долг посреднику = «Посредник, €» − «Отдано посреднику, €» (виден только администратору)
-  function mdebtCell(r){
-    var m=r.a.mediator;if(!m||(m.owed==null&&m.paid==null))return '';
-    var d=Math.round(((+m.owed||0)-(+m.paid||0))*100)/100;
-    return '<span class="'+(d>0?'debt':'')+'">'+money(d)+'</span>';
-  }
   function anyOpen(o){for(var k in o)return true;return false}
   function pruneOpen(rows){
-    [openReqs,openFees,openMed].forEach(function(o){Object.keys(o).forEach(function(k){if(!rows.some(function(r){return String(r.a.id)===k}))delete o[k]})});
+    [openReqs].forEach(function(o){Object.keys(o).forEach(function(k){if(!rows.some(function(r){return String(r.a.id)===k}))delete o[k]})});
   }
   function columns(){
     var cols=[
@@ -187,19 +168,7 @@
       {id:'dec',h:'Решение',c:'dec',f:function(r){return decSel(r.a)}},
       {id:'decd',h:'Дата решения',c:'dt',f:function(r){return dcell(r.a,'decided_on')}}
     );
-    if(showMoney||anyOpen(openFees))cols.push(
-      {id:'f1',g:'f',h:'Подача, €',c:'lft',f:function(r){return mcell(r.a,'fee_filing')}},
-      {id:'f2',g:'f',h:'Перевод\nнесудимости, €',c:'lft',f:function(r){return mcell(r.a,'fee_translation')}},
-      {id:'f3',g:'f',h:'Пошлина, €',c:'lft',f:function(r){return mcell(r.a,'fee_state')}},
-      {id:'f4',g:'f',h:'Оплачено, €',c:'lft',f:function(r){return mcell(r.a,'paid')}}
-    );
-    cols.push({id:'debt',h:'Долг\nклиента, €',c:'lft',f:debtCell});
-    if(isAdmin&&(showMed||anyOpen(openMed)))cols.push(
-      {id:'m1',g:'m',h:'Имя\nпосредника',c:'med',f:function(r){return mmcell(r.a,'mediator','')}},
-      {id:'m2',g:'m',h:'Посредник, €',c:'lft',f:function(r){return mmcell(r.a,'owed','mn')}},
-      {id:'m3',g:'m',h:'Отдано\nпосреднику, €',c:'lft',f:function(r){return mmcell(r.a,'paid','mn')}}
-    );
-    if(isAdmin)cols.push({id:'mdebt',h:'Долг\nпосреднику, €',c:'lft',f:mdebtCell});
+    cols.push({id:'res',h:'Получен\nрезультат',c:'resc',f:function(r){return rescell(r.a)}});
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     return cols;
   }
@@ -232,11 +201,10 @@
     });
     return {rows:rows,total:total};
   }
-  // колонки дозапросов, сумм и посредника раскрываются для одного клиента (клик по «Стадии», «Сроку», «Долгу») или для всех (галочки сверху)
+  // колонки дозапросов раскрываются для одного клиента (клик по «Стадии» или «Сроку») или для всех (галочка сверху)
   function rowOn(c,r){
     if(!c.g)return true;
-    var id=r.a.id;
-    return c.g==='r'?(showDates||!!openReqs[id]):c.g==='f'?(showMoney||!!openFees[id]):(showMed||!!openMed[id]);
+    return showDates||!!openReqs[r.a.id];
   }
   function render(){
     var pane=$('appsPane');if(!pane)return;
@@ -253,7 +221,7 @@
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Снимите «Скрыть завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
-      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
+      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
     });
     $('apTbl').innerHTML=h+'</tbody>';
     autosize($('apTbl'));
@@ -264,7 +232,7 @@
   function findApp(id){for(var i=0;i<apps.length;i++)if(apps[i].id===id)return apps[i];return null}
   function trOf(id){return document.querySelector('#apTbl tr.row[data-id="'+id+'"]')}
   // после правки одной ячейки пересчитываем стадию, срок и долг только в этой строке: порядок строк не прыгает под руками
-  var CALC={stg:stageCell,due:dueCell,debt:debtCell,mdebt:mdebtCell};
+  var CALC={stg:stageCell,due:dueCell};
   function refreshRow(id,also){
     var a=findApp(id),tr=trOf(id);if(!a||!tr)return;
     var r=analyse(a,todayIso()),cols=columns(),by={};
@@ -273,6 +241,7 @@
       var td=tr.querySelector('td[data-col="'+k+'"]');
       if(td&&by[k])td.innerHTML=(CALC[k]||by[k].f)(r);
     });
+    tr.classList.toggle('res',!!a.result_received);
     autosize(tr);
     var urgent=0;
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(x){return !x.decision}).length+'</b>'+(function(){apps.forEach(function(x){var q=analyse(x,todayIso());if(q.di&&q.di.cls==='crit')urgent++});return urgent?' · срочных: <b class="crit">'+urgent+'</b>':''})();
@@ -287,7 +256,6 @@
     return isNaN(n)?{err:1}:{v:n};
   }
   function draftFrom(a){
-    var m=a&&a.mediator||{};
     return {
       id:a?a.id:null,
       d:{
@@ -295,16 +263,15 @@
         service:a&&a.service||'',expediente:a&&a.expediente||'',
         arrival_on:a&&a.arrival_on||'',visa_until:a&&a.visa_until||'',filed_on:a&&a.filed_on||'',
         decision:a&&a.decision||'',decided_on:a&&a.decided_on||'',
-        fee_filing:a?numStr(a.fee_filing):'',fee_translation:a?numStr(a.fee_translation):'',fee_state:a?numStr(a.fee_state):'',paid:a?numStr(a.paid):'',
+        result_received:!!(a&&a.result_received),
         comment:a&&a.comment||''
       },
-      med:{mediator:m.mediator||'',owed:numStr(m.owed),paid:numStr(m.paid)},
       reqs:a?sortReqs(a).map(function(r){return {id:r.id,requested_on:r.requested_on||'',answered_on:r.answered_on||''}}):[],
       delReqs:[],
       a:a
     };
   }
-  function snap(){return JSON.stringify({d:cur.d,med:cur.med,reqs:cur.reqs,del:cur.delReqs})}
+  function snap(){return JSON.stringify({d:cur.d,reqs:cur.reqs,del:cur.delReqs})}
   function formDirty(){return !!cur&&snap()!==cur.orig}
   function isDirty(){return formDirty()||tableDirty()}
   function dateInp(k,v,extra){
@@ -336,18 +303,6 @@
     if(warn){
       var f=cur.d.filed_on,bad=cur.reqs.some(function(x){return f&&validIso(f)&&x.requested_on&&validIso(x.requested_on)&&x.requested_on<f});
       warn.textContent=bad?'Дата дозапроса раньше даты подачи: проверьте даты.':'';
-    }
-  }
-  function refreshDebt(){
-    var g=function(k){var p=parseMoney(cur.d[k]);return p.v||0};
-    var debt=g('fee_filing')+g('fee_translation')+g('fee_state')-g('paid');
-    $('dDebt').value=money(Math.round(debt*100)/100)||'0';
-    $('dDebt').classList.toggle('debt',debt>0);
-    var md=$('dMDebt');
-    if(md){
-      var o=parseMoney(cur.med.owed).v||0,pd=parseMoney(cur.med.paid).v||0;
-      md.value=money(Math.round((o-pd)*100)/100)||'0';
-      md.classList.toggle('debt',o-pd>0);
     }
   }
   /* ---------- выбор клиента: поиск по имени или номеру, варианты видны уже после первой цифры или буквы ---------- */
@@ -416,22 +371,11 @@
       +'<label>Дата подачи'+dateInp('',cur.d.filed_on,'data-k="filed_on"')+'</label><span></span></div>'
       +'<h4>Решение</h4><div class="dgrid"><label>Ответ<select class="inl" data-k="decision"><option value="">— ещё нет —</option>'
       +'<option value="positivo">positivo</option><option value="negativo">negativo</option></select></label>'
-      +'<label>Дата ответа'+dateInp('',cur.d.decided_on,'data-k="decided_on"')+'</label></div></div>'
+      +'<label>Дата ответа'+dateInp('',cur.d.decided_on,'data-k="decided_on"')+'</label></div>'
+      +'<label class="chk2 resd"><input type="checkbox" data-k="result_received"'+(cur.d.result_received?' checked':'')+'> Получен результат</label></div>'
       +'<div class="dsec"><h4>Дозапросы</h4><div id="dReqs"></div><div class="hint bad" id="dWarn"></div>'
       +'<div><button class="btn small ghost" type="button" id="dAddReq">+ Добавить дозапрос</button></div></div>'
-      +'<div class="dpair"><div class="dsec"><h4>Деньги</h4><div class="dgrid">'
-      +'<label>Подача, €'+txtInp('',cur.d.fee_filing,'data-k="fee_filing" inputmode="decimal"')+'</label>'
-      +'<label>Перевод несудимости, €'+txtInp('',cur.d.fee_translation,'data-k="fee_translation" inputmode="decimal"')+'</label>'
-      +'<label>Пошлина, €'+txtInp('',cur.d.fee_state,'data-k="fee_state" inputmode="decimal"')+'</label>'
-      +'<label>Оплачено, €'+txtInp('',cur.d.paid,'data-k="paid" inputmode="decimal"')+'</label>'
-      +'<label>Долг, €<input class="inl ro" id="dDebt" readonly tabindex="-1"><span class="hint">Подача + перевод + пошлина − оплачено</span></label></div></div>';
-    if(isAdmin){
-      h+='<div class="dsec"><h4>Посредник</h4><div class="dgrid">'
-        +'<label class="wide">Имя посредника'+txtInp('',cur.med.mediator,'data-mk="mediator"')+'</label>'
-        +'<label>Посредник, €'+txtInp('',cur.med.owed,'data-mk="owed" inputmode="decimal"')+'</label>'
-        +'<label>Отдано посреднику, €'+txtInp('',cur.med.paid,'data-mk="paid" inputmode="decimal"')+'</label>'
-        +'<label>Долг посреднику, €<input class="inl ro" id="dMDebt" readonly tabindex="-1"><span class="hint">Посредник − отдано посреднику</span></label></div></div>';
-    }
+      +'<div class="dpair">';
     h+='<div class="dcm"><h4>Комментарий</h4><label><textarea class="inl" rows="1" data-k="comment"></textarea></label></div></div></div></div>'
       +'<div class="df"><span class="sp"></span><button class="btn ghost" type="button" id="dCancel">Отмена</button><button class="btn" type="button" id="dSave">Сохранить</button></div>';
     dr.innerHTML=h;dr.hidden=false;
@@ -441,7 +385,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#apTbl tr.on'),function(t){t.classList.remove('on')});
     if(a){var tr=trOf(id);if(tr)tr.classList.add('on')}
     cur.orig=snap();
-    refreshReqs();refreshDebt();
+    refreshReqs();
     dockPad();
     if(!a)$('dCliQ').focus();
   }
@@ -463,15 +407,13 @@
   }
   $('apDrawer').addEventListener('input',function(e){
     var el=e.target;if(!cur)return;
-    var k=el.getAttribute('data-k'),mk=el.getAttribute('data-mk'),ri=el.getAttribute('data-ri');
+    var k=el.getAttribute('data-k'),ri=el.getAttribute('data-ri');
     if(el.id==='dCliQ'){cur.d.client_id='';$('dCliSel').textContent='';showClientList();return}
     if(ri!=null&&el.getAttribute('data-rf')){
       cur.reqs[+ri][el.getAttribute('data-rf')]=readDate(el);refreshReqDue(+ri);return;
     }
-    if(mk){cur.med[mk]=el.value;if(mk!=='mediator')refreshDebt();return}
-    if(!k)return;
+    if(!k||k==='result_received')return;
     cur.d[k]=(k==='arrival_on'||k==='visa_until'||k==='filed_on'||k==='decided_on')?readDate(el):el.value;
-    if(k==='fee_filing'||k==='fee_translation'||k==='fee_state'||k==='paid')refreshDebt();
     if(k==='filed_on')cur.reqs.forEach(function(r,i){refreshReqDue(i)});
   });
   $('apDrawer').addEventListener('focusin',function(e){if(cur&&e.target.id==='dCliQ')showClientList()});
@@ -498,6 +440,7 @@
     var el=e.target;if(!cur)return;
     var kk=el.getAttribute('data-k');
     if(kk==='decision'||kk==='service')cur.d[kk]=el.value;
+    if(kk==='result_received')cur.d.result_received=el.checked;
   });
   $('apDrawer').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b||!cur)return;
@@ -536,16 +479,12 @@
       if(!r.requested_on)bad='У каждого дозапроса должна быть дата';
       if((r.requested_on&&!validIso(r.requested_on))||(r.answered_on&&!validIso(r.answered_on)))bad='Дата в формате ДД.ММ.ГГГГ';
     });
-    var money={},mk=['fee_filing','fee_translation','fee_state','paid'];
-    mk.forEach(function(k){var p=parseMoney(d[k]);if(p.err)bad='Суммы вводятся числом';money[k]=p.v});
-    var mo=parseMoney(cur.med.owed),mp=parseMoney(cur.med.paid);
-    if(mo.err||mp.err)bad='Суммы вводятся числом';
     if(bad){toast(bad);return}
     var payload={
       service:d.service.trim()||null,expediente:d.expediente.trim()||null,
       arrival_on:d.arrival_on||null,visa_until:d.visa_until||null,filed_on:d.filed_on||null,
       decision:d.decision||null,decided_on:d.decided_on||null,
-      fee_filing:money.fee_filing,fee_translation:money.fee_translation,fee_state:money.fee_state,paid:money.paid,
+      result_received:!!d.result_received,
       comment:d.comment.trim()||null
     };
     var btn=$('dSave'),savedId=null,note='';btn.disabled=true;
@@ -560,13 +499,6 @@
         if(x.id!=null)chain=chain.then(function(){return sb.from('application_requests').update(row).eq('id',x.id).then(chk)});
         else chain=chain.then(function(){return sb.from('application_requests').insert(Object.assign({application_id:id},row)).then(chk)});
       });
-      if(isAdmin){
-        var has=cur.med.mediator.trim()||mo.v!=null||mp.v!=null;
-        chain=chain.then(function(){
-          return has?sb.from('application_mediator').upsert({application_id:id,mediator:cur.med.mediator.trim()||null,owed:mo.v,paid:mp.v}).then(chk)
-                    :sb.from('application_mediator').delete().eq('application_id',id).then(chk);
-        });
-      }
       return chain;
     }).then(function(){
       closeDrawer(true);
@@ -588,7 +520,7 @@
 
   /* ---------- редактирование прямо в таблице ---------- */
   var DATEK={arrival_on:1,visa_until:1,filed_on:1,decided_on:1,requested_on:1,answered_on:1};
-  var MONEYK={fee_filing:1,fee_translation:1,fee_state:1,paid:1};
+  var MONEYK={};
   var seq=0;
   function mark(el,cls){el.classList.add(cls);setTimeout(function(){el.classList.remove(cls)},1200)}
   function parseCell(k,el){
@@ -601,13 +533,12 @@
   }
   function shown(k,v){return DATEK[k]?(v?isoToRu(v):''):(MONEYK[k]?numStr(v):(v==null?'':v))}
   // Правки в таблице копятся как черновик; в базу они уходят только по кнопке «Сохранить» внизу, «Отмена» возвращает всё как было.
-  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','fee_filing','fee_translation','fee_state','paid','comment'];
+  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','result_received','comment'];
   var orig={};
   function stateOf(a){
-    var f={};FKEYS.forEach(function(k){f[k]=a[k]==null?null:(MONEYK[k]?+a[k]:a[k])});
-    var m=a.mediator?{mediator:a.mediator.mediator||null,owed:a.mediator.owed==null?null:+a.mediator.owed,paid:a.mediator.paid==null?null:+a.mediator.paid}:null;
+    var f={};FKEYS.forEach(function(k){f[k]=k==='result_received'?!!a[k]:(a[k]==null?null:a[k])});
     var r=(a.application_requests||[]).map(function(q){return {id:q.id,k:q._k,requested_on:q.requested_on||'',answered_on:q.answered_on||''}});
-    return {f:f,m:m,r:r};
+    return {f:f,r:r};
   }
   function takeOrig(){
     orig={};apps.forEach(function(a){orig[a.id]=JSON.parse(JSON.stringify(stateOf(a)))});
@@ -622,25 +553,14 @@
     $('apBarMsg').textContent=n?('Несохранённые изменения: '+n+' '+(n===1?'подача':(n<5?'подачи':'подач'))):'';
     dockPad();
   }
-  function recalcDebt(a){a.debt=Math.round(((+a.fee_filing||0)+(+a.fee_translation||0)+(+a.fee_state||0)-(+a.paid||0))*100)/100}
   function saveField(a,k,el){
+    if(k==='result_received'){a.result_received=el.checked;refreshRow(a.id);updateBar();return}
     var p=parseCell(k,el);
     if(p.err){el.classList.add('bad');toast(p.err);return}
     el.classList.remove('bad');
     el.value=shown(k,p.v);
     a[k]=p.v;
     var st=el.parentNode&&el.parentNode.querySelector&&el.parentNode.querySelector('.selt');if(st)st.textContent=p.v||'';
-    if(MONEYK[k])recalcDebt(a);
-    refreshRow(a.id);updateBar();
-  }
-  function saveMed(a,k,el){
-    var p=k==='mediator'?{v:el.value.trim()||null}:parseMoney(el.value);
-    if(p.err){el.classList.add('bad');toast('Суммы вводятся числом');return}
-    el.classList.remove('bad');
-    var m=a.mediator||{mediator:null,owed:null,paid:null};
-    el.value=k==='mediator'?(p.v||''):numStr(p.v);
-    var n={mediator:m.mediator,owed:m.owed,paid:m.paid};n[k]=p.v;
-    a.mediator=(n.mediator||n.owed!=null||n.paid!=null)?n:null;
     refreshRow(a.id);updateBar();
   }
   function reqOf(a,key){var l=a.application_requests||[];for(var i=0;i<l.length;i++)if(l[i]._k===key)return l[i];return null}
@@ -682,12 +602,6 @@
       else{var ox=o.r.filter(function(x){return x.id===q.id})[0];
         if(ox&&(ox.requested_on!==(q.requested_on||'')||ox.answered_on!==(q.answered_on||'')))chain=chain.then(function(){return sb.from('application_requests').update(row).eq('id',q.id).then(chk)});}
     });
-    if(isAdmin&&JSON.stringify(c.m)!==JSON.stringify(o.m)){
-      chain=chain.then(function(){
-        return c.m?sb.from('application_mediator').upsert({application_id:id,mediator:c.m.mediator,owed:c.m.owed,paid:c.m.paid}).then(chk)
-                  :sb.from('application_mediator').delete().eq('application_id',id).then(chk);
-      });
-    }
     return chain;
   }
   function tableSave(){
@@ -729,9 +643,8 @@
       el.selectedIndex=0;return;
     }
     var id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
-    var k=el.getAttribute('data-k'),mk=el.getAttribute('data-mk'),rq=el.getAttribute('data-rq');
+    var k=el.getAttribute('data-k'),rq=el.getAttribute('data-rq');
     if(rq)saveReqField(a,rq,el.getAttribute('data-rf'),el);
-    else if(mk)saveMed(a,mk,el);
     else if(k)saveField(a,k,el);
   });
   /* Автоподстановка в колонке «Услуга»: при вводе (и при входе в пустое поле) под полем появляется список подходящих
@@ -801,16 +714,13 @@
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
   });
   // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает
-  // клик по «Долгу» так же открывает четыре суммы рядом
   $('apTbl').addEventListener('click',function(e){
-    var t=e.target.closest&&e.target.closest('td.stg,td.due-c,td[data-col="debt"],td[data-col="mdebt"]');
+    var t=e.target.closest&&e.target.closest('td.stg,td.due-c');
     if(!t||e.target.closest('button,input,select,textarea'))return;
     var tr=t.closest('tr.row'),rid=tr?+tr.getAttribute('data-id'):null;
     if(rid==null)return;
     function flip(o){if(o[rid])delete o[rid];else o[rid]=1}
-    if(t.getAttribute('data-col')==='mdebt'){if(showMed)return;flip(openMed)}
-    else if(t.getAttribute('data-col')==='debt'){if(showMoney)return;flip(openFees)}
-    else{if(showDates)return;flip(openReqs)}
+    if(showDates)return;flip(openReqs);
     render();
   });
 
@@ -828,20 +738,11 @@
   $('apNew').addEventListener('click',function(){openDrawer(null)});
   $('apQ').addEventListener('input',function(){query=this.value;render()});
   $('apHideDone').addEventListener('change',function(){showDone=!this.checked;render()});
-  // группы колонок: можно включить по отдельности или все сразу («Все поля»); выбор запоминается в браузере
-  function saveView(){try{localStorage.setItem('apView',JSON.stringify({d:showDates,m:showMoney,p:showMed}))}catch(_){}}
-  function loadView(){try{var v=JSON.parse(localStorage.getItem('apView')||'{}');showDates=!!v.d;showMoney=!!v.m;showMed=!!v.p}catch(_){}}
-  function syncChecks(){
-    $('apDates').checked=showDates;$('apMoney').checked=showMoney;$('apMed').checked=showMed;
-    $('apAll').checked=showDates&&showMoney&&(!isAdmin||showMed);
-  }
+  // галочка «Даты и дозапросы»: выбор запоминается в браузере
+  function saveView(){try{localStorage.setItem('apView',JSON.stringify({d:showDates}))}catch(_){}}
+  function loadView(){try{var v=JSON.parse(localStorage.getItem('apView')||'{}');showDates=!!v.d}catch(_){}}
+  function syncChecks(){$('apDates').checked=showDates}
   $('apDates').addEventListener('change',function(){showDates=this.checked;syncChecks();saveView();render()});
-  $('apMoney').addEventListener('change',function(){showMoney=this.checked;syncChecks();saveView();render()});
-  $('apMed').addEventListener('change',function(){showMed=this.checked;syncChecks();saveView();render()});
-  $('apAll').addEventListener('change',function(){
-    showDates=showMoney=this.checked;if(isAdmin)showMed=this.checked;
-    syncChecks();saveView();render();
-  });
   loadView();
   document.addEventListener('keydown',function(e){
     if(e.key!=='Escape')return;
@@ -852,14 +753,12 @@
 
   function refresh(){
     return load().then(function(){
-      $('apMedWrap').hidden=!isAdmin;
-      if(!isAdmin)showMed=false;
       syncChecks();render();updateBar();
     });
   }
   window.APPS={
     show:function(){refresh()},
-    reset:function(){openMed={};openReqs={};openFees={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
