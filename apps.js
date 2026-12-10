@@ -202,7 +202,28 @@
     el.classList.remove('bad');
     a.client_id=hit?hit.id:null;a.clients=hit?{id:hit.id,case_no:hit.case_no,member_no:hit.member_no,first_name:hit.first_name,last_name:hit.last_name}:null;
     el.value=hit?cliLabel(hit):'';el.classList.toggle('need',!hit);
+    syncFamily(a,hit);
     updateBar();
+  }
+  // Если у клиента есть семья (несколько человек в одном деле), для остальных членов семьи сразу появляются свои новые строки.
+  // Строки, добавленные автоматически при прошлом выборе в этой же строке, заменяются; вручную добавленные не трогаем.
+  function syncFamily(a,hit){
+    var gone=a._auto||[];
+    apps=apps.filter(function(x){return !(x._new&&gone.indexOf(x.id)>=0)});
+    a._auto=[];
+    if(!hit){render();return}
+    var taken={};
+    apps.forEach(function(x){if(x._new&&x.client_id)taken[x.client_id]=1});
+    var fam=C.getClients().filter(function(c){return c.case_no===hit.case_no&&c.id!==hit.id&&!taken[c.id]})
+      .sort(function(x,y){return x.member_no-y.member_no});
+    var at=apps.indexOf(a)+1;
+    fam.forEach(function(c){
+      var n={id:-(++newSeq),_new:true,client_id:c.id,clients:{id:c.id,case_no:c.case_no,member_no:c.member_no,first_name:c.first_name,last_name:c.last_name},
+        service:null,expediente:null,arrival_on:null,visa_until:null,filed_on:null,decision:null,decided_on:null,result_received:false,comment:null,application_requests:[]};
+      apps.splice(at++,0,n);a._auto.push(n.id);
+    });
+    render();
+    if(fam.length)toast('Добавлены подачи для семьи: '+fam.length);
   }
   function visibleRows(){
     var today=todayIso(),q=query.trim().toUpperCase(),all=apps.map(function(a){return analyse(a,today)});
