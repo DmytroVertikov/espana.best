@@ -34,6 +34,12 @@
     {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
+  // Поля, которые у основного клиента выводятся не в карточке, а в верхнем зелёном блоке (у членов семьи остаются в карточке).
+  var TOP_KEYS=['residence_type','residence_until','insurance','insurance_until'];
+  function topFieldsHtml(){
+    var d=drafts[0];if(!d)return '';
+    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('');
+  }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
   var resTypes=[],INS_MONTHS=2;
 
@@ -307,7 +313,7 @@
       +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>'
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
-    FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain))return;h+=fieldHtml(f,m,d[f.k])});
+    FIELDS.forEach(function(f){if(f.kind==='bool'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;h+=fieldHtml(f,m,d[f.k])});
     h+='</div><div class="docs" data-docs="'+m+'"></div></section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
@@ -318,7 +324,7 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="billbox" id="billBox"></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="topbox"><div class="billbox" id="billBox"></div><div class="g2 topf">'+topFieldsHtml()+'</div></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
     renderMembers();
     refreshAllWa();
