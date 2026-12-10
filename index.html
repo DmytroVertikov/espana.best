@@ -496,6 +496,24 @@ body[data-tab="svc"] .aptbl .lnk,body[data-tab="not"] .aptbl .lnk{width:76px;min
 body[data-tab="svc"] .aptbl th.eq,body[data-tab="svc"] .aptbl td.eq,body[data-tab="not"] .aptbl th.eq,body[data-tab="not"] .aptbl td.eq{width:104px;min-width:104px;max-width:104px}
 body[data-tab="svc"] .aptbl th.exl,body[data-tab="svc"] .aptbl td.exl{min-width:310px}
 .aptbl tr.row.fam:hover td{background:var(--sel)}
+/* «Подачи в процессе»: все колонки сразу, плотнее */
+body[data-tab="apps"] .aptbl th{padding:7px 5px;white-space:normal;line-height:1.25}
+body[data-tab="apps"] .aptbl td{padding:5px 5px}
+body[data-tab="apps"] .aptbl .c-no{min-width:44px}
+body[data-tab="apps"] .aptbl .c-nm{left:44px;min-width:130px;max-width:170px}
+body[data-tab="apps"] .aptbl .exp{width:11ch;min-width:11ch;max-width:11ch}
+body[data-tab="apps"] .aptbl .stg{min-width:100px;max-width:130px}
+body[data-tab="apps"] .aptbl td.resc,body[data-tab="apps"] .aptbl th.resc{width:68px;min-width:68px;max-width:68px}
+body[data-tab="apps"] .aptbl .due-c{min-width:92px}
+body[data-tab="apps"] .aptbl .cmt{min-width:110px;max-width:220px}
+body[data-tab="apps"] .aptbl .ce.dt{width:84px;font-size:13px;padding-left:3px;padding-right:2px}
+body[data-tab="apps"] .aptbl .ce.dt::placeholder{font-size:11px;letter-spacing:-.2px}
+body[data-tab="apps"] .aptbl .svc{min-width:90px;max-width:130px}
+body[data-tab="apps"] .aptbl td.rl .ln-n{margin-right:2px}
+body[data-tab="apps"] .aptbl .bdg{padding:2px 7px;font-size:12px}
+.aptbl tr.newrow td{background:var(--accent-soft)}
+.aptbl .ce.newcli{border-color:var(--line2);background:var(--surface);font-weight:400}
+.aptbl .ce.newcli.need{border-color:var(--accent)}
 /* «Получен результат»: жёлтая строка, у членов семьи — соседний, чуть более тёплый жёлтый */
 .aptbl tr.row.res td{background:var(--tb-res)}
 .aptbl tr.row.res.fam td{background:var(--tb-resf)}
@@ -618,8 +636,6 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
           <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
-          <label class="chk2"><input type="checkbox" id="apDates"> Даты и дозапросы</label>
-          <label class="chk2"><input type="checkbox" id="apHideDone"> Скрыть завершённые</label>
           <span class="apsum" id="apSum"></span>
         </div>
         <div class="apwrap"><table class="aptbl" id="apTbl"></table></div>
@@ -691,7 +707,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=med2"></script>
-<script src="apps.js?v=res1"></script>
+<script src="apps.js?v=new1"></script>
 <script src="dict.js?v=dict1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=iva2"></script>

@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=true,showDates=false,openReqs={},query='';
+  var showDone=true,showDates=true,openReqs={},query='',newSeq=0;
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -146,8 +146,8 @@
   }
   function columns(){
     var cols=[
-      {id:'no',h:'№',c:'c-no',f:function(r){return r.cn+'.'+r.mn}},
-      {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(r){return '<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
+      {id:'no',h:'№',c:'c-no',f:function(r){return r.a._new?'<button type="button" class="lnx" data-delnew="'+r.a.id+'" title="Убрать новую строку" aria-label="Убрать новую строку">×</button>':r.cn+'.'+r.mn}},
+      {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(r){return r.a._new?newCli(r.a):'<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
       {id:'svc',h:'Услуга',c:'svc',f:function(r){return svcSel(r.a)}},
       {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}}
     ];
@@ -172,8 +172,42 @@
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
     return cols;
   }
+  // новая подача: клиент выбирается прямо в строке (поиск по номеру или имени)
+  function cliLabel(c){return c.case_no+'.'+c.member_no+' '+nameOf(c)}
+  function newCli(a){
+    var c=a.clients;
+    return '<input class="ce newcli'+(c?'':' need')+'" type="text" list="apCliList" autocomplete="off" data-newcli="1" placeholder="Клиент: номер или имя" value="'+esc(c?cliLabel(c):'')+'">';
+  }
+  function cliDatalist(){
+    var dl=$('apCliList');
+    if(!dl){dl=document.createElement('datalist');dl.id='apCliList';document.body.appendChild(dl)}
+    dl.innerHTML=C.getClients().map(function(c){return '<option value="'+esc(cliLabel(c))+'">'}).join('');
+  }
+  function addNew(){
+    var a={id:-(++newSeq),_new:true,client_id:null,clients:null,service:null,expediente:null,arrival_on:null,visa_until:null,filed_on:null,
+      decision:null,decided_on:null,result_received:false,comment:null,application_requests:[]};
+    apps.push(a);cliDatalist();render();updateBar();
+    var tr=trOf(a.id);
+    if(tr){tr.scrollIntoView({block:'nearest'});var i=tr.querySelector('[data-newcli]');if(i)i.focus()}
+  }
+  function pickNewCli(a,el){
+    var v=el.value.trim(),hit=null;
+    C.getClients().forEach(function(c){if(cliLabel(c)===v)hit=c});
+    if(!hit&&v){
+      // введён только номер «5.0» или «5» — берём точное совпадение номера
+      var m=/^(\d+)(?:\.(\d+))?$/.exec(v);
+      if(m)C.getClients().forEach(function(c){if(String(c.case_no)===m[1]&&String(c.member_no)===(m[2]||'0'))hit=c});
+    }
+    if(v&&!hit){el.classList.add('bad');toast('Выберите клиента из списка');return}
+    el.classList.remove('bad');
+    a.client_id=hit?hit.id:null;a.clients=hit?{id:hit.id,case_no:hit.case_no,member_no:hit.member_no,first_name:hit.first_name,last_name:hit.last_name}:null;
+    el.value=hit?cliLabel(hit):'';el.classList.toggle('need',!hit);
+    updateBar();
+  }
   function visibleRows(){
-    var today=todayIso(),q=query.trim().toUpperCase(),rows=apps.map(function(a){return analyse(a,today)});
+    var today=todayIso(),q=query.trim().toUpperCase(),all=apps.map(function(a){return analyse(a,today)});
+    // новые (ещё не сохранённые) строки всегда внизу таблицы
+    var fresh=all.filter(function(r){return r.a._new}),rows=all.filter(function(r){return !r.a._new});
     var total=rows.length;
     rows=rows.filter(function(r){
       if(!showDone&&r.st.done)return false;
@@ -199,13 +233,9 @@
       if(x.mn!==y.mn)return x.mn-y.mn;
       return lessKey(x,y)?-1:(lessKey(y,x)?1:0);
     });
-    return {rows:rows,total:total};
+    return {rows:rows.concat(fresh),total:total};
   }
-  // колонки дозапросов раскрываются для одного клиента (клик по «Стадии» или «Сроку») или для всех (галочка сверху)
-  function rowOn(c,r){
-    if(!c.g)return true;
-    return showDates||!!openReqs[r.a.id];
-  }
+  function rowOn(){return true}
   function render(){
     var pane=$('appsPane');if(!pane)return;
     var vr=visibleRows(),rows=vr.rows,cnt={};
@@ -218,10 +248,10 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
-      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Нет подач по выбранным условиям. Снимите «Скрыть завершённые» или очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
+      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Ничего не найдено. Очистите поиск.':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
-      h+='<tr class="row'+(cnt[r.cn]>1?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
+      h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
     });
     $('apTbl').innerHTML=h+'</tbody>';
     autosize($('apTbl'));
@@ -505,7 +535,6 @@
       return refresh().then(function(){
         // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
         var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
-        if(!vis()&&payload.decision&&!showDone){showDone=true;$('apHideDone').checked=false;note=' Подача завершена (есть решение), поэтому показ завершённых включён обратно.'}
         if(!vis()&&query){query='';$('apQ').value='';note+=' Поиск очищен.'}
         render();
         var tr=trOf(savedId);
@@ -544,13 +573,13 @@
     orig={};apps.forEach(function(a){orig[a.id]=JSON.parse(JSON.stringify(stateOf(a)))});
   }
   function changedIds(){
-    return apps.filter(function(a){return orig[a.id]&&JSON.stringify(stateOf(a))!==JSON.stringify(orig[a.id])}).map(function(a){return a.id});
+    return apps.filter(function(a){return a._new||orig[a.id]&&JSON.stringify(stateOf(a))!==JSON.stringify(orig[a.id])}).map(function(a){return a.id});
   }
   function tableDirty(){return changedIds().length>0}
   function updateBar(){
     var n=changedIds().length,bar=$('apBar');if(!bar)return;
     bar.hidden=!n;
-    $('apBarMsg').textContent=n?('Несохранённые изменения: '+n+' '+(n===1?'подача':(n<5?'подачи':'подач'))):'';
+    $('apBarMsg').textContent=n?('Несохранённые изменения: '+n+' '+(n%10===1&&n%100!==11?'подача':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'подачи':'подач'))):'';
     dockPad();
   }
   function saveField(a,k,el){
@@ -588,7 +617,16 @@
   }
   function chk(r){if(r&&r.error)throw r.error}
   // запись одной подачи: только то, что отличается от исходного состояния
+  function persistNew(a){
+    var c=stateOf(a),row=Object.assign({client_id:a.client_id},c.f);
+    return sb.from('applications').insert(row).select('id').single().then(function(r){
+      chk(r);var id=r.data.id;
+      var reqs=(a.application_requests||[]).filter(function(q){return q.requested_on}).map(function(q){return {application_id:id,requested_on:q.requested_on,answered_on:q.answered_on||null}});
+      return reqs.length?sb.from('application_requests').insert(reqs).then(chk):null;
+    });
+  }
   function persist(a){
+    if(a._new)return persistNew(a);
     var o=orig[a.id],c=stateOf(a),chain=Promise.resolve(),id=a.id;
     var patch={},has=false;
     FKEYS.forEach(function(k){if(c.f[k]!==o.f[k]){patch[k]=c.f[k];has=true}});
@@ -606,17 +644,22 @@
   }
   function tableSave(){
     var ids=changedIds();if(!ids.length)return;
+    var noCli=apps.filter(function(a){return a._new&&!a.client_id})[0];
+    if(noCli){toast('В новой подаче выберите клиента');var t=trOf(noCli.id),i=t&&t.querySelector('[data-newcli]');if(i)i.focus();return}
+    var badDate=document.querySelector('#apTbl .ce.bad');
+    if(badDate){toast('Исправьте поле, выделенное красным');badDate.focus();return}
     // дозапрос без даты в базу не попадёт
     var btn=$('apBarSave');btn.disabled=true;
-    var chain=Promise.resolve(),done=0,hid=false;
+    var chain=Promise.resolve(),done=0;
     ids.forEach(function(id){
       chain=chain.then(function(){var a=findApp(id);return persist(a)}).then(function(){done++});
     });
     chain.then(function(){
-      apps.forEach(function(a){if(a.decision&&ids.indexOf(a.id)>=0&&!showDone)hid=true});
-      return refresh().then(function(){toast('Сохранено: '+done+(hid?'. Подачи с решением ушли в завершённые, снимите «Скрыть завершённые», чтобы увидеть их.':''))});
+      return refresh().then(function(){toast('Сохранено: '+done)});
     },function(err){
+      // то, что уже записано, перечитываем из базы, чтобы новая строка не сохранилась второй раз
       toast('Ошибка, часть изменений не сохранена: '+(err&&err.message||err));
+      if(done)return refresh();
     }).then(function(){btn.disabled=false;updateBar()});
   }
   function tableCancel(){
@@ -644,6 +687,7 @@
     }
     var id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
     var k=el.getAttribute('data-k'),rq=el.getAttribute('data-rq');
+    if(el.hasAttribute('data-newcli')){pickNewCli(a,el);return}
     if(rq)saveReqField(a,rq,el.getAttribute('data-rf'),el);
     else if(k)saveField(a,k,el);
   });
@@ -711,6 +755,7 @@
     var b=e.target.closest&&e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-open'))openDrawer(+b.getAttribute('data-open'));
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
+    else if(b.hasAttribute('data-delnew')){var nid=+b.getAttribute('data-delnew');apps=apps.filter(function(x){return x.id!==nid});render();updateBar()}
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
   });
   // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает
@@ -720,7 +765,7 @@
     var tr=t.closest('tr.row'),rid=tr?+tr.getAttribute('data-id'):null;
     if(rid==null)return;
     function flip(o){if(o[rid])delete o[rid];else o[rid]=1}
-    if(showDates)return;flip(openReqs);
+    return;
     render();
   });
 
@@ -735,15 +780,9 @@
   $('apCfYes').addEventListener('click',function(){var cb=askCb;closeAsk();if(cb)cb()});
 
   /* ---------- панель над таблицей ---------- */
-  $('apNew').addEventListener('click',function(){openDrawer(null)});
+  $('apNew').addEventListener('click',addNew);
   $('apQ').addEventListener('input',function(){query=this.value;render()});
-  $('apHideDone').addEventListener('change',function(){showDone=!this.checked;render()});
-  // галочка «Даты и дозапросы»: выбор запоминается в браузере
-  function saveView(){try{localStorage.setItem('apView',JSON.stringify({d:showDates}))}catch(_){}}
-  function loadView(){try{var v=JSON.parse(localStorage.getItem('apView')||'{}');showDates=!!v.d}catch(_){}}
-  function syncChecks(){$('apDates').checked=showDates}
-  $('apDates').addEventListener('change',function(){showDates=this.checked;syncChecks();saveView();render()});
-  loadView();
+
   document.addEventListener('keydown',function(e){
     if(e.key!=='Escape')return;
     if(!$('apConfirm').hidden){closeAsk();return}
@@ -753,7 +792,7 @@
 
   function refresh(){
     return load().then(function(){
-      syncChecks();render();updateBar();
+      render();updateBar();
     });
   }
   window.APPS={
