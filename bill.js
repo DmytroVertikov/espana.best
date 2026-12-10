@@ -132,7 +132,8 @@
     var h='';
     if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'">';
     h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
-    if(it.section==='services')h+='<div class="ivaln"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox" data-c="'+c.id+'" data-i="'+it.id+'" data-vat="1"'+(itVat(c.id,it)?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+it.id+'">'+ivaTxt(c.id,it)+'</span></div>';
+    // галочка IVA видна только когда у услуги есть сумма (или IVA уже отмечен)
+    if(it.section==='services')h+='<div class="ivaln'+(ivaShown(c.id,it)?'':' off')+'" data-ivaln="'+it.id+'"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox" data-c="'+c.id+'" data-i="'+it.id+'" data-vat="1"'+(itVat(c.id,it)?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+it.id+'">'+ivaTxt(c.id,it)+'</span></div>';
     return h;
   }
   function dInp(c,kind,p,pid,ph){
@@ -153,6 +154,7 @@
     if(!v)return '';
     return '<span class="'+(v>0?'debt':(v<0?'owe':''))+'">'+money(v)+'</span>';
   }
+  function ivaShown(cid,it){return eff(cid,it)!==0||itVat(cid,it)}
   function ivaTxt(cid,it){var v=itVatSum(cid,it);return v?'+'+money(v):''}
   function vatNote(cid){
     var v=vatOf(cid);if(!v)return '';
@@ -337,8 +339,10 @@
         var a=am(cid,it.id)||{},auto=isAuto(cid,it);
         inp.value=auto?numStr(eff(cid,it)):numStr(a.amount);inp.classList.toggle('auto',auto);
       });
-      Array.prototype.forEach.call(tr.querySelectorAll('[data-ivax]'),function(sp){
-        var it=items.filter(function(x){return x.id===+sp.getAttribute('data-ivax')})[0];if(it)sp.textContent=ivaTxt(cid,it);
+      Array.prototype.forEach.call(tr.querySelectorAll('[data-ivaln]'),function(ln){
+        var it=items.filter(function(x){return x.id===+ln.getAttribute('data-ivaln')})[0];if(!it)return;
+        ln.classList.toggle('off',!ivaShown(cid,it));
+        var sp=ln.querySelector('[data-ivax]');if(sp)sp.textContent=ivaTxt(cid,it);
       });
     }
     $(paneRefs(cur).sum).innerHTML=summary(cur,rowsOf());
