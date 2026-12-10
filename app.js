@@ -234,21 +234,25 @@
     var b=e.target.closest('.item');if(!b)return;
     pickItem(Number(b.getAttribute('data-cn')),Number(b.getAttribute('data-mm')));
   });
-  // Стрелки ↑/↓ в списке: открывают предыдущую/следующую карточку; фокус остаётся в списке, чтобы можно было листать дальше.
-  $('list').addEventListener('keydown',function(e){
+  // Стрелки ↑/↓ (и Home/End): открывают предыдущую/следующую карточку. Слушаем на всей странице,
+  // потому что после клика список перерисовывается и фокус с кнопки теряется. В полях ввода стрелки работают как обычно.
+  document.addEventListener('keydown',function(e){
     if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.key!=='Home'&&e.key!=='End')return;
-    if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!clients.length)return;
-    e.preventDefault();
+    if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented)return;
+    var t=e.target,tag=t&&t.tagName;
+    if(tag==='INPUT'||tag==='SELECT'||tag==='TEXTAREA'||(t&&t.isContentEditable))return;
+    if($('app').hidden||!clients.length)return;
+    var z=$('zoom');if(z&&!z.hidden)return;
     var i=-1;
-    clients.forEach(function(c,j){if(c.case_no===selCase&&c.member_no===focusM)i=j});
-    var j=e.key==='Home'?0:e.key==='End'?clients.length-1:i+(e.key==='ArrowDown'?1:-1);
-    if(i<0)j=0;
-    if(j<0||j>=clients.length||j===i)return;
-    var c=clients[j];
+    clients.forEach(function(c,k){if(c.case_no===selCase&&c.member_no===focusM)i=k});
+    var k=e.key==='Home'?0:e.key==='End'?clients.length-1:i+(e.key==='ArrowDown'?1:-1);
+    if(i<0)k=0;
+    e.preventDefault();
+    if(k<0||k>=clients.length||k===i)return;
+    var c=clients[k];
     pickItem(c.case_no,c.member_no);
-    // Если сработала защита «сначала сохраните изменения», выделение не сдвинулось — фокус всё равно возвращаем в список.
     var el=$('list').querySelector('.item.active');
-    if(el){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}
+    if(el)el.scrollIntoView({block:'nearest'});
   });
   $('mList').addEventListener('click',function(){
     document.body.setAttribute('data-mv',document.body.getAttribute('data-mv')==='list'?'card':'list');
