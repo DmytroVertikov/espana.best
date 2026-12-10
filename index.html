@@ -6,13 +6,14 @@
 <title>Клиенты</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* Дизайн взят из прототипа (index.html): список клиентов слева, вкладки и карточка справа. */
 :root{
-  --line2:#b8c3c7;
-  --bg:#f4f5f3; --surface:#ffffff; --ink:#18232b; --muted:#5d6b75; --line:#dde2e0; --sel:#e8eff1;
-  --accent:#1c5566; --accent-ink:#ffffff; --accent-soft:#e1eef1;
+  --line2:#dcc3a3;
+  --bg:#fbf3e6; --surface:#fffcf7; --ink:#14262f; --muted:#6b6459; --line:#f0dfc8; --sel:#fdebd6;
+  --accent:#d2601a; --accent-ink:#ffffff; --accent-soft:#fde5cf;
+  --btn:#2d3138; --btn-ink:#ffffff; --serif:"Playfair Display",Georgia,"Times New Roman",serif;
   --crit:#b3261e; --crit-soft:#fbe7e5;
   --warn:#8a5a00; --warn-soft:#fbefd2;
   --tb-violet:#F1EEFA; --ta-violet:#7B68C9; --tb-res:#FFF6C4; --tb-resf:#FFECA0; --ta-res:#C9A100;
@@ -22,8 +23,9 @@
 @media (prefers-color-scheme: dark){
   :root{
     color-scheme:dark;
-    --line2:#4a5b64; --bg:#11181d; --surface:#192228; --ink:#e7edf0; --muted:#98a7b0; --line:#2a373f; --sel:#203038;
-    --accent:#6fb7c9; --accent-ink:#0c1a20; --accent-soft:#1d3640;
+    --line2:#54463a; --bg:#1a1612; --surface:#231e18; --ink:#f3ebe0; --muted:#b3a698; --line:#3a3128; --sel:#35271b;
+    --accent:#f08a3c; --accent-ink:#1d1209; --accent-soft:#3d2a1a;
+    --btn:#f08a3c; --btn-ink:#1d1209;
     --crit:#ff8c84; --crit-soft:#3a1f1d;
     --warn:#f0c36a; --warn-soft:#3a2f14;
     --tb-violet:#262238; --ta-violet:#a897ee; --tb-res:#3a3416; --tb-resf:#463b12; --ta-res:#e0c040;
@@ -38,13 +40,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 .app{height:100%;display:flex;flex-direction:column;background:var(--surface)}
 .top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font-weight:700;font-size:17px;letter-spacing:-.01em}
+.logo{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:0}
+.top{background:var(--surface);border-bottom:2px solid var(--accent-soft)}
+.mbox h3{font-family:var(--serif)}
 .tools{display:flex;gap:8px;align-items:center;margin-left:auto}
 .stat{font-size:12.5px;color:var(--muted)}
 .body{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
 .left{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--surface)}
 .lt{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
-.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.btn{background:var(--btn,var(--accent));color:var(--btn-ink,var(--accent-ink));border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
 .btn:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
 .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
@@ -184,8 +188,8 @@ select.inl{appearance:auto}
 .btn.dangerfill{background:var(--crit);color:var(--accent-ink)}
 
 /* Вкладка «Подачи в процессе» */
-:root{--ok:#1a7f4b;--ok-soft:#dcf3e6}
-@media (prefers-color-scheme: dark){:root{--ok:#6fd3a0;--ok-soft:#173326}}
+:root{--ok:#2f6b3f;--ok-soft:#e4efdc}
+@media (prefers-color-scheme: dark){:root{--ok:#8fcf8a;--ok-soft:#1f2e1c}}
 body[data-tab="apps"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .pane{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 16px 0;min-width:0}
