@@ -197,6 +197,7 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .apbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding-bottom:10px}
 .apq{width:300px}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+#apAll[hidden]{display:none}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
 .crit{color:var(--crit)}
 .apwrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:12px;background:var(--surface)}
@@ -665,6 +666,8 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
           <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
+          <label class="chk2"><input type="checkbox" id="apShowRes"> Показать клиентов, по которым получен результат</label>
+          <button class="btn small ghost" id="apAll" type="button" hidden>Показать всех клиентов</button>
           <span class="apsum" id="apSum"></span>
         </div>
         <div class="apwrap"><table class="aptbl" id="apTbl"></table></div>
@@ -736,7 +739,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=apl1"></script>
-<script src="apps.js?v=fam1"></script>
+<script src="apps.js?v=flt1"></script>
 <script src="dict.js?v=res1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=iva2"></script>
