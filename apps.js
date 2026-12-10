@@ -849,6 +849,8 @@
   }
   window.APPS={
     show:function(){refresh()},
+    // показать только подачи одного клиента: подставляем его имя в строку поиска
+    filter:function(q){query=q||'';var i=$('apQ');if(i)i.value=query;if(loaded)render()},
     reset:function(){openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,

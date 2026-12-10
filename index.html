@@ -399,12 +399,16 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 @container (min-width:760px){
   .topbox{grid-template-columns:1fr auto;column-gap:24px;row-gap:4px}
   .topbox .billbox{display:contents}
-  .topbox .billbox>*{grid-column:1}
-  .topbox .billbox>.debt,.topbox .billbox>:has(.debt){grid-column:2;grid-row:1 / span 2;align-self:start;justify-self:end;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+  .topbox .billbox>*,.topbox>.apl{grid-column:1}
+  .topbox .billbox>.debt,.topbox .billbox>:has(.debt){grid-column:2;grid-row:1 / span 3;align-self:start;justify-self:end;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
   .topbox .topf{grid-column:1 / -1;margin-top:6px}
 }
 .billbox:not(:empty)+.topf{border-top:1px solid var(--line);padding-top:10px}
 .billbox .bl{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.topbox>.apl{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;font-size:13.5px}
+.topbox>.apl .bk{min-width:70px;color:var(--muted,#6b7280);font-size:12.5px}
+.topbox>.apl .lnkb{border:0;background:none;padding:0;color:var(--accent,#1b6f86);text-decoration:underline;font:inherit;cursor:pointer;font-weight:600}
+.topbox>.apl .lnkb:hover{text-decoration:none}
 .billbox .bk{min-width:70px;color:var(--muted,#6b7280);font-size:12.5px}
 .billbox .lnkb{border:0;background:none;padding:0;color:var(--accent,#1b6f86);text-decoration:underline;font:inherit;cursor:pointer;font-weight: 600;}
 .billbox .lnkb:hover{text-decoration:none}
@@ -731,8 +735,8 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="layout.js?v=lk1"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="app.js?v=nav1"></script>
-<script src="apps.js?v=menu1"></script>
+<script src="app.js?v=apl1"></script>
+<script src="apps.js?v=apl1"></script>
 <script src="dict.js?v=res1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=iva2"></script>

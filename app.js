@@ -346,7 +346,7 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="topbox"><div class="billbox" id="billBox"></div><div class="g2 topf">'+topFieldsHtml()+'</div></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="topbox"><div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div><div class="billbox" id="billBox"></div><div class="g2 topf">'+topFieldsHtml()+'</div></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
     renderMembers();
     refreshAllWa();
@@ -425,6 +425,12 @@
     var k=e.target.getAttribute('data-f');if(!k)return;
     var m=Number(e.target.getAttribute('data-m'));
     touched[m+':'+k]=1;refreshHint(m,k);
+  });
+  // «Показать подачи клиента»: переход на вкладку «Подачи в процессе», отфильтрованную по этому клиенту
+  $('main').addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-showapps]');if(!b||!rows[0])return;
+    if(!setTab('apps'))return;
+    if(window.APPS)APPS.filter(nameOf(rows[0]));
   });
   $('main').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
