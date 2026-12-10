@@ -226,11 +226,29 @@
       return '<button class="item'+(fam?' fam':'')+(fam&&last?' flast':'')+(on?' active':'')+'" type="button" data-cn="'+c.case_no+'" data-mm="'+c.member_no+'"><span class="num">'+c.case_no+'.'+c.member_no+'</span><span class="nm">'+esc(nameOf(c))+'</span></button>';
     }).join('');
   }
-  $('list').addEventListener('click',function(e){
-    var b=e.target.closest('.item');if(!b)return;
-    var cn=Number(b.getAttribute('data-cn')),m=Number(b.getAttribute('data-mm'));
+  function pickItem(cn,m){
     if(cn===selCase){focusM=m;renderList();document.body.setAttribute('data-mv','card');if(m)showBox(m);else $('main').scrollTop=0;return}
     openCase(cn,m);
+  }
+  $('list').addEventListener('click',function(e){
+    var b=e.target.closest('.item');if(!b)return;
+    pickItem(Number(b.getAttribute('data-cn')),Number(b.getAttribute('data-mm')));
+  });
+  // Стрелки ↑/↓ в списке: открывают предыдущую/следующую карточку; фокус остаётся в списке, чтобы можно было листать дальше.
+  $('list').addEventListener('keydown',function(e){
+    if(e.key!=='ArrowUp'&&e.key!=='ArrowDown'&&e.key!=='Home'&&e.key!=='End')return;
+    if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!clients.length)return;
+    e.preventDefault();
+    var i=-1;
+    clients.forEach(function(c,j){if(c.case_no===selCase&&c.member_no===focusM)i=j});
+    var j=e.key==='Home'?0:e.key==='End'?clients.length-1:i+(e.key==='ArrowDown'?1:-1);
+    if(i<0)j=0;
+    if(j<0||j>=clients.length||j===i)return;
+    var c=clients[j];
+    pickItem(c.case_no,c.member_no);
+    // Если сработала защита «сначала сохраните изменения», выделение не сдвинулось — фокус всё равно возвращаем в список.
+    var el=$('list').querySelector('.item.active');
+    if(el){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}
   });
   $('mList').addEventListener('click',function(){
     document.body.setAttribute('data-mv',document.body.getAttribute('data-mv')==='list'?'card':'list');
