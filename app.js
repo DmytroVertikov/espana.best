@@ -17,6 +17,9 @@
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
+    // Необязательные: налоговый номер в стране проживания или гражданства (напр. украинский РНОКПП) и СНИЛС.
+    {k:'tax_id',l:'Налоговый номер в своей стране',t:'text',up:true,kind:'tax'},
+    {k:'snils',l:'СНИЛС',t:'text',kind:'snils'},
     // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
     {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
     {k:'addr_street',l:'Nombre de la vía pública',t:'text',up:true,grp:'addr',ac:'s'},
@@ -101,6 +104,22 @@
   }
   function nameOf(c){return (norm(c.first_name)+' '+norm(c.last_name)).trim()}
 
+  // СНИЛС: 11 цифр, вид 123-456-789 01; контрольное число — сумма цифр × (9…1), остаток от деления на 101 (100 → 00).
+  function maskSnils(raw){
+    var g=String(raw).replace(/\D/g,'').slice(0,11),o=g.slice(0,3);
+    if(g.length>3)o+='-'+g.slice(3,6);
+    if(g.length>6)o+='-'+g.slice(6,9);
+    if(g.length>9)o+=' '+g.slice(9);
+    return o;
+  }
+  function snilsCheck(v){
+    var g=v.replace(/\D/g,'');
+    if(g.length!==11)return 'СНИЛС: 11 цифр';
+    if(+g.slice(0,9)<=1001998)return '';
+    var sum=0;for(var i=0;i<9;i++)sum+=(+g.charAt(i))*(9-i);
+    var c=sum%101;if(c===100)c=0;
+    return c===+g.slice(9)?'':'Неверное контрольное число СНИЛС';
+  }
   function nieCheck(v){
     var m=/^([XYZ])(\d{7})([A-Z])$/.exec(v);
     if(!m)return 'Формат: буква X, Y или Z, 7 цифр и буква';
@@ -131,10 +150,11 @@
     if(f.kind==='nie'&&v)return nieCheck(v);
     if(f.kind==='email'&&v&&!EMAIL.test(v))return 'Проверьте формат e-mail';
     if(f.kind==='date'&&v&&!validIso(v))return 'Дата в формате ДД.ММ.ГГГГ';
+    if(f.kind==='snils'&&v)return snilsCheck(v);
     if(f.kind==='cp'&&v&&!provOf(v))return 'Индекс: 5 цифр, от 01001 до 52999';
     return '';
   }
-  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'||f.kind==='residence'||f.kind==='cp'}
+  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'||f.kind==='residence'||f.kind==='cp'||f.kind==='tax'||f.kind==='snils'}
   // Дата уведомления: срок действия минус N месяцев (если такого дня в месяце нет, берётся последний день месяца).
   function minusMonths(iso,n){
     var r=ISO_RE.exec(iso);if(!r)return '';
@@ -189,6 +209,8 @@
   function neutralHint(f,m){
     if(f.kind==='nie')return 'Формат: X1234567L';
     if(f.kind==='cp')return 'Провинция подставится по индексу';
+    if(f.kind==='tax')return 'Страны проживания или гражданства, необязательно';
+    if(f.kind==='snils')return 'Если есть, формат 123-456-789 01';
     if(f.kind==='residence')return 'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
     return f.notify?notifyHint(f,m):'&nbsp;';
   }
@@ -325,6 +347,7 @@
       var at=' class="inl'+(f.big?' big':'')+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
       if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
       if(f.kind==='cp')at+=' inputmode="numeric" maxlength="5" placeholder="03014"';
+      if(f.kind==='snils')at+=' inputmode="numeric" maxlength="14" placeholder="123-456-789 01"';
       if(f.kind==='via')at+=' list="viaList" placeholder="CALLE"';
       if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
       if(f.t==='tel')at+=' inputmode="tel"';
@@ -490,6 +513,10 @@
       var mv=maskDate(v);
       if(mv!==v){el.value=mv;try{el.setSelectionRange(mv.length,mv.length)}catch(_){}}
       v=ruToIso(mv)||mv;
+    }
+    if(f.kind==='snils'){
+      var sv=maskSnils(v);
+      if(sv!==v){el.value=sv;v=sv;try{el.setSelectionRange(sv.length,sv.length)}catch(_){}}
     }
     if(f.kind==='cp'){
       var cv=v.replace(/\D/g,'').slice(0,5);
