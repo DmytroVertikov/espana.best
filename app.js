@@ -17,7 +17,16 @@
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
-    {k:'address',l:'Адрес',t:'text',full:true},
+    // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
+    {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
+    {k:'addr_street',l:'Nombre de la vía pública',t:'text',up:true,grp:'addr',ac:'s'},
+    {k:'addr_no',l:'Número',t:'text',up:true,grp:'addr',ac:'n'},
+    {k:'addr_stair',l:'Escalera',t:'text',up:true,grp:'addr',ac:'n'},
+    {k:'addr_floor',l:'Piso',t:'text',up:true,grp:'addr',ac:'n'},
+    {k:'addr_door',l:'Puerta',t:'text',up:true,grp:'addr',ac:'n'},
+    {k:'addr_city',l:'Municipio',t:'text',up:true,grp:'addr',ac:'c'},
+    {k:'addr_province',l:'Provincia',t:'text',up:true,grp:'addr',kind:'prov',ac:'c'},
+    {k:'addr_zip',l:'Código postal',t:'text',grp:'addr',kind:'cp',ac:'z'},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
     {k:'country',l:'Страна',kind:'country'},
     {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
@@ -33,6 +42,10 @@
     {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
+  var ADDR_KEYS=FIELDS.filter(function(f){return f.grp==='addr'}).map(function(f){return f.k});
+  // Провинция по первым двум цифрам почтового индекса (01–52).
+  var PROV=['','ÁLAVA','ALBACETE','ALICANTE','ALMERÍA','ÁVILA','BADAJOZ','ILLES BALEARS','BARCELONA','BURGOS','CÁCERES','CÁDIZ','CASTELLÓN','CIUDAD REAL','CÓRDOBA','A CORUÑA','CUENCA','GIRONA','GRANADA','GUADALAJARA','GIPUZKOA','HUELVA','HUESCA','JAÉN','LEÓN','LLEIDA','LA RIOJA','LUGO','MADRID','MÁLAGA','MURCIA','NAVARRA','OURENSE','ASTURIAS','PALENCIA','LAS PALMAS','PONTEVEDRA','SALAMANCA','SANTA CRUZ DE TENERIFE','CANTABRIA','SEGOVIA','SEVILLA','SORIA','TARRAGONA','TERUEL','TOLEDO','VALENCIA','VALLADOLID','BIZKAIA','ZAMORA','ZARAGOZA','CEUTA','MELILLA'];
+  function provOf(cp){var r=/^(\d{2})\d{3}$/.exec(cp||'');var n=r?+r[1]:0;return n>=1&&n<=52?PROV[n]:''}
   // Поля, которые у основного клиента выводятся не в карточке, а в верхнем зелёном блоке (у членов семьи остаются в карточке).
   var TOP_KEYS=['residence_type','residence_until'];
   function topFieldsHtml(){
@@ -118,9 +131,10 @@
     if(f.kind==='nie'&&v)return nieCheck(v);
     if(f.kind==='email'&&v&&!EMAIL.test(v))return 'Проверьте формат e-mail';
     if(f.kind==='date'&&v&&!validIso(v))return 'Дата в формате ДД.ММ.ГГГГ';
+    if(f.kind==='cp'&&v&&!provOf(v))return 'Индекс: 5 цифр, от 01001 до 52999';
     return '';
   }
-  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'||f.kind==='residence'}
+  function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'||f.kind==='residence'||f.kind==='cp'}
   // Дата уведомления: срок действия минус N месяцев (если такого дня в месяце нет, берётся последний день месяца).
   function minusMonths(iso,n){
     var r=ISO_RE.exec(iso);if(!r)return '';
@@ -174,6 +188,7 @@
   }
   function neutralHint(f,m){
     if(f.kind==='nie')return 'Формат: X1234567L';
+    if(f.kind==='cp')return 'Провинция подставится по индексу';
     if(f.kind==='residence')return 'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
     return f.notify?notifyHint(f,m):'&nbsp;';
   }
@@ -309,6 +324,8 @@
     }else{
       var at=' class="inl'+(f.big?' big':'')+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
       if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
+      if(f.kind==='cp')at+=' inputmode="numeric" maxlength="5" placeholder="03014"';
+      if(f.kind==='via')at+=' list="viaList" placeholder="CALLE"';
       if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
       if(f.t==='tel')at+=' inputmode="tel"';
       if(f.up)at+=' autocapitalize="characters" spellcheck="false"';
@@ -316,7 +333,7 @@
       inp='<input'+at+'>';
     }
     var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f,m)+'</span>':'';
-    var lc=((f.full?'full ':'')+(f.cls||'')).trim();
+    var lc=((f.full?'full ':'')+(f.cls||'')+(f.ac?' a'+f.ac:'')).trim();
     var lab='<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
     if(!f.wa)return lab;
     // Телефон: под полем галочка «WhatsApp на этом номере» и ссылка «Открыть чат» (как в прототипе).
@@ -364,13 +381,20 @@
   }
   function clearPrev(){Object.keys(prev).forEach(function(k){dropPrev(k)});closeZoom()}
   function closeZoom(){var z=$('zoom');if(z)z.hidden=true}
+  function addrHtml(m,d){
+    return '<fieldset class="addr full"><legend>Адрес</legend>'+ADDR_KEYS.map(function(k){return fieldHtml(F[k],m,d[k])}).join('')+'</fieldset>';
+  }
   function formHtml(m){
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
     var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
       +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>'
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
-    FIELDS.forEach(function(f){if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;h+=fieldHtml(f,m,d[f.k])});
+    FIELDS.forEach(function(f){
+      if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;
+      if(f.grp==='addr'){if(f.k===ADDR_KEYS[0])h+=addrHtml(m,d);return}
+      h+=fieldHtml(f,m,d[f.k]);
+    });
     h+='</div>'+(isMain?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+'<div class="docs" data-docs="'+m+'"></div></section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
@@ -429,7 +453,7 @@
     var nos=visibleNos().filter(function(n){return n>0});
     Object.keys(drafts).forEach(function(k){k=+k;if(k>0&&!saved[k]&&nos.indexOf(k)<0){delete drafts[k];delete initial[k]}});
     nos.forEach(function(n){
-      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.address=drafts[0].address;drafts[n]=d;initial[n]=clone(d)}
+      if(!drafts[n]){var d=blank();d.country=drafts[0].country;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
@@ -466,6 +490,15 @@
       var mv=maskDate(v);
       if(mv!==v){el.value=mv;try{el.setSelectionRange(mv.length,mv.length)}catch(_){}}
       v=ruToIso(mv)||mv;
+    }
+    if(f.kind==='cp'){
+      var cv=v.replace(/\D/g,'').slice(0,5);
+      if(cv!==v){el.value=cv;v=cv}
+      var pv=provOf(cv);
+      if(pv&&(!norm(d.addr_province).trim()||d.addr_province===d._autoProv)){
+        d.addr_province=pv;d._autoProv=pv;
+        var pi=document.querySelector('[data-m="'+m+'"][data-f="addr_province"]');if(pi)pi.value=pv;
+      }
     }
     if(f.pre){
       var nv=fixPre(v,f.pre);

@@ -80,6 +80,14 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
 .g2 label{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;font-size:13px;font-weight:600;min-width:0}
 .g2 .full{grid-column:1/-1}
+.g2>fieldset.addr{grid-column:1/-1;margin:0;padding:8px 12px 4px;border:1px solid var(--line,#d9dee5);border-radius:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
+.addr legend{font-size:13px;font-weight:700;padding:0 6px}
+.addr label.as,.addr label.ac{grid-column:1/-1}
+@container (min-width:760px){
+  .addr{grid-template-columns:repeat(12,minmax(0,1fr))!important}
+  .addr label.at{grid-column:span 2}.addr label.as{grid-column:span 6}.addr label.an{grid-column:span 1}
+  .addr label.ac{grid-column:span 5}.addr label.az{grid-column:span 2}
+}
 .inl{background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:7px 9px;min-width:0;width:100%;font-weight:400}
 .inl.bad{border-color:var(--crit);background:var(--crit-soft)}
 .hint{font-weight:400;font-size:12px;color:var(--muted)}
@@ -709,6 +717,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<datalist id="viaList"><option value="CALLE"><option value="AVENIDA"><option value="PLAZA"><option value="PASEO"><option value="CAMINO"><option value="CARRETERA"><option value="PARTIDA"><option value="URBANIZACIÓN"><option value="RONDA"><option value="TRAVESÍA"><option value="GLORIETA"><option value="PASAJE"><option value="BULEVAR"><option value="POLÍGONO"><option value="LUGAR"><option value="BARRIO"></datalist>
 <input type="file" id="scanFile" accept="image/*" hidden>
 <input type="file" id="docFile" multiple hidden>
 <div id="zoom" hidden><img id="zoomImg" alt=""></div>
