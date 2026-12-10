@@ -391,6 +391,14 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .topbox{margin:-6px 0 14px;padding:8px 12px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sage-light);display:grid;gap:10px}
 .billbox{font-size:13.5px;display:grid;gap:4px}
 .topf{padding-top:2px}
+/* Долг — справа вверху блока; на узком экране остаётся строкой под переводами */
+@container (min-width:760px){
+  .topbox{grid-template-columns:1fr auto;column-gap:24px;row-gap:4px}
+  .topbox .billbox{display:contents}
+  .topbox .billbox>*{grid-column:1}
+  .topbox .billbox>.debt,.topbox .billbox>:has(.debt){grid-column:2;grid-row:1 / span 2;align-self:start;justify-self:end;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+  .topbox .topf{grid-column:1 / -1;margin-top:6px}
+}
 .billbox:not(:empty)+.topf{border-top:1px solid var(--line);padding-top:10px}
 .billbox .bl{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
 .billbox .bk{min-width:70px;color:var(--muted,#6b7280);font-size:12.5px}
