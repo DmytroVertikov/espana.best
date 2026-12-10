@@ -26,10 +26,16 @@
     {k:'mother',l:'Мама',t:'text',up:true,cls:'brk'},
     {k:'father',l:'Папа',t:'text',up:true},
     {k:'birth_place',l:'Место рождения',t:'text',up:true},
+    {k:'residence_type',l:'Резиденция',kind:'residence'},
+    {k:'residence_until',l:'Срок действия резиденции',t:'date',kind:'date',notify:'res'},
+    {k:'insurance',l:'Страховка',t:'text'},
+    {k:'insurance_until',l:'Срок действия страховки',t:'date',kind:'date',notify:'ins'},
     {k:'phone_wa',kind:'bool'},
     {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
+  // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
+  var resTypes=[],INS_MONTHS=2;
 
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -107,7 +113,30 @@
     return '';
   }
   function hasHint(f){return f.req||f.kind==='nie'||f.kind==='email'||f.kind==='date'}
-  function neutralHint(f){return f.kind==='nie'?'Формат: X1234567L':'&nbsp;'}
+  // Дата уведомления: срок действия минус N месяцев (если такого дня в месяце нет, берётся последний день месяца).
+  function minusMonths(iso,n){
+    var r=ISO_RE.exec(iso);if(!r)return '';
+    var y=+r[1],mo=+r[2]-n,d=+r[3];
+    while(mo<1){mo+=12;y--}
+    var last=new Date(Date.UTC(y,mo,0)).getUTCDate();if(d>last)d=last;
+    return y+'-'+(mo<10?'0':'')+mo+'-'+(d<10?'0':'')+d;
+  }
+  function resMonths(name){
+    var t=resTypes.filter(function(x){return x.name===name})[0];
+    return t?t.notify_months:null;
+  }
+  function notifyHint(f,m){
+    var d=drafts[m];if(!d)return '&nbsp;';
+    var v=norm(d[f.k]);
+    if(!validIso(v))return '&nbsp;';
+    var n=f.notify==='ins'?INS_MONTHS:resMonths(norm(d.residence_type));
+    if(n==null)return 'Выберите вид резиденции, чтобы включить уведомление';
+    var t=new Date(),td=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
+    if(v<td)return 'Срок истёк';
+    var nd=minusMonths(v,n);
+    return 'Уведомление в Telegram '+(nd<=td?'уже отправлено или придёт в ближайшем отчёте':'с '+isoToRu(nd))+' (за '+n+' мес.)';
+  }
+  function neutralHint(f,m){return f.kind==='nie'?'Формат: X1234567L':f.notify?notifyHint(f,m):'&nbsp;'}
   function refreshHint(m,k){
     var f=F[k];if(!hasHint(f)||!drafts[m])return;
     var inp=document.querySelector('[data-m="'+m+'"][data-f="'+k+'"]'),h=document.querySelector('[data-hm="'+m+'"][data-hk="'+k+'"]');
@@ -115,12 +144,18 @@
     var v=norm(drafts[m][k]).trim(),err=errOf(f,v);
     var show=err&&(touched[m+':'+k]||(f.kind==='nie'&&v.length>=9));
     inp.classList.toggle('bad',!!show);h.classList.toggle('bad',!!show);
-    h.innerHTML=show?esc(err):neutralHint(f);
+    h.innerHTML=show?esc(err):neutralHint(f,m);
   }
 
   /* ---------- загрузка ---------- */
+  function loadRes(){
+    return sb.from('residence_types').select('id,name,notify_months,sort_order').order('sort_order').order('name').then(function(r){
+      if(!r.error)resTypes=r.data||[];
+    });
+  }
   function load(){
-    return sb.from(TABLE).select('*').order('case_no').order('member_no').then(function(r){
+    return Promise.all([sb.from(TABLE).select('*').order('case_no').order('member_no'),loadRes()]).then(function(rs){
+      var r=rs[0];
       if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return false}
       clients=r.data||[];return true;
     });
@@ -203,6 +238,11 @@
       COUNTRIES.forEach(function(c){if(c===v)found=true;o+='<option'+(c===v?' selected':'')+'>'+esc(c)+'</option>'});
       if(!found)o+='<option selected>'+esc(v)+'</option>';
       inp='<select class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+'>'+o+'</select>';
+    }else if(f.kind==='residence'){
+      var ro='<option value="">—</option>',hit=!v;
+      resTypes.forEach(function(x){if(x.name===v)hit=true;ro+='<option'+(x.name===v?' selected':'')+'>'+esc(x.name)+'</option>'});
+      if(!hit)ro+='<option selected>'+esc(v)+'</option>';
+      inp='<select class="inl"'+a+'>'+ro+'</select>';
     }else{
       var at=' class="inl'+(f.big?' big':'')+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
       if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
@@ -212,7 +252,7 @@
       if(f.kind==='email')at+=' inputmode="email" autocapitalize="none" spellcheck="false"';
       inp='<input'+at+'>';
     }
-    var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f)+'</span>':'';
+    var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f,m)+'</span>':'';
     var lc=((f.full?'full ':'')+(f.cls||'')).trim();
     var lab='<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
     if(!f.wa)return lab;
@@ -336,6 +376,7 @@
     if(f.wa)refreshWa(m,k);
     if(warn[m+':'+k]){delete warn[m+':'+k];el.classList.remove('chk')}
     refreshHint(m,k);
+    if(k==='residence_type')refreshHint(m,'residence_until');
     return true;
   }
   $('main').addEventListener('input',function(e){
@@ -791,6 +832,8 @@
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     getClients:function(){return clients},
+    // справочник резиденций: после сохранения перечитать виды и названия у клиентов
+    reloadClients:function(){return isDirty()?loadRes():reload(selCase,focusM)},
     showTab:function(t){return setTab(t)},
     openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
     refreshBar:function(){updateBar()},

@@ -2,14 +2,15 @@
   'use strict';
   /* Справочник (вкладка открывается кнопкой «Справочник» вверху, как в прототипе):
      «Виды услуг» — варианты для поля «Вид услуги» в подаче,
-     «Праздники» — даты, которые не считаются рабочими днями при расчёте срока ответа на дозапрос.
+     «Праздники» — даты, которые не считаются рабочими днями при расчёте срока ответа на дозапрос,
+     «Резиденции» — варианты поля «Резиденция» в карточке клиента и за сколько месяцев до конца срока присылать уведомление в Telegram.
      Правки копятся в черновике и применяются кнопкой «Сохранить». Менять справочник может только администратор. */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
   var $=function(id){return document.getElementById(id)};
   var SCOPES=[['local','Местный'],['region','Региональный'],['national','Национальный']];
 
-  var seg='services',dS=null,dH=null,baseS='',baseH='',admin=false,showPast=false,busy=false,apps=[];
+  var seg='services',dS=null,dH=null,dR=null,baseS='',baseH='',baseR='',admin=false,showPast=false,busy=false,apps=[];
   function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
 
   function init(){
@@ -18,19 +19,29 @@
     dH=r.holidays.map(function(h){return {key:h.day,day:h.day,name:h.name,scope:h.scope}});
     baseS=JSON.stringify(dS);baseH=JSON.stringify(dH);
   }
+  function loadRes(){
+    return sb.from('residence_types').select('id,name,notify_months,sort_order').order('sort_order').order('name').then(function(r){
+      if(r.error){toast('Не удалось загрузить резиденции: '+r.error.message);dR=[]}
+      else dR=(r.data||[]).map(function(x){return {id:x.id,name:x.name,months:String(x.notify_months),orig:x.name}});
+      baseR=JSON.stringify(dR);
+    });
+  }
+  function dirtyR(){return !!dR&&JSON.stringify(dR)!==baseR}
+  function resUsage(name){return C.getClients().filter(function(c){return c.residence_type===name}).length}
   function dirtyS(){return !!dS&&JSON.stringify(dS)!==baseS}
   function dirtyH(){return !!dH&&JSON.stringify(dH)!==baseH}
-  function isDirty(){return dirtyS()||dirtyH()}
+  function isDirty(){return dirtyS()||dirtyH()||dirtyR()}
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
   /* ---------- вывод ---------- */
   function render(){
-    var m=$('dictBody');if(!m||!dS)return;
+    var m=$('dictBody');if(!m||!dS||!dR)return;
     var ro=admin?'':' disabled';
     var h='<h2 class="dh">Справочник</h2><p class="dsub">'+(admin?'Изменения применяются после нажатия «Сохранить».':'Справочник может менять только администратор.')+'</p>'
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
-      +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
-    h+='<div class="card dcard">'+(seg==='services'?servicesHtml(ro):holidaysHtml(ro))+'</div>';
+      +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button>'
+      +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button></div>';
+    h+='<div class="card dcard">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):holidaysHtml(ro))+'</div>';
     m.innerHTML=h;
     var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
   }
@@ -45,6 +56,21 @@
         +'<input class="inl" data-f="name" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название вида услуги" placeholder="Название" autocomplete="off"'+ro+'>'
         +'<span class="du">'+(u?u+' подач':'—')+'</span>'
         +'<button type="button" class="ib del" data-del="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+    });
+    return h;
+  }
+  function resHtml(ro){
+    var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addR">+ Добавить резиденцию</button>':'')+'</div>'
+      +'<p class="dnote">Эти варианты выбираются в поле «Резиденция» в карточке клиента. «Уведомить за» — за сколько месяцев до конца «Срока действия резиденции» в Telegram придёт уведомление; второе уведомление приходит в день окончания срока. Переименование меняет название у всех клиентов, где вариант выбран. Страховка: уведомление за 2 месяца, задано в коде.</p>';
+    if(!dR.length)h+='<div class="dempty">В списке пока нет видов резиденций.</div>';
+    else h+='<div class="drow dhead res"><span>Порядок</span><span>Название</span><span>Уведомить за, мес.</span><span>Клиентов</span><span></span></div>';
+    dR.forEach(function(o,i){
+      var u=o.orig?resUsage(o.orig):0;
+      h+='<div class="drow res" data-i="'+i+'"><span class="dmv"><button type="button" class="ib" data-rup="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-rdown="'+i+'" aria-label="Ниже"'+(i<dR.length-1&&admin?'':' disabled')+'>↓</button></span>'
+        +'<input class="inl" data-f="rname" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название резиденции" placeholder="Название" autocomplete="off"'+ro+'>'
+        +'<input class="inl" data-f="rmonths" data-i="'+i+'" value="'+esc(o.months)+'" aria-label="Уведомить за, месяцев" placeholder="мес." inputmode="numeric" maxlength="2" autocomplete="off"'+ro+'>'
+        +'<span class="du">'+(u||'—')+'</span>'
+        +'<button type="button" class="ib del" data-rdel="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
     });
     return h;
   }
@@ -77,6 +103,17 @@
     if(act==='addS'){dS.push({id:null,name:'',orig:''});rerender();var l=document.querySelectorAll('#dictBody [data-f="name"]');if(l.length)l[l.length-1].focus();return}
     if(act==='sortaz'||act==='sortza'){dS.sort(function(a,b){return (act==='sortaz'?1:-1)*a.name.localeCompare(b.name,'ru')});rerender();return}
     if(act==='addH'){dH.unshift({key:null,day:'',name:'',scope:'local'});showPast=true;rerender();var f=document.querySelector('#dictBody [data-f="day"]');if(f)f.focus();return}
+    if(act==='addR'){dR.push({id:null,name:'',months:'2',orig:''});rerender();var r=document.querySelectorAll('#dictBody [data-f="rname"]');if(r.length)r[r.length-1].focus();return}
+    if(t.hasAttribute('data-rup')||t.hasAttribute('data-rdown')){
+      var a=+(t.getAttribute('data-rup')||t.getAttribute('data-rdown')),b=t.hasAttribute('data-rup')?a-1:a+1;
+      if(b<0||b>=dR.length)return;
+      dR.splice(b,0,dR.splice(a,1)[0]);rerender();return;
+    }
+    if(t.hasAttribute('data-rdel')){
+      var k=+t.getAttribute('data-rdel'),ro=dR[k],ru=ro.orig?resUsage(ro.orig):0;
+      if(ru&&!window.confirm('Резиденция «'+ro.name+'» выбрана у клиентов: '+ru+'. После удаления у них останется обычный текст, уведомления по ним приходить не будут. Удалить?'))return;
+      dR.splice(k,1);rerender();return;
+    }
     if(act==='sortH'){dH.sort(function(a,b){return a.day<b.day?-1:a.day>b.day?1:0});rerender();return}
     var i;
     if(t.hasAttribute('data-up')||t.hasAttribute('data-down')){
@@ -96,6 +133,8 @@
     var i=+el.getAttribute('data-i');
     if(f==='name')dS[i].name=el.value;
     else if(f==='hname')dH[i].name=el.value;
+    else if(f==='rname')dR[i].name=el.value;
+    else if(f==='rmonths'){var dv=el.value.replace(/\D/g,'').slice(0,2);if(dv!==el.value)el.value=dv;dR[i].months=dv}
     else if(f==='day'){var mv=maskDate(el.value);if(mv!==el.value){el.value=mv}dH[i].day=ruToIso(mv)||mv}
     $('dictBar').hidden=!isDirty();
   });
@@ -104,7 +143,7 @@
     if(el.id==='dPast'){showPast=el.checked;rerender();return}
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){init();render();toast('Изменения отменены')});
+  $('dictCancel').addEventListener('click',function(){init();loadRes().then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -131,16 +170,45 @@
         seen[o.day]=1;
       }
     }
+    if(dirtyR()){
+      seen={};
+      for(i=0;i<dR.length;i++){
+        var rn=dR[i].name.trim().replace(/\s+/g,' ');dR[i].name=rn;
+        if(!rn){seg='res';rerender();return fail('Заполните название у каждой резиденции','[data-f="rname"][data-i="'+i+'"]')}
+        if(seen[rn.toLowerCase()]){seg='res';rerender();return fail('Названия резиденций не должны повторяться: «'+rn+'»','[data-f="rname"][data-i="'+i+'"]')}
+        seen[rn.toLowerCase()]=1;
+        var mo=parseInt(dR[i].months,10);
+        if(isNaN(mo)||mo<0||mo>24){seg='res';rerender();return fail('«Уведомить за» — число месяцев от 0 до 24','[data-f="rmonths"][data-i="'+i+'"]')}
+      }
+    }
     busy=true;$('dictSave').disabled=true;
     var chain=Promise.resolve();
     if(dirtyS())chain=chain.then(saveServices);
     if(dirtyH())chain=chain.then(saveHolidays);
+    var resChanged=dirtyR();
+    if(resChanged)chain=chain.then(saveRes);
     chain.then(function(){toast('Справочник сохранён')},function(err){
       toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
-      return APPS.refreshRefs().then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){init();render()});
     });
+  }
+  function saveRes(){
+    var base=JSON.parse(baseR),keep={},chain=Promise.resolve();
+    dR.forEach(function(o){if(o.id!=null)keep[o.id]=1});
+    var gone=base.filter(function(o){return !keep[o.id]}).map(function(o){return o.id});
+    if(gone.length)chain=chain.then(function(){return sb.from('residence_types').delete().in('id',gone).then(chk)});
+    dR.forEach(function(o,idx){
+      if(o.id==null)return;
+      var b=base.filter(function(x){return x.id===o.id})[0];
+      if(o.name===b.name&&o.months===b.months&&base.indexOf(b)===idx)return;
+      chain=chain.then(function(){return sb.from('residence_types').update({name:o.name,notify_months:+o.months,sort_order:idx}).eq('id',o.id).then(chk)});
+      if(o.name!==b.name)chain=chain.then(function(){return sb.from('clients').update({residence_type:o.name}).eq('residence_type',b.name).then(chk)});
+    });
+    var fresh=[];dR.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,notify_months:+o.months,sort_order:idx})});
+    if(fresh.length)chain=chain.then(function(){return sb.from('residence_types').insert(fresh).then(chk)});
+    return chain;
   }
   function saveServices(){
     var base=JSON.parse(baseS),keep={},chain=Promise.resolve();
@@ -177,9 +245,9 @@
 
   window.DICT={
     show:function(){
-      return APPS.refreshRefs().then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes()]).then(function(){init();render()});
     },
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;baseS=baseH='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dS=null;dH=null;dR=null;baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();
