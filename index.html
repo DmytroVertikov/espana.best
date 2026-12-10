@@ -350,6 +350,10 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .aptbl .lnadd:hover{text-decoration:underline}
 .aptbl .nmb{border:0;background:transparent;font:inherit;font-weight:600;color:inherit;text-align:left;padding:0;cursor:pointer;overflow-wrap:break-word}
 .aptbl .nmb:hover{color:var(--accent);text-decoration:underline}
+.apmenu{position:fixed;z-index:70;min-width:190px;background:var(--surface);border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;gap:2px}
+.apmenu button{border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;text-align:left;padding:9px 12px;border-radius:7px;cursor:pointer;color:var(--ink)}
+.apmenu button:hover,.apmenu button:focus-visible{background:var(--sel);outline:0}
+.apmenu button.danger{color:var(--crit)}
 .aptbl tr.row{cursor:default}
 .aptbl tr.row.on td{box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
 .aptbl tr.flash td{animation:apflash 2.4s ease-out}
@@ -728,7 +732,7 @@ body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
 <script src="app.js?v=nav1"></script>
-<script src="apps.js?v=new1"></script>
+<script src="apps.js?v=menu1"></script>
 <script src="dict.js?v=res1"></script>
 <script src="docs.js?v=docs4"></script>
 <script src="bill.js?v=iva2"></script>

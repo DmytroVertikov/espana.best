@@ -753,7 +753,7 @@
   });
   $('apTbl').addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('button');if(!b)return;
-    if(b.hasAttribute('data-open'))openDrawer(+b.getAttribute('data-open'));
+    if(b.hasAttribute('data-open'))showMenu(b,+b.getAttribute('data-open'));
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
     else if(b.hasAttribute('data-delnew')){var nid=+b.getAttribute('data-delnew');apps=apps.filter(function(x){return x.id!==nid});render();updateBar()}
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
@@ -768,6 +768,58 @@
     return;
     render();
   });
+
+  /* ---------- меню по клику на имя клиента ---------- */
+  var menuEl=null,menuId=null;
+  function hideMenu(){if(menuEl&&menuEl.parentNode)menuEl.parentNode.removeChild(menuEl);menuEl=null;menuId=null;Array.prototype.forEach.call(document.querySelectorAll('#apTbl tr.on'),function(t){t.classList.remove('on')})}
+  function showMenu(btn,id){
+    var same=menuEl&&menuId===id;hideMenu();if(same)return;
+    var a=findApp(id);if(!a||!a.clients)return;
+    menuEl=document.createElement('div');menuEl.className='apmenu';menuEl.setAttribute('role','menu');menuId=id;
+    menuEl.innerHTML='<button type=\"button\" role=\"menuitem\" data-act=\"card\">Карточка клиента</button>'
+      +'<button type=\"button\" role=\"menuitem\" data-act=\"svc\">Услуги клиента</button>'
+      +'<button type=\"button\" role=\"menuitem\" class=\"danger\" data-act=\"del\">Удалить подачу</button>';
+    document.body.appendChild(menuEl);
+    var r=btn.getBoundingClientRect(),w=menuEl.offsetWidth,h=menuEl.offsetHeight;
+    var left=Math.max(8,Math.min(r.left,window.innerWidth-w-8));
+    var top=r.bottom+4;if(top+h>window.innerHeight-8)top=Math.max(8,r.top-h-4);
+    menuEl.style.left=left+'px';menuEl.style.top=top+'px';
+    var tr=trOf(id);if(tr)tr.classList.add('on');
+    var f=menuEl.querySelector('button');if(f)f.focus();
+  }
+  document.addEventListener('mousedown',function(e){
+    if(!menuEl||menuEl.contains(e.target))return;
+    if(e.target.closest&&e.target.closest('button.nmb'))return;
+    hideMenu();
+  });
+  window.addEventListener('resize',hideMenu);
+  window.addEventListener('scroll',function(e){if(menuEl&&!(menuEl.contains&&menuEl.contains(e.target)))hideMenu()},true);
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('.apmenu button');if(!b||!menuEl)return;
+    var act=b.getAttribute('data-act'),a=findApp(menuId);hideMenu();
+    if(!a||!a.clients)return;
+    var cl=a.clients;
+    if(act==='del'){
+      ask('Удалить подачу?','Подача '+nameOf(cl)+' будет удалена вместе с дозапросами. Это действие нельзя будет отменить.','Удалить подачу',function(){
+        sb.from('applications').delete().eq('id',a.id).then(function(r){
+          if(r.error){toast('Ошибка: '+r.error.message);return}
+          toast('Подача удалена');refresh();
+        });
+      });
+      return;
+    }
+    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
+    C.openClient(cl.case_no,cl.member_no);
+    if(act==='svc'){
+      // в карточке клиента ссылка «Показать все услуги» открывает его услуги; она рисуется чуть позже — ждём
+      var n=0,t=setInterval(function(){
+        var l=document.querySelectorAll('#billBox .lnkb'),hit=null;
+        Array.prototype.forEach.call(l,function(x){if(!hit&&/Показать все услуги/.test(x.textContent))hit=x});
+        if(hit){clearInterval(t);hit.click()}else if(++n>20)clearInterval(t);
+      },100);
+    }
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&menuEl){hideMenu();e.stopPropagation()}},true);
 
   /* ---------- окно подтверждения ---------- */
   function ask(title,text,yes,cb){
