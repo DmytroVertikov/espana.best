@@ -614,7 +614,10 @@
     dockPad();
   }
   function saveField(a,k,el){
-    if(k==='result_received'){a.result_received=el.checked;refreshRow(a.id);updateBar();return}
+    if(k==='result_received'){
+      // один признак на клиента: те же значения у всех его подач (и во вкладке «Услуги», через базу)
+      apps.forEach(function(x){if(x.client_id===a.client_id&&x.client_id!=null){x.result_received=el.checked;refreshRow(x.id)}});
+      a.result_received=el.checked;refreshRow(a.id);updateBar();return}
     var p=parseCell(k,el);
     if(p.err){el.classList.add('bad');toast(p.err);return}
     el.classList.remove('bad');
