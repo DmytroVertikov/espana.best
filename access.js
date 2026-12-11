@@ -53,8 +53,8 @@
         +'<td><select class="inl" data-sf="role_id" aria-label="Группа">'+roleOpts(s.role_id)+'</select></td>'
         +'<td class="c"><input type="checkbox" data-sf="active"'+(s.active?' checked':'')+' aria-label="Вход разрешён"></td>'
         +'<td class="mut">'+(s.last_sign_in?fmt(s.last_sign_in):'ещё не входил')+'</td>'
-        +'<td class="acts"><button class="btn small" type="button" data-ssave="'+s.user_id+'" hidden>Сохранить</button>'
-        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button></td></tr>';
+        +'<td><div class="acts"><button class="btn small" type="button" data-ssave="'+s.user_id+'" hidden>Сохранить</button>'
+        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button></div></td></tr>';
     });
     h+='</tbody></table></div>';
     h+='<h3 class="ach">Новый сотрудник</h3><div class="acnew">'
@@ -142,6 +142,48 @@
     });
   }
 
+  /* ---------- окно «Новый пароль»: сначала подтверждение, потом пароль для передачи ---------- */
+  var passUser=null,passBack=null;
+  function ensurePass(){
+    if($('passModal'))return;
+    var d=document.createElement('div');
+    d.className='modal';d.id='passModal';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','passT');
+    d.innerHTML='<div class="mbox"><h3 id="passT">Создать новый пароль?</h3>'
+      +'<div id="passAsk"><p id="passWho"></p><p class="hint">Старый пароль перестанет работать сразу. Сотрудник сможет войти только с новым паролем, который вы ему передадите.</p>'
+      +'<label class="reql">Новый пароль<span class="acpw"><input class="inl" id="passVal" type="text" autocomplete="new-password" spellcheck="false"><button class="btn small ghost" type="button" id="passGen">Другой</button></span></label>'
+      +'<div class="mbtns"><button class="btn ghost" type="button" id="passNo">Отмена</button><button class="btn dangerfill" type="button" id="passYes">Да, сменить пароль</button></div></div>'
+      +'<div id="passDone" hidden><p>Передайте его сотруднику лично:</p><p class="passout" id="passOut"></p>'
+      +'<div class="mbtns"><button class="btn ghost" type="button" id="passCopy">Скопировать</button><button class="btn" type="button" id="passClose">Готово</button></div></div></div>';
+    document.body.appendChild(d);
+    $('passNo').addEventListener('click',closePass);$('passClose').addEventListener('click',closePass);
+    $('passGen').addEventListener('click',function(){$('passVal').value=genPass();$('passVal').focus()});
+    d.addEventListener('click',function(e){if(e.target===d&&!busy)closePass()});
+    d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!busy)closePass()});
+    $('passCopy').addEventListener('click',function(){
+      var t=$('passOut').textContent;
+      (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Пароль скопирован')},function(){toast('Скопируйте пароль вручную')});
+    });
+    $('passYes').addEventListener('click',function(){
+      var pw=$('passVal').value;
+      if(pw.length<8){toast('Пароль не короче 8 символов');$('passVal').focus();return}
+      busy=true;$('passYes').disabled=true;$('passNo').disabled=true;
+      callFn({action:'password',user_id:passUser.user_id,password:pw}).then(function(){
+        $('passAsk').hidden=true;$('passDone').hidden=false;$('passT').textContent='Пароль изменён';$('passOut').textContent=pw;$('passClose').focus();
+      },err).then(function(){busy=false;$('passYes').disabled=false;$('passNo').disabled=false});
+    });
+  }
+  function openPass(st,back){
+    if(!st)return;
+    ensurePass();passUser=st;passBack=back;
+    $('passT').textContent='Создать новый пароль?';$('passAsk').hidden=false;$('passDone').hidden=true;
+    $('passWho').innerHTML='Сотрудник: <b>'+esc(st.name||'без имени')+'</b>, '+esc(st.email||'');
+    $('passVal').value=genPass();$('passModal').hidden=false;$('passNo').focus();
+  }
+  function closePass(){
+    var m=$('passModal');if(m)m.hidden=true;$('passOut')&&($('passOut').textContent='');
+    passUser=null;if(passBack&&document.body.contains(passBack))passBack.focus();passBack=null;
+  }
+
   var pane=$('accPane');
   pane.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
@@ -176,12 +218,8 @@
       return;
     }
     if(b.hasAttribute('data-spass')){
-      var su=b.getAttribute('data-spass'),st=staff.filter(function(x){return x.user_id===su})[0],np=genPass();
-      var pw=window.prompt('Новый пароль для '+(st&&st.email||'')+' (не короче 8 символов). Передайте его сотруднику лично.',np);
-      if(pw==null)return;
-      if(pw.length<8){toast('Пароль не короче 8 символов');return}
-      busy=true;
-      callFn({action:'password',user_id:su,password:pw}).then(function(){toast('Пароль изменён')},err).then(function(){busy=false});
+      var su=b.getAttribute('data-spass');
+      openPass(staff.filter(function(x){return x.user_id===su})[0],b);
       return;
     }
     if(b.id==='rAdd'){editRole('new');render();var n=pane.querySelector('[data-rn="new"]');if(n){n.focus();n.select()}return}
