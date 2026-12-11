@@ -423,6 +423,30 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .drawer .dcm textarea.inl{display:block;width:100%;height:50px;min-height:50px}
 .rq .dgrid label{white-space:nowrap;font-size:12.5px}
 
+
+.histbox{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.histbox:empty{display:none}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hhead h2{margin:0;font-size:16px}
+.hchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.hchip{background:var(--accent-soft);border-radius:999px;padding:2px 9px;font-size:12.5px}
+.hopen{color:var(--accent);font-size:13px;font-weight:600;margin:4px 0}
+.hempty{color:var(--muted);font-size:13.5px;padding:8px 0}
+.hform{display:grid;gap:8px;margin:10px 0;padding:10px;border:1px dashed var(--line2);border-radius:8px}
+.hform label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
+.hform input[type=text],.hform select,.hform textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:6px 8px}
+.hf1{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.hgroups fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:6px 10px;display:grid;gap:2px}
+.hgroups legend{font-weight:600;font-size:13px;padding:0 4px}
+.hbtns{display:flex;gap:8px}
+.hent{border-top:1px solid var(--line);padding:8px 0;font-size:13.5px}
+.hent.done{opacity:.7}
+.hent header{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+.hk{background:var(--sel);border-radius:4px;padding:0 6px;font-size:12px}
+.hau{color:var(--muted);font-size:12.5px;margin-right:auto}
+.hrow{margin-top:3px}
+.hfu.over{color:#c0392b;font-weight:600}
 /* Документы клиента: файлы в папке на компьютере */
 .billbox:empty{display:none}
 .topbox{margin:-6px 0 14px;padding:8px 12px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sage-light);display:grid;gap:10px}
@@ -815,12 +839,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="layout.js?v=lk1"></script>
 <script src="mrz.js?v=3280d284"></script>
 <script src="mrzscan.js?v=60b3abc5"></script>
-<script src="acl.js?v=acl1"></script>
-<script src="app.js?v=acl1"></script>
+<script src="acl.js?v=h1"></script>
+<script src="app.js?v=h1"></script>
 <script src="apps.js?v=res1"></script>
 <script src="dict.js?v=acl1"></script>
 <script src="docs.js?v=acl1"></script>
-<script src="bill.js?v=acl1"></script>
+<script src="bill.js?v=res1"></script>
+<script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=acl1"></script>
 <script src="mediators.js?v=acl1"></script>

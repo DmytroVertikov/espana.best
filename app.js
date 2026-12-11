@@ -487,18 +487,19 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),top=topFieldsHtml();
+    var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),histOk=!!window.HIST&&(!A||A.cat('history')),top=topFieldsHtml();
     var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>'
       :'<button class="btn small ghost" type="button" data-reqdel="0" title="Удалить может только администратор">Запросить удаление</button>';
     if(A&&!A.isAdmin())tail+='<button class="btn small ghost" type="button" data-reqfix="1" title="Сообщить администратору, что нужно исправить">Запрос на исправление</button>';
     if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
     m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
       +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
-      +'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+      +(histOk?'<div class="histbox" id="histBox"></div>':'')+'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail">'+tail+'</div>';
     renderMembers();
     refreshAllWa();
     if(billOk&&window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
+    if(histOk)HIST.paint($('histBox'),selCase);
   }
   // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
   function renderMembers(){
@@ -1054,7 +1055,7 @@
     if(window.DOCS)DOCS.reset();
     if(window.APPS)APPS.reset();
     if(window.DICT)DICT.reset();
-    if(window.BILL)BILL.reset();
+    if(window.BILL)BILL.reset();if(window.HIST)HIST.reset();
     if(window.COMM)COMM.reset();
     if(window.MED)MED.reset();
     if(window.ACCESS)ACCESS.reset();

@@ -343,3 +343,8 @@ grant select, insert on public.staff to service_role;
 grant select on public.roles to service_role;
 -- триггерные функции не вызываются через API
 revoke execute on function public.clients_guard(), public.residence_types_rename() from public, anon, authenticated;
+
+
+-- 5. История обращений (миграция client_history, 2026-12-11)
+-- Таблица client_history (case_no, kind, happened_on, topics[], comment, summary, prices, next_steps, follow_up_on, done, source,
+-- author_*): политики по can('clients', ...) и категории can_cat('history'); автор и время ставит триггер client_history_stamp.
