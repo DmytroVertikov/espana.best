@@ -457,8 +457,8 @@
     list.forEach(function(x){
       var id=x.commission_id,d=insDraft[id];
       var name='Страховка '+(INS_LABEL[x.product]||x.product)+(x.company?' — '+x.company:'')+(x.deal_date?' (от '+isoToRu(x.deal_date)+')':'');
-      h+='<label class="insl">'+esc(name)+'<input class="inl" data-insid="'+id+'" value="'+esc(isoToRu(d.until))+'" inputmode="numeric" placeholder="Срок действия, ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" aria-label="Срок действия: '+esc(name)+'"'+(canC('edit')?'':' disabled')+'>'
-        +'<span class="hint" data-inshint="'+id+'">'+insHint(id)+'</span></label>';
+      h+='<label class="insl"><input class="inl" data-insid="'+id+'" value="'+esc(isoToRu(d.until))+'" inputmode="numeric" placeholder="Срок действия, ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" aria-label="Срок действия: '+esc(name)+'"'+(canC('edit')?'':' disabled')+'>'
+        +'<span class="insn">'+esc(name)+'</span><span class="hint" data-inshint="'+id+'">'+insHint(id)+'</span></label>';
     });
     return h+'</div>';
   }

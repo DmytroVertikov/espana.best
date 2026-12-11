@@ -139,6 +139,9 @@ select.inl{appearance:auto}
 .topf .insbox{grid-column:1/-1;margin-top:0}
 .topf .insbox .g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .topf .insbox .g2>label.insl{grid-column:auto}
+.insbox label.insl{display:grid;grid-template-columns:minmax(0,1fr);column-gap:14px;row-gap:3px;align-items:center}
+.insbox label.insl .hint{grid-column:1/-1}
+.insbox label.insl .insn{min-width:0}
 .insbox:empty{display:none}
 .insh{margin:0 0 8px;font-size:14px}
 .inl.chk{border-color:var(--warn);background:var(--warn-soft)}
@@ -174,7 +177,8 @@ select.inl{appearance:auto}
   .g2>label.tax{white-space:nowrap}
   .g2>label.tax .hint{white-space:normal}
   .topf .insbox{grid-column:span 6;align-self:start}
-  .topf .insbox .g2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+  .topf .insbox .g2{grid-template-columns:minmax(0,1fr)}
+  .insbox label.insl{grid-template-columns:minmax(0,260px) minmax(0,1fr)}
 }
 @container (min-width:760px) and (max-width:1100px){
   .g2>label{font-size:12px;white-space:nowrap}
