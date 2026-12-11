@@ -341,3 +341,5 @@ alter table public.staff drop column if exists role;
 -- функция staff-admin (Edge Function) работает под service_role: ей нужны права на эти таблицы
 grant select, insert on public.staff to service_role;
 grant select on public.roles to service_role;
+-- триггерные функции не вызываются через API
+revoke execute on function public.clients_guard(), public.residence_types_rename() from public, anon, authenticated;
