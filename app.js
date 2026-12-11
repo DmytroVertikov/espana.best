@@ -18,7 +18,7 @@
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
     // Необязательные: налоговый номер в стране проживания или гражданства (напр. украинский РНОКПП) и СНИЛС.
-    {k:'tax_id',l:'Налоговый номер в своей стране',t:'text',up:true,kind:'tax'},
+    {k:'tax_id',l:'Налоговый номер в своей стране',t:'text',up:true,kind:'tax',cls:'brk tax'},
     {k:'snils',l:'СНИЛС',t:'text',kind:'snils'},
     // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
     {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
