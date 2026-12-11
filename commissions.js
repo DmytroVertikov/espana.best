@@ -359,13 +359,7 @@
   }
   build();
 
-  /* вкладка видна только администратору (права проверяет и сама база) */
-  function checkRole(session){
-    if(!session){$('tabCom').hidden=true;return}
-    sb.from('staff').select('role').maybeSingle().then(function(r){$('tabCom').hidden=!(r.data&&r.data.role==='admin')});
-  }
-  // запрос роли откладываем: внутри onAuthStateChange обращаться к Supabase нельзя (взаимная блокировка)
-  sb.auth.onAuthStateChange(function(ev,s){setTimeout(function(){checkRole(s)},0)});
+  /* видимость вкладки и кнопок задаёт acl.js по правам группы (права проверяет и сама база) */
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={

@@ -410,7 +410,7 @@
   }
   function updateBtn(){
     var b=$('docRoot');if(!b)return;
-    b.hidden=!SUP;
+    b.hidden=!SUP||!!(window.ACL&&ACL.me()&&!ACL.cat('docs'));
     b.textContent='📁 '+(root?(root.name.length>20?root.name.slice(0,19)+'…':root.name):'Папка документов');
     b.title=!root?'Выбрать папку на компьютере, где будут храниться документы клиентов'
       :(perm==='ok'?'Папка для документов: '+root.name+'. Нажмите, чтобы выбрать другую.':'Нажмите, чтобы разрешить доступ к папке «'+root.name+'»');

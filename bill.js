@@ -92,15 +92,14 @@
       sb.from('price_items').select('*').order('section').order('sort_order').order('id'),
       all('client_amounts','client_id,item_id,qty,amount,vat'),
       all('client_payments','id,client_id,kind,amount,paid_on,note,created_at'),
-      all('client_billing','client_id,notary_note,result_received'),
-      sb.from('staff').select('role').maybeSingle()
+      all('client_billing','client_id,notary_note,result_received')
     ]).then(function(rs){
       if(rs[0].error)throw rs[0].error;if(rs[1].error)throw rs[1].error;
       clients=rs[0].data||[];items=rs[1].data||[];
       amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||{})[x.item_id]=x});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
       notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
-      isAdmin=!!(rs[5].data&&rs[5].data.role==='admin');
+      isAdmin=!!(window.ACL&&ACL.isAdmin()); // прайс (колонки, цены) меняет только администратор
       loaded=true;lastLoad=Date.now();
     }).catch(function(e){if(!quiet)toast('Не удалось загрузить данные: '+(e&&e.message||e))}).then(function(){loading=false});
     return loadP;

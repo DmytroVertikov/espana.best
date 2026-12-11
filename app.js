@@ -45,6 +45,18 @@
     {k:'phone_es_wa',kind:'bool'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
+  // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
+  var CAT_KEYS={
+    contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip'],
+    personal:['passport_no','passport_expires','birth_date','nie','tax_id','snils','mother','father','birth_place'],
+    bank:['bank_account'],
+    residence:['residence_type','residence_until','residence_notify_stop']
+  };
+  Object.keys(CAT_KEYS).forEach(function(c){CAT_KEYS[c].forEach(function(k){F[k].cat=c})});
+  function fOk(f){return !f.cat||!window.ACL||ACL.cat(f.cat)}
+  function canC(a){return !window.ACL||ACL.can('clients',a)}
+  // Можно ли менять открытую карточку (у новой, ещё не сохранённой формы члена семьи — право «Добавление»)
+  function editable(m){return saved[m]?canC('edit'):canC('add')}
   var ADDR_KEYS=FIELDS.filter(function(f){return f.grp==='addr'}).map(function(f){return f.k});
   // Провинция по первым двум цифрам почтового индекса (01–52).
   var PROV=['','ÁLAVA','ALBACETE','ALICANTE','ALMERÍA','ÁVILA','BADAJOZ','ILLES BALEARS','BARCELONA','BURGOS','CÁCERES','CÁDIZ','CASTELLÓN','CIUDAD REAL','CÓRDOBA','A CORUÑA','CUENCA','GIRONA','GRANADA','GUADALAJARA','GIPUZKOA','HUELVA','HUESCA','JAÉN','LEÓN','LLEIDA','LA RIOJA','LUGO','MADRID','MÁLAGA','MURCIA','NAVARRA','OURENSE','ASTURIAS','PALENCIA','LAS PALMAS','PONTEVEDRA','SALAMANCA','SANTA CRUZ DE TENERIFE','CANTABRIA','SEGOVIA','SEVILLA','SORIA','TARRAGONA','TERUEL','TOLEDO','VALENCIA','VALLADOLID','BIZKAIA','ZAMORA','ZARAGOZA','CEUTA','MELILLA'];
@@ -52,7 +64,7 @@
   // Поля, которые у основного клиента выводятся не в карточке, а в верхнем зелёном блоке (у членов семьи остаются в карточке).
   var TOP_KEYS=['residence_type','residence_until'];
   function topFieldsHtml(){
-    var d=drafts[0];if(!d)return '';
+    var d=drafts[0];if(!d||!fOk(F.residence_type))return '';
     return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('')+'<div class="insbox full" data-ins="0">'+insHtml(0)+'</div>';
   }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
@@ -231,14 +243,24 @@
     });
   }
   function load(){
-    return Promise.all([sb.from(TABLE).select('*').order('case_no').order('member_no'),loadRes()]).then(function(rs){
+    // полная карточка только через clients_list(): закрытые группе категории приходят пустыми
+    return Promise.all([sb.rpc('clients_list'),loadRes()]).then(function(rs){
       var r=rs[0];
       if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return false}
       clients=r.data||[];return true;
     });
   }
   function start(){
-    showApp();
+    ACL.load(sb).then(function(me){
+      if(!me){sb.auth.signOut();showLogin('У этого входа нет доступа к CRM или он отключён. Обратитесь к администратору.');return}
+      showApp();ACL.applyTabs();ACL.watch();
+      $('addBtn').hidden=!canC('add');
+      if(window.ACCESS)ACCESS.refreshBadge();
+      if(!canC('view')){setTab(ACL.firstTab());return}
+      startData();
+    },function(e){showLogin('Не удалось проверить права: '+(e&&e.message||e))});
+  }
+  function startData(){
     load().then(function(ok){
       if(!ok)return;
       if(selCase==null||!clients.some(function(c){return c.case_no===selCase}))selCase=clients.length?clients[0].case_no:null;
@@ -410,19 +432,20 @@
   function formHtml(m){
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
     var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
-      +'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>'
+      +(editable(m)&&fOk(F.passport_no)&&(!window.ACL||ACL.cat('docs'))?'<button class="btn small scan" type="button" data-scan="'+m+'" title="Скан не загружается и не сохраняется: распознавание выполняется в вашем браузере">Скан паспорта (TIE)</button>':'')
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){
-      if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0))return;
+      if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0)||!fOk(f))return;
       if(f.grp==='addr'){if(f.k===ADDR_KEYS[0])h+=addrHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
-    h+='</div>'+(isMain?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+'<div class="docs" data-docs="'+m+'"></div></section>';
+    h+='</div>'+(isMain||!fOk(F.residence_type)?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
-      +(saved[m]?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')+'</div>';
+      +(saved[m]?'<div class="mdel">'+(canC('del')?'<button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button>'
+        :'<button class="btn small ghost" type="button" data-reqdel="'+m+'" title="Удалить может только администратор">Запросить удаление</button>')+'</div>':'')+'</div>';
   }
   /* ---------- страховки из «Комиссий» ---------- */
   function insHtml(m){
@@ -434,7 +457,7 @@
     list.forEach(function(x){
       var id=x.commission_id,d=insDraft[id];
       var name='Страховка '+(INS_LABEL[x.product]||x.product)+(x.company?' — '+x.company:'')+(x.deal_date?' (от '+isoToRu(x.deal_date)+')':'');
-      h+='<label class="insl">'+esc(name)+'<input class="inl" data-insid="'+id+'" value="'+esc(isoToRu(d.until))+'" inputmode="numeric" placeholder="Срок действия, ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" aria-label="Срок действия: '+esc(name)+'">'
+      h+='<label class="insl">'+esc(name)+'<input class="inl" data-insid="'+id+'" value="'+esc(isoToRu(d.until))+'" inputmode="numeric" placeholder="Срок действия, ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" aria-label="Срок действия: '+esc(name)+'"'+(canC('edit')?'':' disabled')+'>'
         +'<span class="hint" data-inshint="'+id+'">'+insHint(id)+'</span></label>';
     });
     return h+'</div>';
@@ -450,7 +473,7 @@
   }
   function loadIns(cn){
     insFor=null;insList=[];insBase={};insDraft={};
-    if(cn==null)return Promise.resolve();
+    if(cn==null||!fOk(F.residence_type))return Promise.resolve();
     return sb.rpc('case_insurances',{p_case:cn}).then(function(r){
       if(selCase!==cn)return;
       if(r.error){toast('Не удалось загрузить страховки: '+r.error.message);return}
@@ -464,11 +487,18 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1><div class="topbox"><div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div><div class="billbox" id="billBox"></div><div class="g2 topf">'+topFieldsHtml()+'</div></div><div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
-      +'<div class="tail"><button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button></div>';
+    var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),top=topFieldsHtml();
+    var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>'
+      :'<button class="btn small ghost" type="button" data-reqdel="0" title="Удалить может только администратор">Запросить удаление</button>';
+    if(A&&!A.isAdmin())tail+='<button class="btn small ghost" type="button" data-reqfix="1" title="Сообщить администратору, что нужно исправить">Запрос на исправление</button>';
+    if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
+    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
+      +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
+      +'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+      +'<div class="tail">'+tail+'</div>';
     renderMembers();
     refreshAllWa();
-    if(window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
+    if(billOk&&window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
   }
   // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
   function renderMembers(){
@@ -480,8 +510,17 @@
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
-    if(window.DOCS)DOCS.paint();
+    if(window.DOCS&&(!window.ACL||ACL.cat('docs')))DOCS.paint();
+    lockRO();
     updateBar();
+  }
+  // Без права «Изменение» поля карточки только для чтения (новая форма члена семьи — по праву «Добавление»)
+  function lockRO(){
+    Array.prototype.forEach.call(document.querySelectorAll('#main [data-box]'),function(box){
+      var m=Number(box.getAttribute('data-box'));if(editable(m))return;
+      Array.prototype.forEach.call(box.querySelectorAll('input,select,textarea'),function(el){if(!el.classList.contains('ro'))el.disabled=true});
+    });
+    if(!canC('edit'))Array.prototype.forEach.call(document.querySelectorAll('#main .topf input,#main .topf select,#main .topf button[data-rstop],#main [data-istop]'),function(el){el.disabled=true});
   }
   function updateBar(){
     var d=isDirty();
@@ -576,18 +615,28 @@
     var b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-opendict')){setTab('dict');return}
     if(b.hasAttribute('data-rstop')){
-      var rm=Number(b.getAttribute('data-rstop')),rd=drafts[rm];if(!rd)return;
+      var rm=Number(b.getAttribute('data-rstop')),rd=drafts[rm];if(!rd||!editable(rm))return;
       rd.residence_notify_stop=norm(rd.residence_notify_stop)===norm(rd.residence_until)?'':rd.residence_until;
       refreshHint(rm,'residence_until');updateBar();return;
     }
     if(b.hasAttribute('data-istop')){
-      var iid=b.getAttribute('data-istop'),idd=insDraft[iid];if(!idd)return;
+      var iid=b.getAttribute('data-istop'),idd=insDraft[iid];if(!idd||!canC('edit'))return;
       idd.notify_stop=idd.notify_stop===idd.until?'':idd.until;
       var ih=document.querySelector('[data-inshint="'+iid+'"]');if(ih)ih.innerHTML=insHint(iid);
       updateBar();return;
     }
     if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));updateBar();return}
     if(b.hasAttribute('data-scan')){scanM=Number(b.getAttribute('data-scan'));if(!scanBusy)$('scanFile').click();return}
+    if(b.hasAttribute('data-reqdel')){
+      var qm=Number(b.getAttribute('data-reqdel')),qr=rows[qm];if(!qr)return;
+      var fam=qm===0&&Object.keys(rows).length>1;
+      ACL.request({section:'clients',id:qr.id,kind:'delete',label:selCase+'.'+qm+' '+nameOf(qr)+(fam?' (основной клиент, в деле '+Object.keys(rows).length+' чел.)':'')});return;
+    }
+    if(b.hasAttribute('data-reqfix')){
+      if(!rows[0])return;
+      var fm=focusM&&rows[focusM]?focusM:0;
+      ACL.request({section:'clients',id:rows[fm].id,kind:'fix',label:selCase+'.'+fm+' '+nameOf(rows[fm])});return;
+    }
     if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
     askDelete(b.id==='delBtn'?0:Number(b.getAttribute('data-del')));
   });
@@ -863,6 +912,7 @@
   function payloadOf(m){
     var d=drafts[m],o={};
     FIELDS.forEach(function(f){
+      if(!fOk(f))return; // закрытые категории не отправляются (база их всё равно не примет)
       if(f.kind==='bool'){o[f.k]=!!d[f.k];return}
       if(f.kind==='hidden'){var hv=norm(d[f.k]);o[f.k]=hv&&hv===norm(d.residence_until)?hv:null;return}
       if(f.main){
@@ -949,7 +999,7 @@
     var l=$('nLast').value.trim().replace(/\s+/g,' ').toUpperCase(),f=$('nFirst').value.trim().replace(/\s+/g,' ').toUpperCase();
     if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и имя, и фамилию';$('nHint').className='hint bad';return}
     $('nOk').disabled=true;
-    sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select().single().then(function(r){
+    sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select('id,case_no').single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
       var pend=pending;pending=null;
@@ -965,7 +1015,7 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
-  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',med:'medPane',dict:'dictPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',med:'tabMed',dict:'tabDict'};
+  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',med:'medPane',dict:'dictPane',acc:'accPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',med:'tabMed',dict:'tabDict',acc:'tabAcc'};
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
@@ -973,6 +1023,7 @@
     if(t==='com'&&window.COMM&&COMM.isDirty())return 'Сначала сохраните или отмените изменения комиссий';
     if(t==='med'&&window.MED&&MED.isDirty())return 'Сначала сохраните или отмените изменения выплат';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
+    if(t==='acc'&&window.ACCESS&&ACCESS.isDirty())return 'Сначала сохраните или отмените изменения на вкладке «Доступ»';
     return '';
   }
   function setTab(t){
@@ -986,7 +1037,7 @@
       $(TABBTN[k]).setAttribute('aria-selected',k===t?'true':'false');
     });
     $('tabDict').hidden=t!=='dict'; // вкладка «Справочник» видна, только пока открыта (как в прототипе)
-    if(t==='data'){updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
+    if(t==='data'){if(!clients.length&&canC('view'))startData();updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
     else{
       $('savebar').hidden=true;document.body.setAttribute('data-mv','card');
       if(t==='apps'&&window.APPS)APPS.show();
@@ -995,6 +1046,7 @@
       if(t==='not'&&window.BILL)BILL.show('notary');
       if(t==='com'&&window.COMM)COMM.show();
       if(t==='med'&&window.MED)MED.show();
+      if(t==='acc'&&window.ACCESS)ACCESS.show();
     }
     return true;
   }
@@ -1005,6 +1057,9 @@
     if(window.BILL)BILL.reset();
     if(window.COMM)COMM.reset();
     if(window.MED)MED.reset();
+    if(window.ACCESS)ACCESS.reset();
+    if(window.ACL)ACL.reset();
+    clients=[];
     tab='data';document.body.setAttribute('data-tab','data');
     Object.keys(TABPANE).forEach(function(k){
       $(TABPANE[k]).hidden=k!=='data';
@@ -1019,6 +1074,7 @@
   $('tabCom').addEventListener('click',function(){setTab('com')});
   $('tabMed').addEventListener('click',function(){setTab('med')});
   $('tabDict').addEventListener('click',function(){setTab('dict')});
+  $('tabAcc').addEventListener('click',function(){setTab('acc')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={

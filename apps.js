@@ -82,7 +82,7 @@
     return Promise.all([
       sb.from('applications').select('*,clients(id,case_no,member_no,first_name,last_name),application_requests(id,requested_on,answered_on)'),
       sb.from('holidays').select('day,name,scope').order('day'),
-      sb.from('staff').select('role').maybeSingle(),
+      Promise.resolve({}),
       sb.from('services').select('id,name,sort_order').order('sort_order').order('name')
     ]).then(function(rs){
       var err=rs[0].error||rs[1].error||rs[3].error;
@@ -92,7 +92,7 @@
       holList=rs[1].data||[];hol={};holYears={};
       holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
       svcList=rs[3].data||[];
-      isAdmin=!!(rs[2].data&&rs[2].data.role==='admin');
+      isAdmin=!!(window.ACL&&ACL.isAdmin());
     }).then(function(){takeOrig();loaded=true},function(e){toast('Не удалось загрузить подачи: '+(e&&e.message||e))}).then(function(){loading=false});
   }
 
@@ -420,7 +420,7 @@
     cur=draftFrom(a);
     var cl=a&&a.clients,dr=$('apDrawer');
     var h='<div class="dh"><div><div class="dt">'+(a?esc(nameOf(cl)):'Новая подача')+'</div>'+(a?'<div class="hint">№ '+cl.case_no+'.'+cl.member_no+'</div>':'')+'</div><span class="sp"></span>'
-      +(a?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button><button class="btn small danger" type="button" id="dDel">Удалить подачу</button>':'')
+      +(a?(!window.ACL||ACL.can('clients','view')?'<button class="btn small ghost" type="button" id="dOpen">Карточка клиента</button>':'')+'<button class="btn small danger" type="button" id="dDel">Удалить подачу</button>':'')
       +'<button class="btn small ghost" type="button" id="dX" aria-label="Закрыть">✕</button></div>';
     h+='<div class="db"><div class="dcols"><div class="dsec">'
       +(a?'':'<label class="clq">Клиент (поиск по имени или номеру)<span class="cbx"><input class="inl" type="text" id="dCliQ" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="dCliList" placeholder="Номер или имя: например 5 или IVANOV"><div class="cblist" id="dCliList" role="listbox" hidden></div></span><span class="hint" id="dCliSel"></span></label>')
@@ -807,9 +807,11 @@
     var same=menuEl&&menuId===id;hideMenu();if(same)return;
     var a=findApp(id);if(!a||!a.clients)return;
     menuEl=document.createElement('div');menuEl.className='apmenu';menuEl.setAttribute('role','menu');menuId=id;
-    menuEl.innerHTML='<button type=\"button\" role=\"menuitem\" data-act=\"card\">Карточка клиента</button>'
-      +'<button type=\"button\" role=\"menuitem\" data-act=\"svc\">Услуги клиента</button>'
-      +'<button type=\"button\" role=\"menuitem\" class=\"danger\" data-act=\"del\">Удалить подачу</button>';
+    var A=window.ACL;
+    menuEl.innerHTML=(!A||A.can('clients','view')?'<button type=\"button\" role=\"menuitem\" data-act=\"card\">Карточка клиента</button>':'')
+      +(!A||(A.can('clients','view')&&A.can('services','view'))?'<button type=\"button\" role=\"menuitem\" data-act=\"svc\">Услуги клиента</button>':'')
+      +(!window.ACL||ACL.can('apps','del')?'<button type=\"button\" role=\"menuitem\" class=\"danger\" data-act=\"del\">Удалить подачу</button>'
+        :'<button type=\"button\" role=\"menuitem\" data-act=\"reqdel\">Запросить удаление</button><button type=\"button\" role=\"menuitem\" data-act=\"reqfix\">Запрос на исправление</button>');
     document.body.appendChild(menuEl);
     var r=btn.getBoundingClientRect(),w=menuEl.offsetWidth,h=menuEl.offsetHeight;
     var left=Math.max(8,Math.min(r.left,window.innerWidth-w-8));
@@ -830,6 +832,10 @@
     var act=b.getAttribute('data-act'),a=findApp(menuId);hideMenu();
     if(!a||!a.clients)return;
     var cl=a.clients;
+    if(act==='reqdel'||act==='reqfix'){
+      ACL.request({section:'apps',id:a.id,kind:act==='reqdel'?'delete':'fix',label:cl.case_no+'.'+cl.member_no+' '+nameOf(cl)+(a.service?', '+a.service:'')+(a.expediente?', exp. '+a.expediente:'')});
+      return;
+    }
     if(act==='del'){
       ask('Удалить подачу?','Подача '+nameOf(cl)+' будет удалена вместе с дозапросами. Это действие нельзя будет отменить.','Удалить подачу',function(){
         sb.from('applications').delete().eq('id',a.id).then(function(r){

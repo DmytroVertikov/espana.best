@@ -14,7 +14,7 @@
   function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
 
   function init(){
-    var r=APPS.refs();admin=r.isAdmin;apps=r.apps;
+    var r=APPS.refs();admin=!!(window.ACL&&ACL.can('dict','edit'));apps=r.apps;
     dS=r.services.map(function(x){return {id:x.id,name:x.name,orig:x.name}});
     dH=r.holidays.map(function(h){return {key:h.day,day:h.day,name:h.name,scope:h.scope}});
     baseS=JSON.stringify(dS);baseH=JSON.stringify(dH);
@@ -204,7 +204,7 @@
       var b=base.filter(function(x){return x.id===o.id})[0];
       if(o.name===b.name&&o.months===b.months&&base.indexOf(b)===idx)return;
       chain=chain.then(function(){return sb.from('residence_types').update({name:o.name,notify_months:+o.months,sort_order:idx}).eq('id',o.id).then(chk)});
-      if(o.name!==b.name)chain=chain.then(function(){return sb.from('clients').update({residence_type:o.name}).eq('residence_type',b.name).then(chk)});
+      // новое название в карточках клиентов проставляет сама база (триггер residence_types_rename)
     });
     var fresh=[];dR.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,notify_months:+o.months,sort_order:idx})});
     if(fresh.length)chain=chain.then(function(){return sb.from('residence_types').insert(fresh).then(chk)});
