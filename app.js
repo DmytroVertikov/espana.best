@@ -17,9 +17,6 @@
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
-    // Необязательные: налоговый номер в стране проживания или гражданства (напр. украинский РНОКПП) и СНИЛС.
-    {k:'tax_id',l:'Налоговый номер в своей стране',t:'text',up:true,kind:'tax',cls:'brk tax'},
-    {k:'snils',l:'СНИЛС',t:'text',kind:'snils'},
     // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
     {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
     {k:'addr_street',l:'Nombre de la vía pública',t:'text',up:true,grp:'addr',ac:'s'},
@@ -38,6 +35,9 @@
     {k:'mother',l:'Мама',t:'text',up:true,cls:'brk'},
     {k:'father',l:'Папа',t:'text',up:true},
     {k:'birth_place',l:'Место рождения',t:'text',up:true},
+    // Необязательные: налоговый номер в стране проживания или гражданства (напр. украинский РНОКПП) и СНИЛС.
+    {k:'tax_id',l:'Налоговый номер в своей стране',t:'text',up:true,kind:'tax',cls:'tax'},
+    {k:'snils',l:'СНИЛС',t:'text',kind:'snils'},
     {k:'residence_type',l:'Резиденция',kind:'residence'},
     {k:'residence_until',l:'Срок действия резиденции',t:'date',kind:'date',notify:'res'},
     {k:'residence_notify_stop',kind:'hidden'}, // = срок резиденции, по которому уведомления прекращены
