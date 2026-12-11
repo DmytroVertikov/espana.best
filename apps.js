@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=true,showResult=false,showDates=true,openReqs={},query='',newSeq=0;
+  var showDone=true,hideResult=false,showDates=true,openReqs={},query='',newSeq=0;
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -232,7 +232,7 @@
     var total=rows.length;
     rows=rows.filter(function(r){
       if(!showDone&&r.st.done)return false;
-      if(!showResult&&r.a.result_received)return false; // по умолчанию клиенты с полученным результатом скрыты
+      if(hideResult&&r.a.result_received)return false; // скрываются, только если включена галочка «Скрыть клиентов, по которым получен результат»
       if(q&&(!LK.has(r.name,q)&&!LK.has(r.a.expediente||'',q)&&!LK.has(r.a.service||'',q)))return false;
       return true;
     });
@@ -259,13 +259,13 @@
   }
   function rowOn(){return true}
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
-  function filtered(){return !!query.trim()||!showResult}
+  function filtered(){return !!query.trim()||hideResult}
   function syncFilters(){
     var c=$('apShowRes'),b=$('apAll');
-    if(c)c.checked=showResult;
+    if(c)c.checked=hideResult;
     if(b)b.hidden=!filtered();
   }
-  function resetFilters(){query='';showResult=true;var q=$('apQ');if(q)q.value='';render()}
+  function resetFilters(){query='';hideResult=false;var q=$('apQ');if(q)q.value='';render()}
   function render(){
     var pane=$('appsPane');if(!pane)return;
     var vr=visibleRows(),rows=vr.rows,cnt={};
@@ -874,7 +874,7 @@
   /* ---------- панель над таблицей ---------- */
   $('apNew').addEventListener('click',addNew);
   $('apQ').addEventListener('input',function(){query=this.value;render()});
-  $('apShowRes').addEventListener('change',function(){showResult=this.checked;render()});
+  $('apShowRes').addEventListener('change',function(){hideResult=this.checked;render()});
   $('apAll').addEventListener('click',resetFilters);
 
   document.addEventListener('keydown',function(e){
@@ -892,8 +892,8 @@
   window.APPS={
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
-    filter:function(q){query=q||'';showResult=true;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){showResult=false;openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    filter:function(q){query=q||'';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
+    reset:function(){hideResult=false;openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
