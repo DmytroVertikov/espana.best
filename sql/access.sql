@@ -78,6 +78,9 @@ create policy clients_ins on public.clients for insert to authenticated with che
 create policy clients_upd on public.clients for update to authenticated using ((select can('clients','edit'))) with check ((select can('clients','edit')));
 create policy clients_del on public.clients for delete to authenticated using ((select can('clients','del')));
 
+-- адрес клиента в своей стране (миграция clients_addr_home)
+alter table public.clients add column if not exists addr_home text;
+
 create or replace function public.clients_list() returns setof public.clients language plpgsql stable security definer set search_path=public as $$
 declare r clients; c boolean; p boolean; b boolean; rs boolean;
 begin
@@ -87,7 +90,7 @@ begin
     if not c then
       r.phone:=null; r.phone_wa:=null; r.phone_es:=null; r.phone_es_wa:=null; r.email:=null; r.address:=null; r.country:=null;
       r.addr_type:=null; r.addr_street:=null; r.addr_no:=null; r.addr_stair:=null; r.addr_floor:=null; r.addr_door:=null;
-      r.addr_city:=null; r.addr_province:=null; r.addr_zip:=null;
+      r.addr_city:=null; r.addr_province:=null; r.addr_zip:=null; r.addr_home:=null;
     end if;
     if not p then
       r.passport_no:=null; r.passport_expires:=null; r.birth_date:=null; r.nie:=null; r.tax_id:=null; r.snils:=null;
@@ -117,6 +120,7 @@ begin
     new.addr_floor:=case when ins then null else old.addr_floor end; new.addr_door:=case when ins then null else old.addr_door end;
     new.addr_city:=case when ins then null else old.addr_city end; new.addr_province:=case when ins then null else old.addr_province end;
     new.addr_zip:=case when ins then null else old.addr_zip end;
+    new.addr_home:=case when ins then null else old.addr_home end;
   end if;
   if not can_cat('personal') then
     new.passport_no:=case when ins then null else old.passport_no end; new.passport_expires:=case when ins then null else old.passport_expires end;

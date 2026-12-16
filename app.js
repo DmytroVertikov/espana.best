@@ -27,6 +27,7 @@
     {k:'addr_city',l:'Municipio',t:'text',up:true,grp:'addr',ac:'c'},
     {k:'addr_province',l:'Provincia',t:'text',up:true,grp:'addr',kind:'prov',ac:'c'},
     {k:'addr_zip',l:'Código postal',t:'text',grp:'addr',kind:'cp',ac:'z'},
+    {k:'addr_home',l:'Адрес в своей стране',t:'text',cls:'full'},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
     {k:'country',l:'Страна',kind:'country'},
     {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
@@ -47,7 +48,7 @@
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
   // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
   var CAT_KEYS={
-    contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip'],
+    contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
     personal:['passport_no','passport_expires','birth_date','nie','tax_id','snils','mother','father','birth_place'],
     bank:['bank_account'],
     residence:['residence_type','residence_until','residence_notify_stop']
@@ -508,7 +509,7 @@
     var nos=visibleNos().filter(function(n){return n>0});
     Object.keys(drafts).forEach(function(k){k=+k;if(k>0&&!saved[k]&&nos.indexOf(k)<0){delete drafts[k];delete initial[k]}});
     nos.forEach(function(n){
-      if(!drafts[n]){var d=blank();d.country=drafts[0].country;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
+      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.addr_home=drafts[0].addr_home;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
