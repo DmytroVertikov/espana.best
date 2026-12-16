@@ -802,7 +802,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 </div>
 <div class="toast" id="toast" role="status"></div>
 <datalist id="viaList"><option value="CALLE"><option value="AVENIDA"><option value="PLAZA"><option value="PASEO"><option value="CAMINO"><option value="CARRETERA"><option value="PARTIDA"><option value="URBANIZACIÓN"><option value="RONDA"><option value="TRAVESÍA"><option value="GLORIETA"><option value="PASAJE"><option value="BULEVAR"><option value="POLÍGONO"><option value="LUGAR"><option value="BARRIO"></datalist>
-<input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="scanFile" accept="image/*,application/pdf,.pdf" hidden>
 <input type="file" id="docFile" multiple hidden>
 <div id="zoom" hidden><img id="zoomImg" alt=""></div>
 <div class="modal" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText" hidden>
@@ -840,9 +840,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="layout.js?v=lk1"></script>
 <script src="mrz.js?v=3280d284"></script>
-<script src="mrzscan.js?v=60b3abc5"></script>
+<script src="mrzscan.js?v=turn1"></script>
 <script src="acl.js?v=h1"></script>
-<script src="app.js?v=h1"></script>
+<script src="scanpdf.js?v=pdf1"></script>
+<script src="app.js?v=pdf1"></script>
 <script src="apps.js?v=res2"></script>
 <script src="dict.js?v=acl1"></script>
 <script src="docs.js?v=acl1"></script>

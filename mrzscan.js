@@ -230,37 +230,53 @@
   }
   // Находит строки МЧЗ и читает их. accept(text,{unanimous}) вызывается для каждой найденной группы строк
   // (unanimous: все размеры дали одинаковое чтение строки с именами);
-  // если вернула true, дальше не читаем. Возвращает Promise со списком текстов групп.
+  // true — МЧЗ прочитана уверенно, дальше не читаем; 'found' — это МЧЗ, снимок повёрнут правильно.
+  // Если МЧЗ не нашлась, пробуем повернуть снимок: паспорт часто сканируют «на боку».
+  // lastInfo.turn — поворот, при котором нашлась МЧЗ (четверти оборота по часовой стрелке).
+  // Возвращает Promise со списком текстов групп.
   function read(bmp,worker,accept,onStatus){
-    var G=toGray(bmp),info=analyze(G),tried=[];
-    if(!info.groups.length){
-      // паспорт мог быть снят «на боку»
-      var alts=[rot90(G,1),rot90(G,-1)],i,a;
-      for(i=0;i<alts.length&&!info.groups.length;i++){a=analyze(alts[i]);if(a.groups.length)info=a}
-    }
-    root.MRZScan.lastInfo={angle:Math.round(info.angle*1800/Math.PI)/10,groups:info.groups.length,lines:info.groups.map(function(g){return g.bands.length})};
-    var chain=Promise.resolve(worker.setParameters(root.MRZScan.PARAMS)),stop=false;
-    info.groups.forEach(function(g,gi){
-      chain=chain.then(function(){
-        if(stop)return;
-        var rects=lineRects(info.G,g),texts=[],uni=[];
-        var inner=Promise.resolve();
-        rects.forEach(function(rc,li){
-          var cands=[];
-          CAPS.forEach(function(cap){
-            inner=inner.then(function(){
-              if(onStatus)onStatus('Читаю строку '+(li+1)+' из '+rects.length+(gi?' (запасной вариант)':'')+'…');
-              return worker.recognize(toCanvas(prepLine(info.G,rc,cap))).then(function(r){cands.push(r&&r.data&&r.data.text)});
+    var G=toGray(bmp),tried=[],stop=false,found=false;
+    function turned(t){return t===0?G:t===2?rot90(rot90(G,1),1):rot90(G,t===1?1:-1)}
+    function readGroups(info){
+      var chain=Promise.resolve();
+      info.groups.forEach(function(g,gi){
+        chain=chain.then(function(){
+          if(stop)return;
+          var rects=lineRects(info.G,g),texts=[],uni=[];
+          var inner=Promise.resolve();
+          rects.forEach(function(rc,li){
+            var cands=[];
+            CAPS.forEach(function(cap){
+              inner=inner.then(function(){
+                if(onStatus)onStatus('Читаю строку '+(li+1)+' из '+rects.length+(gi?' (запасной вариант)':'')+'…');
+                return worker.recognize(toCanvas(prepLine(info.G,rc,cap))).then(function(r){cands.push(r&&r.data&&r.data.text)});
+              });
             });
+            inner=inner.then(function(){texts.push(consensus(cands));uni.push(unanimous(cands))});
           });
-          inner=inner.then(function(){texts.push(consensus(cands));uni.push(unanimous(cands))});
+          return inner.then(function(){
+            var text=texts.join('\n');tried.push(text);
+            // строка имён: у карты TD1 (3 строки) — третья, у паспорта (2 строки) — первая. У остальных строк есть контрольные цифры.
+            var nameLine=rects.length>=3?rects.length-1:0;
+            var res=accept&&accept(text,{unanimous:!!uni[nameLine]});
+            if(res===true)stop=true;
+            if(res)found=true;
+          });
         });
-        return inner.then(function(){
-          var text=texts.join('\n');tried.push(text);
-          // строка имён: у карты TD1 (3 строки) — третья, у паспорта (2 строки) — первая. У остальных строк есть контрольные цифры.
-          var nameLine=rects.length>=3?rects.length-1:0;
-          if(accept&&accept(text,{unanimous:!!uni[nameLine]}))stop=true;
-        });
+      });
+      return chain;
+    }
+    function describe(info){
+      return {angle:Math.round(info.angle*1800/Math.PI)/10,groups:info.groups.length,lines:info.groups.map(function(g){return g.bands.length}),turn:info.turn};
+    }
+    var chain=Promise.resolve(worker.setParameters(root.MRZScan.PARAMS));
+    [0,1,-1,2].forEach(function(t){
+      chain=chain.then(function(){
+        if(found)return;
+        if(t&&onStatus)onStatus('Поворачиваю снимок…');
+        var info=analyze(turned(t));info.turn=t;
+        root.MRZScan.lastInfo=describe(info);
+        return readGroups(info);
       });
     });
     return chain.then(function(){return tried});

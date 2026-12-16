@@ -411,9 +411,10 @@
       +(window.DOCS&&DOCS.ok?'<button class="btn small" type="button" data-ssave="'+m+'">Сохранить в папку клиента</button>':'')
       +'<button class="btn small ghost" type="button" data-sclose="'+m+'">Скрыть</button></div>'+(dbg[m]?'<details class="dbg"><summary>Что прочитал распознаватель</summary><pre>'+esc(dbg[m])+'</pre></details>':'')+'<img src="'+prev[m]+'" alt="Скан паспорта" data-zoom="1"></div>';
   }
-  function setPrev(m,file){
+  // view — картинка для показа, если сам файл (PDF) в <img> не открывается; в папку клиента идёт исходный файл
+  function setPrev(m,file,view){
     if(prev[m])URL.revokeObjectURL(prev[m]);
-    prev[m]=URL.createObjectURL(file);prevFile[m]=file;
+    prev[m]=URL.createObjectURL(view||file);prevFile[m]=file;
     var box=document.querySelector('[data-box="'+m+'"]');
     if(!box)return;
     var old=box.querySelector('.scanprev');if(old)old.remove();
@@ -730,10 +731,11 @@
   }
   function runScan(file,m){
     if(scanBusy||(m>=0&&!drafts[m]))return;
-    if(!/^image\//.test(file.type)){toast('Загрузите фото или скан паспорта в формате JPG или PNG');return}
-    if(m>=0)setPrev(m,file);
+    var pdf=!!window.ScanPDF&&ScanPDF.isPdf(file),view=file;
+    if(!pdf&&!/^image\//.test(file.type)){toast('Загрузите фото или скан в формате PDF, JPG или PNG');return}
+    if(m>=0&&!pdf)setPrev(m,file);
     scanBusy=true;setScanBtns(true);
-    status('Загружаю модуль распознавания…');
+    status(pdf?'Открываю PDF…':'Загружаю модуль распознавания…');
     var best=null,worker=null,all=[];
     function key(p){return p.last_name+'|'+p.first_name}
     // Согласование имён между проходами: лишние 1-3 буквы в начале или в конце (мусор по краю карты)
@@ -757,7 +759,12 @@
       var l=vote(ok.map(function(p){return p.last_name})),f=vote(ok.map(function(p){return p.first_name}));
       return l&&f?{last_name:l,first_name:f}:null;
     }
-    loadTess().then(function(T){
+    (pdf?ScanPDF.toImage(file):Promise.resolve(file)).then(function(img){
+      view=img;
+      if(pdf&&m>=0&&drafts[m])setPrev(m,file,view);
+      status('Загружаю модуль распознавания…');
+      return loadTess();
+    }).then(function(T){
       Tess=T;
       return T.createWorker('eng',1,{logger:function(x){
         if(x&&x.status==='recognizing text')status('Распознаю… '+Math.round(x.progress*100)+'%');
@@ -766,7 +773,22 @@
     }).then(function(w){
       worker=w;
       return worker.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',tessedit_pageseg_mode:'6',preserve_interword_spaces:'0'});
-    }).then(function(){return decode(file)}).then(function(bmp){
+    }).then(function(){return decode(view)}).then(function(bmp){
+      // МЧЗ нашлась на повёрнутом снимке: дальше работаем с ровным и показываем его же
+      function upright(){
+        var turn=window.MRZScan&&MRZScan.lastInfo&&MRZScan.lastInfo.turn;
+        if(!best||!turn)return;
+        var cv=document.createElement('canvas'),side=turn!==2;
+        cv.width=side?bmp.height:bmp.width;cv.height=side?bmp.width:bmp.height;
+        var cx=cv.getContext('2d');
+        cx.translate(cv.width/2,cv.height/2);cx.rotate(turn*Math.PI/2);cx.drawImage(bmp,-bmp.width/2,-bmp.height/2);
+        return new Promise(function(res){cv.toBlob(res,'image/jpeg',0.92)}).then(function(blob){
+          if(!blob)return;
+          view=blob;
+          if(m>=0&&drafts[m])setPrev(m,file,view);
+          return createImageBitmap(cv).then(function(b){bmp.close();bmp=b});
+        });
+      }
       var chain=Promise.resolve();
       // Проход 0: найти строки МЧЗ на снимке (наклон, полосы текста), прочитать каждую строку отдельно моделью МЧЗ
       // (если mrz.traineddata недоступна, обычной «eng»). Остальные проходы ниже — запасные.
@@ -782,8 +804,8 @@
             if(!meta.unanimous)p.namesSure=false;
             all.push(p);
             if(!best||p.total>best.total)best=p;
-            return p.score>=3&&p.namesSure;
-          },status).then(function(){return mw?mw.terminate():null},function(e){
+            return p.score>=3&&p.namesSure?true:p.score>=2?'found':false;
+          },status).then(function(){return mw?mw.terminate():null}).then(upright,function(e){
             try{if(mw)mw.terminate()}catch(_){}
             if(window.console)console.warn('MRZScan:',e);
           });
@@ -841,7 +863,7 @@
       best.passes=all.map(function(q){return q.l1}).join(' / ');
       if(m<0){
         dropPending();
-        pending={file:file,p:best,url:URL.createObjectURL(file)};
+        pending={file:file,view:view,p:best,url:URL.createObjectURL(view)};
         showNew();
         toast('Распознано. Проверьте имя и фамилию и нажмите «Создать».');
         return;
@@ -1008,7 +1030,7 @@
       reload(r.data.case_no,0).then(function(){
         if(!pend)return;
         // скан остаётся только на экране; имя и фамилию не трогаем, их уже ввели в форме создания
-        setPrev(0,pend.file);URL.revokeObjectURL(pend.url);
+        setPrev(0,pend.file,pend.view);URL.revokeObjectURL(pend.url);
         applyScan(0,Object.assign({},pend.p,{first_name:'',last_name:''}));
       });
     });
