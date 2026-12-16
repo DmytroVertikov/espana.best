@@ -87,6 +87,9 @@ alter table public.clients add column if not exists sex text;
 -- семейное положение (миграция clients_marital_status)
 alter table public.clients add column if not exists marital_status text;
 
+-- вторая фамилия (миграция clients_second_last_name); категории нет, как у имени и фамилии
+alter table public.clients add column if not exists second_last_name text;
+
 create or replace function public.clients_list() returns setof public.clients language plpgsql stable security definer set search_path=public as $$
 declare r clients; c boolean; p boolean; b boolean; rs boolean;
 begin

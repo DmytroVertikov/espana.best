@@ -11,6 +11,7 @@
   var FIELDS=[
     {k:'first_name',l:'Имя',t:'text',req:true,up:true},
     {k:'last_name',l:'Фамилия',t:'text',req:true,up:true},
+    {k:'second_last_name',l:'Вторая фамилия',t:'text',up:true,more:true}, // пустое поле скрыто за ссылкой
     {k:'phone',l:'Телефон',t:'tel',pre:'+',wa:'phone_wa'},
     {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34',wa:'phone_es_wa'},
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
@@ -368,6 +369,7 @@
     var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f,m)+'</span>':'';
     var lc=((f.full?'full ':'')+(f.cls||'')+(f.ac?' a'+f.ac:'')).trim();
     var lab='<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
+    if(f.more&&!v&&editable(m))return '<div class="pcell more"><button class="hlnk" type="button" data-more="'+m+':'+f.k+'">+ '+esc(f.l)+'</button><span hidden>'+lab+'</span></div>';
     if(!f.wa)return lab;
     // Телефон: под полем галочка «WhatsApp на этом номере» и ссылка «Открыть чат» (как в прототипе).
     return '<div class="pcell"><label>'+esc(f.l)+inp+hint+'</label><div class="wa-row" data-warow="'+m+':'+f.k+'"><label class="wa-chk"><input type="checkbox" data-m="'+m+'" data-wak="'+f.wa+'" data-wap="'+f.k+'"'+(drafts[m]&&drafts[m][f.wa]?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener" hidden>Открыть чат</a></div></div>';
@@ -599,6 +601,11 @@
   });
   $('main').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-more')){
+      // ссылка заменяется самим полем на том же месте сетки
+      var cell=b.parentNode,fl=cell.querySelector('label');
+      cell.parentNode.replaceChild(fl,cell);fl.querySelector('input').focus();return;
+    }
     if(b.hasAttribute('data-opendict')){setTab('dict');return}
     if(b.hasAttribute('data-rstop')){
       var rm=Number(b.getAttribute('data-rstop')),rd=drafts[rm];if(!rd||!editable(rm))return;
