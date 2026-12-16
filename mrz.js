@@ -184,7 +184,7 @@
         if(!best||total>best.total){
           best={kind:'tie',total:total,score:s2+(docOk?1:0),ok:{doc:true,exp:true,dob:okD,nie:nie.ok},
             first_name:nm.first,last_name:nm.last,namesSure:!!nm.sure,passport_no:'',passport_expires:'',
-            birth_date:mrzDate(dob,'birth'),country:ISO3[nat]||'',nat:nat,nie:nie.v,tie_no:doc.replace(/</g,''),
+            birth_date:mrzDate(dob,'birth'),sex:x.charAt(7),country:ISO3[nat]||'',nat:nat,nie:nie.v,tie_no:doc.replace(/</g,''),
             tie_expires:mrzDate(exp,'exp'),src:text,l1:n3,l2:x,vis:Object.keys(V).join(' ')};
         }
       }
@@ -229,7 +229,7 @@
         var total=p.score*100+natScore*10+sexOk*5-e*3+Math.max(l1score,0);
         if(!best||total>best.total){
           best={total:total,score:p.score,ok:p.ok,first_name:n.first,last_name:n.last,passport_no:p.doc,namesSure:!!n.sure,src:text,l1:l1,l2:x,vis:Object.keys(V).join(' '),
-            passport_expires:mrzDate(p.exp,'exp'),birth_date:mrzDate(p.dob,'birth'),country:iso,nat:p.nat};
+            passport_expires:mrzDate(p.exp,'exp'),birth_date:mrzDate(p.dob,'birth'),sex:x.charAt(20),country:iso,nat:p.nat};
         }
       }
     }

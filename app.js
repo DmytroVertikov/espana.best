@@ -16,6 +16,7 @@
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
+    {k:'sex',l:'Пол',kind:'sex'},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
     // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
     {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
@@ -49,7 +50,7 @@
   // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
   var CAT_KEYS={
     contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
-    personal:['passport_no','passport_expires','birth_date','nie','tax_id','snils','mother','father','birth_place'],
+    personal:['passport_no','passport_expires','birth_date','sex','nie','tax_id','snils','mother','father','birth_place'],
     bank:['bank_account'],
     residence:['residence_type','residence_until','residence_notify_stop']
   };
@@ -338,7 +339,11 @@
   /* ---------- карточка ---------- */
   function fieldHtml(f,m,v){
     var a=' data-m="'+m+'" data-f="'+f.k+'"',inp;
-    if(f.kind==='country'){
+    if(f.kind==='sex'){
+      var so='<option value="">—</option>';
+      ['Мужской','Женский'].forEach(function(x){so+='<option'+(x===v?' selected':'')+'>'+x+'</option>'});
+      inp='<select class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+'>'+so+'</select>';
+    }else if(f.kind==='country'){
       var o='<option value="">—</option>',found=!v;
       COUNTRIES.forEach(function(c){if(c===v)found=true;o+='<option'+(c===v?' selected':'')+'>'+esc(c)+'</option>'});
       if(!found)o+='<option selected>'+esc(v)+'</option>';
@@ -916,6 +921,7 @@
     put('passport_no',p.passport_no,'паспорт',p.ok.doc);
     put('passport_expires',p.passport_expires,'срок паспорта',p.ok.exp);
     put('birth_date',p.birth_date,'дата рождения',p.ok.dob);
+    put('sex',{M:'Мужской',F:'Женский'}[p.sex],'пол');
     put('country',p.country,'страна');
     if(p.addr&&FIELDS.some(function(f){return f.k==='addr_street'&&fOk(f)}))putAddr();
     // Адрес заменяется целиком, чтобы не смешать части старого и нового; у адреса нет контрольных цифр, поэтому поля жёлтые.
