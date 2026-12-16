@@ -235,7 +235,7 @@
   // lastInfo.turn — поворот, при котором нашлась МЧЗ (четверти оборота по часовой стрелке).
   // Возвращает Promise со списком текстов групп.
   function read(bmp,worker,accept,onStatus){
-    var G=toGray(bmp),tried=[],stop=false,found=false;
+    var G=toGray(bmp),scale=Math.min(1,MAXW/bmp.width),tried=[],stop=false,found=false;
     function turned(t){return t===0?G:t===2?rot90(rot90(G,1),1):rot90(G,t===1?1:-1)}
     function readGroups(info){
       var chain=Promise.resolve();
@@ -258,7 +258,10 @@
             var text=texts.join('\n');tried.push(text);
             // строка имён: у карты TD1 (3 строки) — третья, у паспорта (2 строки) — первая. У остальных строк есть контрольные цифры.
             var nameLine=rects.length>=3?rects.length-1:0;
-            var res=accept&&accept(text,{unanimous:!!uni[nameLine]});
+            // положение МЧЗ: левый край и ширина строк, центр первой строки; scale — масштаб к снимку
+            var rc=rects[0],pad=0.6*rc.h;
+            var box=rects.length===3?{x:rc.x0+pad,width:rc.x1-rc.x0-2*pad,y:(rc.y0+rc.y1)/2,angle:info.angle,scale:scale}:null;
+            var res=accept&&accept(text,{unanimous:!!uni[nameLine],box:box});
             if(res===true)stop=true;
             if(res)found=true;
           });

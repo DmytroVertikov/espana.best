@@ -799,7 +799,7 @@
           return MRZScan.read(bmp,mw||worker,function(text,meta){
             var p=parseMRZ(text);
             if(!p)return false;
-            p.local=1;p.loc=MRZScan.lastInfo;p.model=mw?'mrz':'eng';
+            p.local=1;p.loc=MRZScan.lastInfo;p.box=meta.box;p.model=mw?'mrz':'eng';
             // у строки имён нет контрольной цифры: уверены, только если все размеры прочитали её одинаково
             if(!meta.unanimous)p.namesSure=false;
             all.push(p);
@@ -852,6 +852,37 @@
         var a=agreed();
         if(a){best.last_name=a.last_name;best.first_name=a.first_name;best.namesSure=true}
       });
+      // У карты TIE над МЧЗ напечатан адрес: читаем его отдельно, моделью испанского языка.
+      chain=chain.then(function(){
+        if(!best||best.kind!=='tie'||!best.box||!window.TieAddr)return;
+        status('Читаю адрес…');
+        var box=best.box;
+        return Tess.createWorker('spa',1).then(function(sw){
+          // несколько проходов с разной отсечкой фона, берётся самый полный разбор
+          var passes=sw.setParameters({tessedit_pageseg_mode:'6'}),max=0;
+          [0,150,170].forEach(function(th){
+            passes=passes.then(function(){
+              if(max>=6)return;
+              return sw.recognize(TieAddr.crop(bmp,box,th)).then(function(r){
+                var text=r&&r.data&&r.data.text,ad=TieAddr.parse(text,PROV),sc=TieAddr.score(ad);
+                if(!best.addrText||sc>max)best.addrText=text;
+                if(sc>max){max=sc;best.addr=ad}
+              });
+            });
+          });
+          // провинция не прочиталась вместе с блоком: читаем её строку отдельно
+          passes=passes.then(function(){return sw.setParameters({tessedit_pageseg_mode:'7'})});
+          [150,130].forEach(function(th){
+            passes=passes.then(function(){
+              if(!best.addr||best.addr.addr_province)return;
+              return sw.recognize(TieAddr.crop(bmp,box,th,true)).then(function(r){
+                best.addr.addr_province=TieAddr.parseProvince(r&&r.data&&r.data.text,PROV);
+              });
+            });
+          });
+          return passes.then(function(){return sw.terminate()},function(e){sw.terminate();throw e});
+        }).catch(function(e){if(window.console)console.warn('TieAddr:',e)}); // без адреса остальные поля всё равно заполняются
+      });
       return chain.then(function(){try{bmp.close()}catch(_){}},function(e){try{bmp.close()}catch(_){}throw e});
     }).then(function(){
       return worker?worker.terminate():null;
@@ -888,7 +919,7 @@
     return true;
   }
   function dbgText(p){
-    return (p.loc?'Поиск МЧЗ: угол '+p.loc.angle+'°, групп '+p.loc.groups+', строк '+p.loc.lines.join('+')+', модель '+(p.model||'')+'\n':'')+'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)');
+    return (p.loc?'Поиск МЧЗ: угол '+p.loc.angle+'°, групп '+p.loc.groups+', строк '+p.loc.lines.join('+')+', модель '+(p.model||'')+'\n':'')+'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)')+(p.addrText?'\nАдрес на карте:\n'+p.addrText.trim():'');
   }
   function applyScan(m,p){
     dbg[m]=dbgText(p);prevKind[m]=p.kind;
@@ -908,6 +939,23 @@
     put('passport_expires',p.passport_expires,'срок паспорта',p.ok.exp);
     put('birth_date',p.birth_date,'дата рождения',p.ok.dob);
     put('country',p.country,'страна');
+    if(p.addr&&FIELDS.some(function(f){return f.k==='addr_street'&&fOk(f)}))putAddr();
+    // Адрес заменяется целиком, чтобы не смешать части старого и нового; у адреса нет контрольных цифр, поэтому поля жёлтые.
+    function putAddr(){
+      var ad=p.addr,d=drafts[m];if(!d)return;
+      var moved=['addr_street','addr_no','addr_city'].some(function(k){return norm(d[k]).toUpperCase()!==ad[k]});
+      var keys=['addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province'];
+      if(moved&&norm(d.addr_zip))keys.push('addr_zip'); // индекса на TIE нет, а старый относится к прежнему адресу
+      keys.forEach(function(k){
+        if(k==='addr_province'&&!ad[k]&&norm(d.addr_city).toUpperCase()===ad.addr_city)return;
+        var v=ad[k]||'',el=document.querySelector('[data-m="'+m+'"][data-f="'+k+'"]');
+        if(v)setField(m,k,v);
+        else if(norm(d[k])){d[k]='';if(el)el.value='';touched[m+':'+k]=1;refreshHint(m,k)}
+        else return;
+        warn[m+':'+k]=1;if(el)el.classList.add('chk');
+      });
+      got.push('адрес');bad.push(ad.split?'адрес':'адрес (не разделён на номер, этаж и дверь)');
+    }
     updateBar();
     var msg=(p.kind==='tie'?'Карта TIE распознана: ':'Распознано: ')+got.join(', ')+'.';
     if(bad.length)msg+=' Сверьте с документом: '+bad.join(', ')+' (жёлтые поля).';
