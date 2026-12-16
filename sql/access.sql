@@ -84,6 +84,9 @@ alter table public.clients add column if not exists addr_home text;
 -- пол (миграция clients_sex)
 alter table public.clients add column if not exists sex text;
 
+-- семейное положение (миграция clients_marital_status)
+alter table public.clients add column if not exists marital_status text;
+
 create or replace function public.clients_list() returns setof public.clients language plpgsql stable security definer set search_path=public as $$
 declare r clients; c boolean; p boolean; b boolean; rs boolean;
 begin
@@ -97,7 +100,7 @@ begin
     end if;
     if not p then
       r.passport_no:=null; r.passport_expires:=null; r.birth_date:=null; r.nie:=null; r.tax_id:=null; r.snils:=null;
-      r.mother:=null; r.father:=null; r.birth_place:=null; r.sex:=null;
+      r.mother:=null; r.father:=null; r.birth_place:=null; r.sex:=null; r.marital_status:=null;
     end if;
     if not b then r.bank_account:=null; end if;
     if not rs then r.residence_type:=null; r.residence_until:=null; r.residence_notify_stop:=null; end if;
@@ -132,6 +135,7 @@ begin
     new.mother:=case when ins then null else old.mother end; new.father:=case when ins then null else old.father end;
     new.birth_place:=case when ins then null else old.birth_place end;
     new.sex:=case when ins then null else old.sex end;
+    new.marital_status:=case when ins then null else old.marital_status end;
   end if;
   if not can_cat('bank') then new.bank_account:=case when ins then null else old.bank_account end; end if;
   if not can_cat('residence') then

@@ -16,7 +16,8 @@
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
-    {k:'sex',l:'Пол',kind:'sex'},
+    {k:'sex',l:'Пол',kind:'list',opts:['Мужской','Женский']},
+    {k:'marital_status',l:'Семейное положение',kind:'list',opts:['Холост / не замужем','Женат / замужем','Pareja de hecho','Раздельное проживание','Разведён / разведена','Вдовец / вдова']},
     {k:'nie',l:'NIE',t:'text',up:true,kind:'nie'},
     // Адрес — как в испанских формах (EX-…): отдельные поля, всё заглавными.
     {k:'addr_type',l:'Tipo de vía',t:'text',up:true,grp:'addr',kind:'via',ac:'t'},
@@ -50,7 +51,7 @@
   // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
   var CAT_KEYS={
     contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
-    personal:['passport_no','passport_expires','birth_date','sex','nie','tax_id','snils','mother','father','birth_place'],
+    personal:['passport_no','passport_expires','birth_date','sex','marital_status','nie','tax_id','snils','mother','father','birth_place'],
     bank:['bank_account'],
     residence:['residence_type','residence_until','residence_notify_stop']
   };
@@ -339,9 +340,9 @@
   /* ---------- карточка ---------- */
   function fieldHtml(f,m,v){
     var a=' data-m="'+m+'" data-f="'+f.k+'"',inp;
-    if(f.kind==='sex'){
+    if(f.kind==='list'){
       var so='<option value="">—</option>';
-      ['Мужской','Женский'].forEach(function(x){so+='<option'+(x===v?' selected':'')+'>'+x+'</option>'});
+      f.opts.forEach(function(x){so+='<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>'});
       inp='<select class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+'>'+so+'</select>';
     }else if(f.kind==='country'){
       var o='<option value="">—</option>',found=!v;
