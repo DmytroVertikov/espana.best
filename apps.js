@@ -205,7 +205,7 @@
   }
   function docsCell(r){
     var list=docsOfSvc(r.a.service).concat((r.a.docs_own||[]).map(function(d){return {id:d.id,name:d.name,extra:d.extra,own:true}}));
-    if(!list.length)return docAddBtns();
+    if(!list.length)return (r.a.service?'<span class="hint">список не задан в справочнике</span>':'')+docAddBtns();
     var has={};(r.a.docs_provided||[]).forEach(function(id){has[id]=1});
     var h='';
     [[false,'Основные'],[true,'Дополнительные']].forEach(function(g){
