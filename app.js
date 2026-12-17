@@ -369,7 +369,7 @@
     var hint=hasHint(f)?'<span class="hint" data-hm="'+m+'" data-hk="'+f.k+'">'+neutralHint(f,m)+'</span>':'';
     var lc=((f.full?'full ':'')+(f.cls||'')+(f.ac?' a'+f.ac:'')).trim();
     var lab='<label'+(lc?' class="'+lc+'"':'')+'>'+esc(f.l)+inp+hint+'</label>';
-    if(f.more&&!v&&editable(m))return '<div class="pcell more"><button class="hlnk" type="button" data-more="'+m+':'+f.k+'">+ '+esc(f.l)+'</button><span hidden>'+lab+'</span></div>';
+    if(f.more&&!v&&editable(m))return '<div class="more-slot"><button class="hlnk sm" type="button" data-more="'+m+':'+f.k+'">+ '+esc(f.l)+'</button><span hidden>'+lab+'</span></div>';
     if(!f.wa)return lab;
     // Телефон: под полем галочка «WhatsApp на этом номере» и ссылка «Открыть чат» (как в прототипе).
     return '<div class="pcell"><label>'+esc(f.l)+inp+hint+'</label><div class="wa-row" data-warow="'+m+':'+f.k+'"><label class="wa-chk"><input type="checkbox" data-m="'+m+'" data-wak="'+f.wa+'" data-wap="'+f.k+'"'+(drafts[m]&&drafts[m][f.wa]?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener" hidden>Открыть чат</a></div></div>';
@@ -429,6 +429,9 @@
     FIELDS.forEach(function(f){
       if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0)||!fOk(f))return;
       if(f.grp==='addr'){if(f.k===ADDR_KEYS[0])h+=addrHtml(m,d);return}
+      // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
+      if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
+      if(f.k==='second_last_name'&&F.last_name&&fOk(F.last_name))return;
       h+=fieldHtml(f,m,d[f.k]);
     });
     h+='</div>'+(isMain||!fOk(F.residence_type)?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';

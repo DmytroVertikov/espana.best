@@ -134,7 +134,8 @@ select.inl{appearance:auto}
 .g2 .hint{min-height:1.2em}
 .hlnk{border:0;background:none;padding:0;color:var(--accent,#1b6f86);text-decoration:underline;font:inherit;cursor:pointer}
 .hlnk:hover{text-decoration:none}
-.g2>.pcell.more{align-self:center;justify-self:start}
+.more-slot{line-height:1.2}
+.hlnk.sm{font-size:12px;font-weight:500}
 .hint .bad{color:var(--crit);font-weight:600}
 .insbox{margin-top:14px}
 .topf .insbox{grid-column:1/-1;margin-top:0}
@@ -187,7 +188,7 @@ select.inl{appearance:auto}
   .insbox label.insl .hint{grid-column:1;grid-row:2}
 }
 @container (min-width:760px) and (max-width:1100px){
-  .g2>label{font-size:12px;white-space:nowrap}
+  .g2>label,.g2>.pcell.nm>label{font-size:12px;white-space:nowrap}
   .topf .insbox .insh{font-size:12px}
   .g2>label .hint{white-space:normal}
 }
