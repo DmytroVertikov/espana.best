@@ -35,7 +35,9 @@
     {k:'country',l:'Страна',kind:'country'},
     {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
     {k:'children_count',l:'Детей',t:'number',main:true,cls:'cnt',big:true},
-    {k:'bank_account',l:'Номер счёта',t:'text',cls:'acc'},
+    {k:'bank_account',l:'Номер счёта',t:'text',kind:'accounts'}, // блок: все счета с банками
+    {k:'bank_name',l:'Банк',t:'text',kind:'bankname'},
+    {k:'more_accounts',l:'Ещё счета',kind:'accmore'}, // в черновике — строка JSON [{no,bank}]
     {k:'mother',l:'Мама',t:'text',up:true,cls:'brk'},
     {k:'father',l:'Папа',t:'text',up:true},
     {k:'birth_place',l:'Место рождения',t:'text',up:true},
@@ -53,7 +55,7 @@
   var CAT_KEYS={
     contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
     personal:['passport_no','passport_expires','birth_date','sex','marital_status','nie','tax_id','snils','mother','father','birth_place'],
-    bank:['bank_account'],
+    bank:['bank_account','bank_name','more_accounts'],
     residence:['residence_type','residence_until','residence_notify_stop']
   };
   Object.keys(CAT_KEYS).forEach(function(c){CAT_KEYS[c].forEach(function(k){F[k].cat=c})});
@@ -115,9 +117,48 @@
   function blank(){var d={};FIELDS.forEach(function(f){d[f.k]=f.pre||''});return d}
   function fromRow(r){
     var d={};
-    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
+    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}if(f.kind==='accmore'){d[f.k]=accStr(r[f.k]);return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
     return d;
   }
+  /* ---------- банковские счета ---------- */
+  // Банки Испании и общеевропейские; в поле «Банк» можно вписать и любой другой.
+  var BANKS=['CaixaBank','Banco Santander','BBVA','Banco Sabadell','Bankinter','Unicaja','Abanca','Kutxabank','Ibercaja','Cajamar','Caja Rural','Eurocaja Rural','Laboral Kutxa','Caja de Ingenieros','Caixa Popular','Banca March','Arquia Banca','ING','Openbank','imagin','MyInvestor','Deutsche Bank','Banco Mediolanum','Triodos Bank',
+    'Revolut','N26','Wise','bunq','Trade Republic','Vivid','Paysera','BNP Paribas','Société Générale','Crédit Agricole','Commerzbank','UniCredit','Intesa Sanpaolo','HSBC','Barclays','ABN AMRO','Rabobank','KBC','Erste Bank','Raiffeisen Bank','PKO Bank Polski','Nordea','Swedbank','SEB','Millennium BCP'];
+  // Дополнительные счета: пустые строки не считаются, порядок ключей один и тот же (для сравнения «изменено»).
+  function accStr(list){
+    var a=(Array.isArray(list)?list:[]).map(function(x){return {no:String(x&&x.no||'').trim(),bank:String(x&&x.bank||'').trim()}}).filter(function(x){return x.no||x.bank});
+    return a.length?JSON.stringify(a):'';
+  }
+  function accList(s){try{return JSON.parse(s||'[]')}catch(_){return []}}
+  function accRow(m,no,bank,extra){
+    var at=function(k){return extra?' data-accx="'+k+'"':' data-m="'+m+'" data-f="'+(k==='no'?'bank_account':'bank_name')+'"'};
+    return '<div class="accrow'+(extra?' extra':'')+'"><input class="inl"'+at('no')+' value="'+esc(no)+'" autocomplete="off" aria-label="Номер счёта">'
+      +'<input class="inl bank"'+at('bank')+' value="'+esc(bank)+'" list="bankList" placeholder="Банк" autocomplete="off" aria-label="Банк">'
+      +(extra&&editable(m)?'<button class="btn small ghost" type="button" data-accdel="'+m+'" title="Убрать этот счёт" aria-label="Убрать этот счёт">×</button>':'')+'</div>';
+  }
+  function accHtml(m,d){
+    var more=accList(d.more_accounts);
+    return '<div class="accs" data-accs="'+m+'"><span class="acch">Номер счёта</span>'+accRow(m,d.bank_account||'',d.bank_name||'',false)
+      +more.map(function(x){return accRow(m,x.no,x.bank,true)}).join('')
+      +(editable(m)?'<button class="hlnk" type="button" data-accadd="'+m+'">+ '+(more.length?'Ещё номер счёта':'Второй номер счёта')+'</button>':'')+'</div>';
+  }
+  // Значения дополнительных строк переносятся из полей в черновик.
+  function accSync(box){
+    var m=Number(box.getAttribute('data-accs')),d=drafts[m];if(!d)return;
+    d.more_accounts=accStr(Array.prototype.map.call(box.querySelectorAll('.accrow.extra'),function(r){
+      return {no:r.querySelector('[data-accx="no"]').value,bank:r.querySelector('[data-accx="bank"]').value}}));
+    updateBar();
+  }
+  // Подсказки банков: общий список плюс уже вписанные у клиентов свои названия.
+  function fillBanks(){
+    var seen={},out=[];
+    function add(b){b=norm(b).trim();if(b&&!seen[b.toUpperCase()]){seen[b.toUpperCase()]=1;out.push(b)}}
+    BANKS.forEach(add);
+    clients.concat(Object.keys(drafts).map(function(m){return drafts[m]})).forEach(function(c){
+      add(c.bank_name);(typeof c.more_accounts==='string'?accList(c.more_accounts):c.more_accounts||[]).forEach(function(x){add(x.bank)})});
+    $('bankList').innerHTML=out.map(function(b){return '<option value="'+esc(b)+'">'}).join('');
+  }
+
   function nameOf(c){return (norm(c.first_name)+' '+norm(c.last_name)).trim()}
 
   function nieCheck(v){
@@ -432,6 +473,8 @@
       // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
       if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
       if(f.k==='second_last_name'&&F.last_name&&fOk(F.last_name))return;
+      if(f.kind==='bankname'||f.kind==='accmore')return;
+      if(f.kind==='accounts'){h+=accHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
     h+='</div>'+(isMain||!fOk(F.residence_type)?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
@@ -575,8 +618,10 @@
     var h=document.querySelector('[data-inshint="'+id+'"]');if(h)h.innerHTML=insHint(id);
     updateBar();return true;
   }
+  $('main').addEventListener('focusin',function(e){if(e.target.getAttribute&&e.target.getAttribute('list')==='bankList')fillBanks()});
   $('main').addEventListener('input',function(e){
     if(onInsInput(e.target))return;
+    if(e.target.hasAttribute&&e.target.hasAttribute('data-accx')){accSync(e.target.closest('.accs'));return}
     if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
@@ -608,6 +653,15 @@
       // ссылка заменяется самим полем на том же месте сетки
       var cell=b.parentNode,fl=cell.querySelector('label');
       cell.parentNode.replaceChild(fl,cell);fl.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-accadd')){
+      b.insertAdjacentHTML('beforebegin',accRow(Number(b.getAttribute('data-accadd')),'','',true));
+      b.textContent='+ Ещё номер счёта';b.previousElementSibling.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-accdel')){
+      var box=b.closest('.accs');b.parentNode.remove();accSync(box);
+      if(!box.querySelector('.accrow.extra'))box.querySelector('[data-accadd]').textContent='+ Второй номер счёта';
+      return;
     }
     if(b.hasAttribute('data-opendict')){setTab('dict');return}
     if(b.hasAttribute('data-rstop')){
@@ -985,6 +1039,7 @@
         if(m>0){o[f.k]=null;return}
         var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
       }
+      if(f.kind==='accmore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
       var v=norm(d[f.k]).trim();
       if(f.up)v=v.toUpperCase();
       if(f.req)v=v.replace(/\s+/g,' ');

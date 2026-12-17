@@ -80,6 +80,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 14px}
 .g2 label{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;font-size:13px;font-weight:600;min-width:0}
 .g2 .full{grid-column:1/-1}
+.g2>.accs{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.g2>.accs{font-size:12px}
+.accs .acch{font-weight:600}
+.accs .accrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 30px;gap:6px;align-self:stretch;align-items:center}
+.accs .accrow input{width:100%;min-width:0;font-size:12px}
+.accs .accrow .btn{padding-left:0;padding-right:0;justify-content:center}
 .g2>fieldset.addr{grid-column:1/-1;margin:0;padding:8px 12px 4px;border:1px solid var(--addr-line);background:var(--addr-bg);border-radius:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
 .addr legend{font-size:13px;font-weight:700;padding:0 6px}
 .addr label.as,.addr label.ac{grid-column:1/-1}
@@ -176,7 +182,7 @@ select.inl{appearance:auto}
   .g2>label.full{grid-column:1/-1}
   .g2>label.insl{grid-column:span 4}
   .g2>label.cnt{grid-column:span 1}
-  .g2>label.acc{grid-column:span 4}
+  .g2>.accs{grid-column:span 4}
   .g2>label.brk{grid-column:1/span 2}
   .g2>label.tax{white-space:nowrap}
   .g2>label.tax .hint{white-space:normal}
@@ -804,6 +810,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<datalist id="bankList"></datalist>
 <datalist id="viaList"><option value="CALLE"><option value="AVENIDA"><option value="PLAZA"><option value="PASEO"><option value="CAMINO"><option value="CARRETERA"><option value="PARTIDA"><option value="URBANIZACIÓN"><option value="RONDA"><option value="TRAVESÍA"><option value="GLORIETA"><option value="PASAJE"><option value="BULEVAR"><option value="POLÍGONO"><option value="LUGAR"><option value="BARRIO"></datalist>
 <input type="file" id="scanFile" accept="image/*,application/pdf,.pdf" hidden>
 <input type="file" id="docFile" multiple hidden>
@@ -847,7 +854,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr1"></script>
 <script src="acl.js?v=marital1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=es1"></script>
+<script src="app.js?v=acc1"></script>
 <script src="apps.js?v=res2"></script>
 <script src="dict.js?v=acl1"></script>
 <script src="docs.js?v=acl1"></script>
