@@ -210,14 +210,14 @@ create policy client_payments_ins on public.client_payments for insert to authen
 -- Суммы услуг и переводов: раздел определяется по колонке прайса.
 drop policy if exists client_amounts_staff on public.client_amounts;
 create policy client_amounts_sel on public.client_amounts for select to authenticated
-  using (exists(select 1 from price_items p where p.id=item_id and can(p.section,'view')));
+  using (case when item_id is null then (can('services','view')) else exists(select 1 from price_items p where p.id=item_id and (can(p.section,'view'))) end);
 create policy client_amounts_ins on public.client_amounts for insert to authenticated
-  with check (exists(select 1 from price_items p where p.id=item_id and (can(p.section,'add') or can(p.section,'edit'))));
+  with check (case when item_id is null then (can('services','add') or can('services','edit')) else exists(select 1 from price_items p where p.id=item_id and (can(p.section,'add') or can(p.section,'edit'))) end);
 create policy client_amounts_upd on public.client_amounts for update to authenticated
-  using (exists(select 1 from price_items p where p.id=item_id and can(p.section,'edit')))
-  with check (exists(select 1 from price_items p where p.id=item_id and can(p.section,'edit')));
+  using (case when item_id is null then (can('services','edit')) else exists(select 1 from price_items p where p.id=item_id and (can(p.section,'edit'))) end)
+  with check (case when item_id is null then (can('services','edit')) else exists(select 1 from price_items p where p.id=item_id and (can(p.section,'edit'))) end);
 create policy client_amounts_del on public.client_amounts for delete to authenticated
-  using (exists(select 1 from price_items p where p.id=item_id and (can(p.section,'del') or can(p.section,'edit'))));
+  using (case when item_id is null then (can('services','del') or can('services','edit')) else exists(select 1 from price_items p where p.id=item_id and (can(p.section,'del') or can(p.section,'edit'))) end);
 
 drop policy if exists client_billing_staff on public.client_billing;
 create policy client_billing_sel on public.client_billing for select to authenticated using ((select can('services','view') or can('notary','view')));

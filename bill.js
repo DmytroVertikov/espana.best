@@ -45,22 +45,33 @@
     return isNaN(n)?{err:1}:{v:n};
   }
   function secItems(sec){return items.filter(function(i){return i.section===sec}).sort(function(a,b){return a.sort_order-b.sort_order})}
-  function am(cid,iid){return (amounts[cid]||{})[iid]||null}
-  function isAuto(cid,it){var a=am(cid,it.id);return !!(a&&a.amount==null&&a.qty!=null&&it.qty_label&&it.price!=null)}
-  // сумма по позиции: вручную введённая, иначе кол-во × цена
-  function eff(cid,it){
-    var a=am(cid,it.id);if(!a)return 0;
+  function itemById(id){return items.filter(function(x){return x.id===id})[0]}
+  function akey(a){return a.id!=null?String(a.id):a._k}
+  function rowsAm(cid){return amounts[cid]||[]}
+  // первая строка клиента по позиции прайса (в переводах она одна)
+  function am(cid,iid){return rowsAm(cid).filter(function(a){return a.item_id===iid})[0]||null}
+  function lineByKey(cid,k){return rowsAm(cid).filter(function(a){return akey(a)===k})[0]||null}
+  function addLine(cid,o){
+    var a=Object.assign({id:null,_k:'a'+(++seq),client_id:cid,item_id:null,name:null,qty:null,amount:null,vat:false},o);
+    (amounts[cid]=amounts[cid]||[]).push(a);return a;
+  }
+  function dropLine(cid,a){amounts[cid]=rowsAm(cid).filter(function(x){return x!==a})}
+  // услуга вне прайса (item_id пустой, название своё) всегда относится к «Услугам»
+  function secOf(a){if(a.item_id==null)return 'services';var it=itemById(a.item_id);return it?it.section:''}
+  function isAuto(a){var it=a&&a.item_id!=null&&itemById(a.item_id);return !!(it&&a.amount==null&&a.qty!=null&&it.qty_label&&it.price!=null)}
+  // сумма строки: вручную введённая, иначе кол-во × цена
+  function eff(a){
+    if(!a)return 0;
     if(a.amount!=null)return +a.amount;
-    if(isAuto(cid,it))return r2(a.qty*it.price);
+    if(isAuto(a))return r2(a.qty*itemById(a.item_id).price);
     return 0;
   }
-  function sum(cid,sec){return r2(secItems(sec).reduce(function(s,it){return s+eff(cid,it)},0))}
+  function sum(cid,sec){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)===sec?s+eff(a):s},0))}
   function notaryTotal(cid){return sum(cid,'notary')}
   function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
   // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы без IVA
-  function itVat(cid,it){var a=am(cid,it.id);return !!(a&&a.vat)}
-  function itVatSum(cid,it){return itVat(cid,it)?r2(eff(cid,it)*VAT):0}
-  function vatOf(cid){return r2(secItems('services').reduce(function(s,it){return s+itVatSum(cid,it)},0))}
+  function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
+  function vatOf(cid){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)==='services'?s+itVatSum(a):s},0))}
   function hasVat(cid){return vatOf(cid)!==0}
   function total(cid){return r2(sum(cid,'services')+vatOf(cid)+notaryTotal(cid))}
   function paysOf(cid){return pays[cid]||[]}
@@ -68,10 +79,11 @@
   function debt(cid){return r2(total(cid)-paidSum(cid))}
 
   /* ---------- загрузка ---------- */
-  function all(table,cols){
+  function all(table,cols,key){
     var out=[];
     function page(from){
-      return sb.from(table).select(cols).range(from,from+999).then(function(r){
+      var q=sb.from(table).select(cols);if(key)q=q.order(key);
+      return q.range(from,from+999).then(function(r){
         if(r.error)throw r.error;
         out=out.concat(r.data||[]);
         return (r.data||[]).length===1000?page(from+1000):out;
@@ -85,13 +97,13 @@
     loadP=Promise.all([
       sb.from('clients').select('id,case_no,member_no,first_name,last_name').order('case_no').order('member_no'),
       sb.from('price_items').select('*').order('section').order('sort_order').order('id'),
-      all('client_amounts','client_id,item_id,qty,amount,vat'),
+      all('client_amounts','id,client_id,item_id,name,qty,amount,vat','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note,result_received')
     ]).then(function(rs){
       if(rs[0].error)throw rs[0].error;if(rs[1].error)throw rs[1].error;
       clients=rs[0].data||[];items=rs[1].data||[];
-      amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||{})[x.item_id]=x});
+      amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||[]).push(x)});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
       notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
       isAdmin=!!(window.ACL&&ACL.isAdmin()); // прайс (колонки, цены) меняет только администратор
@@ -121,19 +133,14 @@
     return w.slice(0,6);
   }
   function amtCell(c,it){
-    var a=am(c.id,it.id)||{},auto=isAuto(c.id,it);
-    var val=auto?eff(c.id,it):a.amount;
+    var a=am(c.id,it.id)||{},auto=isAuto(am(c.id,it.id));
+    var val=auto?eff(a):a.amount;
     var h='';
     if(it.qty_label)h+='<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'">';
     h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
     return h;
   }
-  function ivaShown(cid,it){return eff(cid,it)!==0||itVat(cid,it)}
-  function ivaTxt(cid,it){var v=itVatSum(cid,it);return v?'+'+money(v):''}
-  function vatNote(cid){
-    var v=vatOf(cid);if(!v)return '';
-    return '<span class="vatn">'+money(r2(sum(cid,'services')+notaryTotal(cid)))+' + IVA '+money(v)+'</span>';
-  }
+  function ivaTxt(a){var v=itVatSum(a);return v?'+'+money(v):''}
   function flagCell(c,f,label){
     return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'> '+label+'</label>';
   }
@@ -172,32 +179,40 @@
   }
   /* ---------- «Услуги»: блок на каждого клиента ---------- */
   function today(){var d=new Date();return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear()}
-  function svcLines(cid){return secItems('services').filter(function(it){var a=am(cid,it.id);return a&&(a.amount!=null||a.qty!=null)})}
-  function drf(cid){return draft[cid]=draft[cid]||{item:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',method:'',note:''}}
-  function itemById(id){return items.filter(function(x){return x.id===id})[0]}
+  // строки услуг клиента: в порядке прайса (повторы — по порядку добавления), услуги вне прайса в конце
+  function svcLines(cid){
+    var ord={};secItems('services').forEach(function(it,i){ord[it.id]=i});
+    return rowsAm(cid).map(function(a,i){return {a:a,i:i}}).filter(function(x){var a=x.a;return secOf(a)==='services'&&(a.item_id==null||a.amount!=null||a.qty!=null)})
+      .sort(function(x,y){var p=x.a.item_id==null?1e9:ord[x.a.item_id],q=y.a.item_id==null?1e9:ord[y.a.item_id];return p-q||x.i-y.i})
+      .map(function(x){return x.a});
+  }
+  function drf(cid){return draft[cid]=draft[cid]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',method:'',note:''}}
   function totHtml(c){
     var t=total(c.id),p=paidSum(c.id),d=debt(c.id),v=vatOf(c.id);
     return '<span>Услуги: <b>'+money(t)+' €</b>'+(v?' <i>('+money(r2(t-v))+' + IVA '+money(v)+')</i>':'')+'</span>'
       +'<span>Оплачено: <b>'+money(p)+' €</b></span>'
       +(d>0?'<span class="debt">Долг клиента: <b>'+money(d)+' €</b></span>':(d<0?'<span class="owe">Мы должны: <b>'+money(-d)+' €</b></span>':(t||p?'<span class="paidok">Оплачено полностью</span>':'')));
   }
-  function svcLineHtml(c,it){
-    var a=am(c.id,it.id),auto=isAuto(c.id,it),cid=c.id;
-    return '<div class="sl" data-line="'+it.id+'"><span class="sl-n">'+esc(it.name)+(it.code?' <i>'+esc(it.code)+'</i>':'')+'</span>'
-      +'<span class="sl-q">'+(it.qty_label?'<input class="ce q" type="text" inputmode="decimal" autocomplete="off" data-c="'+cid+'" data-i="'+it.id+'" data-f="qty" title="'+esc(it.qty_label)+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
-      +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €" data-c="'+cid+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(auto?eff(cid,it):a.amount))+'"> €</span>'
-      +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox" data-c="'+cid+'" data-i="'+it.id+'" data-vat="1"'+(itVat(cid,it)?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+it.id+'">'+ivaTxt(cid,it)+'</span></span>'
-      +'<button type="button" class="lnx" data-delsvc="'+it.id+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button></div>';
+  function svcLineHtml(c,a){
+    var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
+    var name=it?esc(it.name)+(it.code?' <i>'+esc(it.code)+'</i>':'')
+      :'<input class="ce" type="text" autocomplete="off" aria-label="Название услуги" title="Услуга не из прайса"'+at+'data-f="name" value="'+esc(a.name||'')+'">';
+    return '<div class="sl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'
+      +'<span class="sl-q">'+(it&&it.qty_label?'<input class="ce q" type="text" inputmode="decimal" autocomplete="off"'+at+'data-f="qty" title="'+esc(it.qty_label)+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
+      +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €"'+at+'data-f="amount" value="'+esc(numStr(auto?eff(a):a.amount))+'"> €</span>'
+      +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span></span>'
+      +'<button type="button" class="lnx" data-delsvc="'+akey(a)+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button></div>';
   }
   function addSvcHtml(c){
-    var d=drf(c.id),have={};svcLines(c.id).forEach(function(it){have[it.id]=1});
-    var it=d.item?itemById(+d.item):null;
-    var opts='<option value="">Выберите услугу…</option>'+secItems('services').map(function(x){
-      return '<option value="'+x.id+'"'+(String(x.id)===d.item?' selected':'')+(have[x.id]?' disabled':'')+'>'+esc(x.name)+(x.price!=null?' — '+money(x.price)+' €':'')+(have[x.id]?' (уже добавлена)':'')+'</option>';
+    var d=drf(c.id),own=d.item==='own';
+    var it=d.item&&!own?itemById(+d.item):null;
+    var opts='<option value="">Выберите услугу…</option><option value="own"'+(own?' selected':'')+'>✎ Своя услуга (нет в прайсе)</option>'+secItems('services').map(function(x){
+      return '<option value="'+x.id+'"'+(String(x.id)===d.item?' selected':'')+'>'+esc(x.name)+(x.price!=null?' — '+money(x.price)+' €':'')+'</option>';
     }).join('');
     var ph='сумма, €';
     if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма, €'):money(it.price)}
-    return '<div class="sl add"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Услуга">'+opts+'</select></span>'
+    return '<div class="sl add"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Услуга">'+opts+'</select>'
+      +(own?'<input class="inl" type="text" autocomplete="off" data-d="name" data-c="'+c.id+'" aria-label="Название своей услуги" placeholder="название услуги" value="'+esc(d.name)+'">':'')+'</span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
       +'<span class="sl-s"><input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="amount" data-c="'+c.id+'" aria-label="Сумма, €" placeholder="'+esc(ph)+'" value="'+esc(d.amount)+'"> €</span>'
       +'<span class="sl-v"><label class="ivack"><input type="checkbox" data-d="vat" data-c="'+c.id+'"'+(d.vat?' checked':'')+'> IVA</label></span>'
@@ -228,7 +243,7 @@
   function cardInner(c){
     var lines=svcLines(c.id),nt=notaryTotal(c.id);
     var h='<div class="chead"><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'+flagCell(c,'res','Получен результат')+'<span class="ctot">'+totHtml(c)+'</span></div>';
-    h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(it){return svcLineHtml(c,it)}).join('');
+    h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
     if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" data-gonot="'+esc(c.case_no)+'">Нотариальные переводы</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
     return h+addSvcHtml(c)+'</div><div class="csec"><div class="cttl">История оплат</div>'+payHtml(c)+'</div>';
@@ -264,28 +279,30 @@
     wrap.scrollTop=st;
   }
   function addSvc(cid){
-    var d=drf(cid),it=d.item?itemById(+d.item):null;
-    if(!it){toast('Выберите услугу');return}
+    var d=drf(cid),own=d.item==='own',it=d.item&&!own?itemById(+d.item):null;
+    if(!it&&!own){toast('Выберите услугу');return}
+    var name=own?d.name.trim().replace(/\s+/g,' '):null;
+    if(own&&!name){toast('Введите название услуги');return}
     var q=parseMoney(d.qty),m=parseMoney(d.amount);
     if(q.err||m.err){toast('Введите число');return}
-    var qty=it.qty_label?q.v:null,sumv=m.v;
-    if(sumv==null&&!(qty!=null&&it.price!=null)){
-      if(!it.qty_label&&it.price!=null)sumv=+it.price;
+    var qty=it&&it.qty_label?q.v:null,sumv=m.v,price=it&&it.price!=null?+it.price:null;
+    if(sumv==null&&!(qty!=null&&price!=null)){
+      if(price!=null&&!it.qty_label)sumv=price;
       else{toast('Введите сумму');return}
     }
-    if(sumv!=null&&qty!=null&&it.price!=null&&sumv===r2(qty*it.price))sumv=null;
-    (amounts[cid]=amounts[cid]||{})[it.id]={client_id:cid,item_id:it.id,qty:qty,amount:sumv,vat:d.vat};
-    d.item=d.qty=d.amount='';d.vat=false;
+    if(sumv!=null&&qty!=null&&price!=null&&sumv===r2(qty*price))sumv=null;
+    addLine(cid,{item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:d.vat});
+    d.item=d.name=d.qty=d.amount='';d.vat=false;
     renderCard(cid);updateBar();
   }
-  function delSvc(cid,iid){
-    if(amounts[cid])delete amounts[cid][iid];
+  function delSvc(cid,k){
+    var a=lineByKey(cid,k);if(a)dropLine(cid,a);
     renderCard(cid);updateBar();
   }
   function setDraft(el){
     var cid=+el.getAttribute('data-c'),k=el.getAttribute('data-d');
     drf(cid)[k]=el.type==='checkbox'?el.checked:el.value;
-    if(k==='item'){drf(cid).qty=drf(cid).amount='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
+    if(k==='item'){drf(cid).qty=drf(cid).amount='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
     if(k==='qty'){
       var it=itemById(+drf(cid).item),q=parseMoney(el.value),inp=cardOf(cid).querySelector('[data-d="amount"]');
       if(it&&it.price!=null&&inp)inp.placeholder=q.v!=null?money(r2(q.v*it.price)):'сумма, €';
@@ -358,12 +375,13 @@
       if(el&&c){
         el.classList.toggle('res',hasRes(cid));
         el.querySelector('.ctot').innerHTML=totHtml(c);
-        svcLines(cid).forEach(function(it){
-          var sp=el.querySelector('[data-ivax="'+it.id+'"]');if(sp)sp.textContent=ivaTxt(cid,it);
-          var inp=el.querySelector('input[data-i="'+it.id+'"][data-f="amount"]');
-          if(!it.qty_label||!inp||inp===document.activeElement)return;
-          var a=am(cid,it.id),auto=isAuto(cid,it);
-          inp.value=auto?numStr(eff(cid,it)):numStr(a.amount);inp.classList.toggle('auto',auto);
+        svcLines(cid).forEach(function(a){
+          var k=akey(a),sp=el.querySelector('[data-ivax="'+k+'"]');if(sp)sp.textContent=ivaTxt(a);
+          var inp=el.querySelector('input[data-k="'+k+'"][data-f="amount"]');
+          var it=a.item_id!=null?itemById(a.item_id):null;
+          if(!it||!it.qty_label||!inp||inp===document.activeElement)return;
+          var auto=isAuto(a);
+          inp.value=auto?numStr(eff(a)):numStr(a.amount);inp.classList.toggle('auto',auto);
         });
       }
     }else{
@@ -374,8 +392,8 @@
           if(!it.qty_label)return;
           var inp=tr.querySelector('input[data-i="'+it.id+'"][data-f="amount"]');
           if(!inp||inp===document.activeElement)return;
-          var a=am(cid,it.id)||{},auto=isAuto(cid,it);
-          inp.value=auto?numStr(eff(cid,it)):numStr(a.amount);inp.classList.toggle('auto',auto);
+          var a=am(cid,it.id)||{},auto=isAuto(am(cid,it.id));
+          inp.value=auto?numStr(eff(a)):numStr(a.amount);inp.classList.toggle('auto',auto);
         });
       }
     }
@@ -389,7 +407,10 @@
   function snap(){
     var o={items:{},am:{},pays:{},notes:{},flags:{}};
     items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
-    Object.keys(amounts).forEach(function(c){Object.keys(amounts[c]).forEach(function(i){var a=amounts[c][i];if(nn(a.qty)!=null||nn(a.amount)!=null)o.am[c+':'+i]={client_id:+c,item_id:+i,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat}})});
+    Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){
+      if(a.item_id!=null&&nn(a.qty)==null&&nn(a.amount)==null)return;
+      o.am[akey(a)]={client_id:+c,item_id:a.item_id,name:a.item_id==null?a.name:null,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat};
+    })});
     Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(nn(p.amount)==null&&!p.paid_on&&!p.note&&!p.method)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,method:p.method||null,note:p.note||null}})});
     Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
     Object.keys(flags).forEach(function(c){var f=flags[c];if(f.res)o.flags[c]={res:true}});
@@ -428,17 +449,21 @@
       Object.keys(idMap).forEach(function(t){
         items.forEach(function(i){if(i.id===+t)i.id=idMap[t]});
         if(sel[t]){sel[idMap[t]]=true;delete sel[t];saveSel()}
-        Object.keys(amounts).forEach(function(c){if(amounts[c][t]){amounts[c][idMap[t]]=amounts[c][t];amounts[c][idMap[t]].item_id=idMap[t];delete amounts[c][t]}});
+        Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){if(a.item_id===+t)a.item_id=idMap[t]})});
       });
     });
-    // 3. суммы
+    // 3. суммы и услуги клиентов
     chain=chain.then(function(){
-      var cur=snap(),up=[],del=[];
-      Object.keys(cur.am).forEach(function(k){if(!same(cur.am[k],o.am[k]))up.push(cur.am[k])});
-      Object.keys(o.am).forEach(function(k){if(!cur.am[k]&&cur.items[o.am[k].item_id])del.push(o.am[k])});
-      var c2=Promise.resolve();
-      if(up.length){done+=up.length;c2=c2.then(function(){return sb.from('client_amounts').upsert(up).then(chk)})}
-      del.forEach(function(d){done++;c2=c2.then(function(){return sb.from('client_amounts').delete().eq('client_id',d.client_id).eq('item_id',d.item_id).then(chk)})});
+      var cur=snap(),ains=[],agone=[],c2=Promise.resolve();
+      Object.keys(cur.am).forEach(function(k){
+        var n=cur.am[k];
+        if(!o.am[k])ains.push(n);
+        else if(!same(n,o.am[k]))c2=c2.then(function(){done++;return sb.from('client_amounts').update(n).eq('id',+k).then(chk)});
+      });
+      // строки удалённой из прайса позиции база убирает сама
+      Object.keys(o.am).forEach(function(k){if(!cur.am[k]&&(o.am[k].item_id==null||cur.items[o.am[k].item_id]))agone.push(+k)});
+      if(ains.length)c2=c2.then(function(){done+=ains.length;return sb.from('client_amounts').insert(ains).then(chk)});
+      if(agone.length)c2=c2.then(function(){done+=agone.length;return sb.from('client_amounts').delete().in('id',agone).then(chk)});
       // 4. платежи
       var ins=[],gone=[];
       Object.keys(cur.pays).forEach(function(k){
@@ -470,23 +495,30 @@
   }
 
   function saveAmount(el){
-    var cid=+el.getAttribute('data-c'),iid=+el.getAttribute('data-i'),f=el.getAttribute('data-f');
-    var it=items.filter(function(x){return x.id===iid})[0],p=parseMoney(el.value);
+    var cid=+el.getAttribute('data-c'),f=el.getAttribute('data-f'),k=el.getAttribute('data-k');
+    // в карточке услуг поле привязано к строке, в таблице переводов — к позиции прайса
+    var a=k!=null?lineByKey(cid,k):am(cid,+el.getAttribute('data-i'));
+    if(f==='name'){
+      var s=el.value.trim().replace(/\s+/g,' ');
+      if(!a)return;
+      if(!s){el.value=a.name||'';toast('Название не может быть пустым');return}
+      if(a.name!==s){a.name=s;updateBar()}
+      return;
+    }
+    var p=parseMoney(el.value);
     if(p.err){el.classList.add('bad');toast('Введите число');return}
     el.classList.remove('bad');
-    var a=am(cid,iid),prev=a?{qty:a.qty,amount:a.amount}:{qty:null,amount:null},next={qty:prev.qty,amount:prev.amount};
-    if(a&&a.qty==null&&a.amount==null)prev={qty:undefined,amount:undefined}; // запись есть только ради галочки IVA
-    if(f==='qty')next.qty=p.v;
-    else{
-      // сумма, совпавшая с расчётной «кол-во × цена», остаётся расчётной
-      if(a&&p.v!=null&&isAuto(cid,it)&&p.v===eff(cid,it)){el.value=numStr(p.v);return}
-      next.amount=p.v;
+    var v=p.v;
+    // сумма, совпавшая с расчётной «кол-во × цена», остаётся расчётной
+    if(f==='amount'&&a&&v!=null&&isAuto(a)&&v===eff(a)){el.value=numStr(v);return}
+    el.value=numStr(v);
+    if(!a){
+      if(v==null)return;
+      a=addLine(cid,{item_id:+el.getAttribute('data-i')});
     }
-    el.value=numStr(p.v);
-    if(next.qty===prev.qty&&next.amount===prev.amount)return;
-    (amounts[cid]=amounts[cid]||{})[iid]=a=a||{client_id:cid,item_id:iid};
-    a.qty=next.qty;a.amount=next.amount;
-    if(a.qty==null&&a.amount==null&&!a.vat)delete amounts[cid][iid];
+    if(a[f]===v)return;
+    a[f]=v;
+    if(k==null&&a.qty==null&&a.amount==null)dropLine(cid,a);
     refreshRow(cid);updateBar();
   }
   function savePay(el){
@@ -509,9 +541,8 @@
     refreshRow(cid);updateBar();
   }
   function saveVat(el){
-    var cid=+el.getAttribute('data-c'),iid=+el.getAttribute('data-i');
-    var a=am(cid,iid);
-    if(!a){a=(amounts[cid]=amounts[cid]||{})[iid]={client_id:cid,item_id:iid,qty:null,amount:null}}
+    var cid=+el.getAttribute('data-c'),a=lineByKey(cid,el.getAttribute('data-k'));
+    if(!a)return;
     a.vat=el.checked;
     refreshRow(cid);updateBar();
   }
@@ -599,10 +630,10 @@
   }
   function colDel(id){
     var it=items.filter(function(x){return x.id===id})[0];if(!it)return;
-    var n=clients.filter(function(c){var a=am(c.id,id);return a&&(a.amount!=null||a.qty!=null)}).length;
+    var n=clients.filter(function(c){return rowsAm(c.id).some(function(a){return a.item_id===id&&(a.amount!=null||a.qty!=null)})}).length;
     if(!window.confirm('Удалить «'+it.name+'»'+(it.section==='services'?' из прайса':'')+'?'+(n?' Суммы у клиентов ('+n+') по этой услуге тоже удалятся после сохранения.':'')))return;
     items=items.filter(function(x){return x.id!==id});
-    clients.forEach(function(c){if(amounts[c.id])delete amounts[c.id][id]});
+    Object.keys(amounts).forEach(function(c){amounts[c]=amounts[c].filter(function(a){return a.item_id!==id})});
     render();updateBar();
   }
 
@@ -758,7 +789,7 @@
       else if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
       else if(t.hasAttribute('data-delpay'))delPay(+t.getAttribute('data-c'),t.getAttribute('data-delpay'));
       else if(t.hasAttribute('data-addsvc'))addSvc(+t.getAttribute('data-addsvc'));
-      else if(t.hasAttribute('data-delsvc'))delSvc(+t.getAttribute('data-c'),+t.getAttribute('data-delsvc'));
+      else if(t.hasAttribute('data-delsvc'))delSvc(+t.getAttribute('data-c'),t.getAttribute('data-delsvc'));
       else if(t.hasAttribute('data-mv')){
         var list=secItems('services'),i=list.map(function(x){return x.id}).indexOf(+t.getAttribute('data-id')),j=i+(+t.getAttribute('data-mv'));
         if(i>=0&&list[j]){var so=list[i];list[i]=list[j];list[j]=so;list.forEach(function(x,k){x.sort_order=k+1});render();updateBar()}
