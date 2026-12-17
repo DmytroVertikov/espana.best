@@ -376,8 +376,9 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .aptbl td.rl .ln{height:28px;min-height:28px}
 .aptbl td.rl .ce.dt{height:26px}
 .aptbl .svc{min-width:96px;max-width:150px}
-.aptbl .exp{width:18ch;min-width:18ch;max-width:18ch;box-sizing:content-box}
-.aptbl td.exp .ce{font-variant-numeric:tabular-nums;letter-spacing:0}
+.aptbl .exp{width:150px;min-width:150px;max-width:220px}
+.aptbl td.exp .ce{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:0;display:block}
+.aptbl td.exp .lnadd{font-size:12px}
 .aptbl .stg{min-width:128px;max-width:170px}
 .aptbl td.stg,.aptbl td.due-c,.aptbl td[data-col="debt"],.aptbl td[data-col="mdebt"]{cursor:pointer}
 .aptbl td[data-col="debt"]>span,.aptbl td[data-col="mdebt"]>span{display:block;padding:0;line-height:1.3}
@@ -617,7 +618,7 @@ body[data-tab="apps"] .aptbl th{padding:7px 5px;white-space:normal;line-height:1
 body[data-tab="apps"] .aptbl td{padding:5px 5px}
 body[data-tab="apps"] .aptbl .c-no{min-width:44px}
 body[data-tab="apps"] .aptbl .c-nm{left:44px;min-width:130px;max-width:170px}
-body[data-tab="apps"] .aptbl .exp{width:11ch;min-width:11ch;max-width:11ch}
+body[data-tab="apps"] .aptbl .exp{width:150px;min-width:150px;max-width:150px}
 body[data-tab="apps"] .aptbl .stg{min-width:100px;max-width:130px}
 body[data-tab="apps"] .aptbl td.resc,body[data-tab="apps"] .aptbl th.resc{width:68px;min-width:68px;max-width:68px}
 body[data-tab="apps"] .aptbl .due-c{min-width:92px}
@@ -877,7 +878,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=marital1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=acc1"></script>
-<script src="apps.js?v=docs2"></script>
+<script src="apps.js?v=exp1"></script>
 <script src="dict.js?v=docs1"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=res1"></script>

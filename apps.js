@@ -140,6 +140,30 @@
     if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
     return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
   }
+  /* ---------- номера дел (Expediente) ---------- */
+  // Номеров может быть несколько: в базе они лежат одной строкой через запятую, в таблице — по одному в строке.
+  function expList(v){return String(v||'').split(/\s*[,;\n]\s*/).map(function(x){return x.trim()}).filter(Boolean)}
+  function expInput(v){return '<input class="ce expn" type="text" autocomplete="off" data-exp="1" aria-label="Expediente" value="'+esc(v)+'">'}
+  function expCell(r){
+    var l=expList(r.a.expediente);
+    return (l.length?l:['']).map(expInput).join('')+'<button type="button" class="lnadd" data-addexp="1">+ номер</button>';
+  }
+  function addExp(td){
+    var last=td.querySelectorAll('[data-exp]');last=last[last.length-1];
+    if(last&&!last.value.trim()){last.focus();return}
+    td.querySelector('[data-addexp]').insertAdjacentHTML('beforebegin',expInput(''));
+    td.querySelector('[data-addexp]').previousElementSibling.focus();
+  }
+  function saveExp(a,el){
+    var td=el.closest('td');
+    var list=[];Array.prototype.forEach.call(td.querySelectorAll('[data-exp]'),function(i){list=list.concat(expList(i.value))});
+    a.expediente=list.join(', ')||null;
+    // пустую или составную (несколько номеров через запятую) строку раскладываем заново
+    var n=expList(el.value).length;
+    if(n!==1)refreshRow(a.id,['exp']);else el.value=el.value.trim();
+    updateBar();
+  }
+
   /* ---------- документы для подачи ---------- */
   // Список берётся из справочника по названию услуги. Непредоставленные видны сразу, предоставленные свёрнуты.
   var docsOpen={};
@@ -208,7 +232,7 @@
       {id:'no',h:'№',c:'c-no',f:function(r){return r.a._new?'<button type="button" class="lnx" data-delnew="'+r.a.id+'" title="Убрать новую строку" aria-label="Убрать новую строку">×</button>':r.cn+'.'+r.mn}},
       {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(r){return r.a._new?newCli(r.a):'<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
       {id:'svc',h:'Услуга',c:'svc',f:function(r){return svcSel(r.a)}},
-      {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}},
+      {id:'exp',h:'Expediente',c:'exp',f:expCell},
       {id:'docs',h:'Документы для подачи',c:'docl',f:docsCell}
     ];
     if(showDates)cols.push(
@@ -781,6 +805,7 @@
     }
     var id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
     if(el.hasAttribute('data-doc')){toggleDoc(a,el);return}
+    if(el.hasAttribute('data-exp')){saveExp(a,el);return}
     var k=el.getAttribute('data-k'),rq=el.getAttribute('data-rq');
     if(el.hasAttribute('data-newcli')){pickNewCli(a,el);return}
     if(rq)saveReqField(a,rq,el.getAttribute('data-rf'),el);
@@ -863,6 +888,7 @@
     if(b.hasAttribute('data-open'))showMenu(b,+b.getAttribute('data-open'));
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
     else if(b.hasAttribute('data-delnew')){var nid=+b.getAttribute('data-delnew');apps=apps.filter(function(x){return x.id!==nid});render();updateBar()}
+    else if(b.hasAttribute('data-addexp'))addExp(b.closest('td'));
     else if(b.hasAttribute('data-docadd'))docInput(b.closest('td'),+b.getAttribute('data-docadd'));
     else if(b.hasAttribute('data-docdel'))docDel(findApp(rowId(b)),b.getAttribute('data-docdel'));
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
