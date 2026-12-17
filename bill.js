@@ -277,7 +277,7 @@
       var famN={};clients.forEach(function(c){famN[c.case_no]=(famN[c.case_no]||0)+1});
       box.innerHTML=sortRows(rows).map(function(c){
         return '<article class="ccard'+(famN[c.case_no]>1?' fam':'')+(hasRes(c.id)?' res':'')+'" data-id="'+c.id+'">'+cardInner(c)+'</article>';
-      }).join('')||'<div class="empty">'+(clients.length?(Object.keys(csel).length||cq.trim()?'Никто не найден.':'Нет клиентов с услугами или оплатами. Включите «Показать всех клиентов».'):'В «Данных клиентов» пока нет клиентов.')+'</div>';
+      }).join('')||'<div class="empty">'+(clients.length?(Object.keys(csel).length||cq.trim()?'Никто не найден.':'Нет клиентов с услугами или оплатами. Найдите клиента в поиске, чтобы добавить услугу.'):'В «Данных клиентов» пока нет клиентов.')+'</div>';
     }
     wrap.scrollTop=st;
   }
@@ -757,11 +757,10 @@
     p.innerHTML='<div class="apbar">'
       +'<span class="fltwrap clifld"><input class="inl apq" type="search" id="'+P+'CliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="'+P+'Cli" hidden></div></span>'
       +'<button type="button" class="btn small backb" id="'+P+'Back" hidden>← Все клиенты</button>'
-      +'<label class="chk2"><input type="checkbox" id="'+P+'AllCli"> Показать всех клиентов</label>'
       +(svc?'<label class="chk2">Сортировка: <select class="inl" id="svcSort">'+SORTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===sortBy?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'
         +'<button class="btn small ghost" type="button" id="svcOpenAll">Развернуть все</button><button class="btn small ghost" type="button" id="svcCloseAll">Свернуть все</button>'
         +'<button class="btn small ghost" type="button" id="svcPrice" hidden>Прайс услуг</button>'
-        :'<span class="fltwrap" id="notFilterWrap"><button class="btn small ghost" type="button" id="notFilterBtn" aria-haspopup="true">Переводы ▾</button><div class="fltpop" id="notFilter" hidden></div></span><label class="chk2" id="notAllWrap"><input type="checkbox" id="notAll"> Показать все переводы</label>')
+        :'<label class="chk2"><input type="checkbox" id="notAllCli"> Показать всех клиентов</label><span class="fltwrap" id="notFilterWrap"><button class="btn small ghost" type="button" id="notFilterBtn" aria-haspopup="true">Переводы ▾</button><div class="fltpop" id="notFilter" hidden></div></span><label class="chk2" id="notAllWrap"><input type="checkbox" id="notAll"> Показать все переводы</label>')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +(svc?'<div class="apwrap"><div class="cards" id="svcTbl"></div></div>':'<div class="apwrap"><table class="aptbl" id="notTbl"></table></div>')
       +'<div class="savebar" id="'+P+'Bar" role="region" aria-label="Сохранение изменений" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
@@ -772,7 +771,7 @@
     if(!svc)setupDrag(tbl);
     setupClientFilter(svc?'svc':'not');
     $(svc?'svcBack':'notBack').addEventListener('click',function(){csel={};cq='';closeFilter();syncCli();renderFilter();render();tbl.parentNode.scrollTop=0});
-    $(P+'AllCli').addEventListener('change',function(){allCli[sec]=this.checked;render()});
+    if(!svc)$('notAllCli').addEventListener('change',function(){allCli.notary=this.checked;render()});
     if(svc){
       $('svcSort').addEventListener('change',function(){sortBy=this.value;try{localStorage.setItem('bill_sort',sortBy)}catch(_){}render();tbl.parentNode.scrollTop=0});
       $('svcOpenAll').addEventListener('click',function(){rowsOf().forEach(function(c){opened[c.id]=true});priceMode=false;render()});
