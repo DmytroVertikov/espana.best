@@ -83,7 +83,7 @@
       sb.from('applications').select('*,clients(id,case_no,member_no,first_name,last_name),application_requests(id,requested_on,answered_on)'),
       sb.from('holidays').select('day,name,scope').order('day'),
       Promise.resolve({}),
-      sb.from('services').select('id,name,sort_order').order('sort_order').order('name')
+      sb.from('services').select('id,name,sort_order,docs').order('sort_order').order('name')
     ]).then(function(rs){
       var err=rs[0].error||rs[1].error||rs[3].error;
       if(err){toast('Не удалось загрузить подачи: '+err.message);return}
@@ -140,6 +140,37 @@
     if(!r.due)return r.st.wait?'<span class="hint">нет даты дозапроса</span>':'';
     return '<div class="due '+r.di.cls+'">'+(r.due.approx?'≈ ':'')+'до '+isoToRu(r.due.date)+'</div><div class="hint '+(r.di.cls==='crit'?'bad':'')+'">'+r.di.txt+(r.due.approx?' (праздники этого года не внесены)':'')+'</div>';
   }
+  /* ---------- документы для подачи ---------- */
+  // Список берётся из справочника по названию услуги. Непредоставленные видны сразу, предоставленные свёрнуты.
+  var docsOpen={};
+  function docsOfSvc(name){
+    var n=String(name||'').trim().toLowerCase(),list=[];
+    if(n)svcList.forEach(function(x){if(x.name.trim().toLowerCase()===n)list=x.docs||[]});
+    return list;
+  }
+  function docLine(d,on){
+    return '<label class="doc'+(on?' got':(d.extra?' extra':' main'))+'"><input type="checkbox" data-doc="'+esc(d.id)+'"'+(on?' checked':'')+'><span>'+esc(d.name)+'</span></label>';
+  }
+  function docsCell(r){
+    var list=docsOfSvc(r.a.service);
+    if(!list.length)return r.a.service?'<span class="hint">список не задан в справочнике</span>':'';
+    var has={};(r.a.docs_provided||[]).forEach(function(id){has[id]=1});
+    var h='';
+    [[false,'Основные'],[true,'Дополнительные']].forEach(function(g){
+      var miss=list.filter(function(d){return !!d.extra===g[0]&&!has[d.id]});
+      if(miss.length)h+='<div class="docg'+(g[0]?' extra':'')+'">'+g[1]+': не хватает '+miss.length+'</div>'+miss.map(function(d){return docLine(d,false)}).join('');
+    });
+    if(!h)h='<div class="docok">✓ Все документы есть</div>';
+    var got=list.filter(function(d){return has[d.id]});
+    if(got.length)h+='<details class="docgot"'+(docsOpen[r.a.id]?' open':'')+'><summary>Предоставлено: '+got.length+'</summary>'+got.map(function(d){return docLine(d,true)}).join('')+'</details>';
+    return h;
+  }
+  function toggleDoc(a,el){
+    var id=el.getAttribute('data-doc'),list=(a.docs_provided||[]).filter(function(x){return x!==id});
+    if(el.checked)list.push(id);
+    a.docs_provided=list.sort();
+    refreshRow(a.id);updateBar();
+  }
   function anyOpen(o){for(var k in o)return true;return false}
   function pruneOpen(rows){
     [openReqs].forEach(function(o){Object.keys(o).forEach(function(k){if(!rows.some(function(r){return String(r.a.id)===k}))delete o[k]})});
@@ -149,7 +180,8 @@
       {id:'no',h:'№',c:'c-no',f:function(r){return r.a._new?'<button type="button" class="lnx" data-delnew="'+r.a.id+'" title="Убрать новую строку" aria-label="Убрать новую строку">×</button>':r.cn+'.'+r.mn}},
       {id:'nm',h:'Имя и фамилия',c:'c-nm',f:function(r){return r.a._new?newCli(r.a):'<button type="button" class="nmb" data-open="'+r.a.id+'" title="Действия с подачей">'+esc(r.name)+'</button>'}},
       {id:'svc',h:'Услуга',c:'svc',f:function(r){return svcSel(r.a)}},
-      {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}}
+      {id:'exp',h:'Expediente',c:'exp',f:function(r){return cell(r.a,'expediente')}},
+      {id:'docs',h:'Документы для подачи',c:'docl',f:docsCell}
     ];
     if(showDates)cols.push(
       {id:'arr',h:'Дата приезда',c:'dt',f:function(r){return dcell(r.a,'arrival_on')}},
@@ -293,7 +325,7 @@
   function findApp(id){for(var i=0;i<apps.length;i++)if(apps[i].id===id)return apps[i];return null}
   function trOf(id){return document.querySelector('#apTbl tr.row[data-id="'+id+'"]')}
   // после правки одной ячейки пересчитываем стадию, срок и долг только в этой строке: порядок строк не прыгает под руками
-  var CALC={stg:stageCell,due:dueCell};
+  var CALC={stg:stageCell,due:dueCell,docs:docsCell};
   function refreshRow(id,also){
     var a=findApp(id),tr=trOf(id);if(!a||!tr)return;
     var r=analyse(a,todayIso()),cols=columns(),by={};
@@ -593,10 +625,10 @@
   }
   function shown(k,v){return DATEK[k]?(v?isoToRu(v):''):(MONEYK[k]?numStr(v):(v==null?'':v))}
   // Правки в таблице копятся как черновик; в базу они уходят только по кнопке «Сохранить» внизу, «Отмена» возвращает всё как было.
-  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','result_received','comment'];
+  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','result_received','comment','docs_provided'];
   var orig={};
   function stateOf(a){
-    var f={};FKEYS.forEach(function(k){f[k]=k==='result_received'?!!a[k]:(a[k]==null?null:a[k])});
+    var f={};FKEYS.forEach(function(k){f[k]=k==='result_received'?!!a[k]:k==='docs_provided'?(a[k]||[]).slice().sort():(a[k]==null?null:a[k])});
     var r=(a.application_requests||[]).map(function(q){return {id:q.id,k:q._k,requested_on:q.requested_on||'',answered_on:q.answered_on||''}});
     return {f:f,r:r};
   }
@@ -663,7 +695,7 @@
     if(a._new)return persistNew(a);
     var o=orig[a.id],c=stateOf(a),chain=Promise.resolve(),id=a.id;
     var patch={},has=false;
-    FKEYS.forEach(function(k){if(c.f[k]!==o.f[k]){patch[k]=c.f[k];has=true}});
+    FKEYS.forEach(function(k){if(JSON.stringify(c.f[k])!==JSON.stringify(o.f[k])){patch[k]=c.f[k];has=true}});
     if(has)chain=chain.then(function(){return sb.from('applications').update(patch).eq('id',id).then(chk)});
     var gone=o.r.filter(function(x){return !c.r.some(function(y){return y.id===x.id})}).map(function(x){return x.id});
     if(gone.length)chain=chain.then(function(){return sb.from('application_requests').delete().in('id',gone).then(chk)});
@@ -720,6 +752,7 @@
       el.selectedIndex=0;return;
     }
     var id=rowId(el),a=id!=null&&findApp(id);if(!a)return;
+    if(el.hasAttribute('data-doc')){toggleDoc(a,el);return}
     var k=el.getAttribute('data-k'),rq=el.getAttribute('data-rq');
     if(el.hasAttribute('data-newcli')){pickNewCli(a,el);return}
     if(rq)saveReqField(a,rq,el.getAttribute('data-rf'),el);
@@ -780,6 +813,9 @@
   });
   window.addEventListener('resize',svcHide);
   window.addEventListener('scroll',function(e){if(svcPop&&e.target&&(e.target===svcPop||(svcPop.contains&&svcPop.contains(e.target))))return;svcHide()},true);
+  $('apTbl').addEventListener('toggle',function(e){
+    if(e.target.classList&&e.target.classList.contains('docgot')){var id=rowId(e.target);if(id!=null)docsOpen[id]=e.target.open}
+  },true);
   $('apTbl').addEventListener('keydown',function(e){
     var el=e.target;
     if(svcKey(e))return;

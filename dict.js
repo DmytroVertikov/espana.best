@@ -15,7 +15,8 @@
 
   function init(){
     var r=APPS.refs();admin=!!(window.ACL&&ACL.can('dict','edit'));apps=r.apps;
-    dS=r.services.map(function(x){return {id:x.id,name:x.name,orig:x.name}});
+    dS=r.services.map(function(x){return {id:x.id,name:x.name,orig:x.name,
+      docs:(x.docs||[]).map(function(d){return {id:d.id,name:d.name,extra:!!d.extra}})}});
     dH=r.holidays.map(function(h){return {key:h.day,day:h.day,name:h.name,scope:h.scope}});
     baseS=JSON.stringify(dS);baseH=JSON.stringify(dH);
   }
@@ -33,6 +34,41 @@
   function isDirty(){return dirtyS()||dirtyH()||dirtyR()}
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
+  /* ---------- документы вида услуги: основной и дополнительный списки ---------- */
+  var openDocs=[],drag=null,docSeq=0;
+  function newDocId(){return 'd'+Date.now().toString(36)+(++docSeq)+Math.random().toString(36).slice(2,6)}
+  function docsBtn(o,i){
+    var m=o.docs.filter(function(d){return !d.extra}).length,x=o.docs.length-m;
+    return '<button type="button" class="btn small ghost dbtn" data-sdocs="'+i+'" aria-expanded="'+(openDocs.indexOf(o)>=0)+'">Документы: '+m+' + '+x+'</button>';
+  }
+  function docsPanel(o,i,ro){
+    var h='<div class="dpanel" data-s="'+i+'">';
+    [[false,'Основной список'],[true,'Дополнительный список']].forEach(function(g){
+      h+='<div class="dcol" data-s="'+i+'" data-extra="'+(g[0]?1:0)+'"><h5>'+g[1]+'</h5>';
+      o.docs.forEach(function(d,k){
+        if(d.extra!==g[0])return;
+        h+='<div class="ditem" data-s="'+i+'" data-k="'+k+'"><span class="dgrip"'+(admin?' draggable="true" title="Перетащите в нужное место или список"':'')+'>⠿</span>'
+          +'<input class="inl" data-f="doc" data-s="'+i+'" data-k="'+k+'" value="'+esc(d.name)+'" placeholder="Название документа" aria-label="Название документа" autocomplete="off"'+ro+'>'
+          +(admin?'<button type="button" class="ib" data-dmove="'+i+':'+k+'" title="Перенести в '+(g[0]?'основной':'дополнительный')+' список" aria-label="Перенести в '+(g[0]?'основной':'дополнительный')+' список">'+(g[0]?'←':'→')+'</button>'
+          +'<button type="button" class="ib del" data-ddel="'+i+':'+k+'" aria-label="Удалить документ">×</button>':'')+'</div>';
+      });
+      if(admin)h+='<button type="button" class="btn small ghost" data-dadd="'+i+':'+(g[0]?1:0)+'">+ Добавить документ</button>';
+      h+='</div>';
+    });
+    return h+'</div>';
+  }
+  function addDoc(i,extra){
+    dS[i].docs.push({id:newDocId(),name:'',extra:extra});rerender();
+    var el=document.querySelector('#dictBody [data-f="doc"][data-s="'+i+'"][data-k="'+(dS[i].docs.length-1)+'"]');if(el)el.focus();
+  }
+  // перенос в список extra; before — документ, перед которым поставить (иначе в конец)
+  function moveDoc(i,d,extra,before){
+    var l=dS[i].docs;if(d===before)return;
+    l.splice(l.indexOf(d),1);d.extra=extra;
+    var at=before?l.indexOf(before):-1;
+    l.splice(at<0?l.length:at,0,d);rerender();
+  }
+
   /* ---------- вывод ---------- */
   function render(){
     var m=$('dictBody');if(!m||!dS||!dR)return;
@@ -47,15 +83,18 @@
   }
   function servicesHtml(ro){
     var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addS">+ Добавить вид услуги</button><span class="dsortl">Сортировать:</span><button class="btn small ghost" type="button" data-act="sortaz">А–Я</button><button class="btn small ghost" type="button" data-act="sortza">Я–А</button>':'')+'</div>'
+      +'<p class="dnote">У каждой услуги по кнопке «Документы» задаются основной и дополнительный списки: их видно в таблице «Подачи в процессе». Документ переносится из списка в список стрелкой или перетаскиванием за значок ⠿.</p>'
       +'<p class="dnote">Эти варианты выбираются в поле «Вид услуги» в подаче. Переименование меняет название у всех подач, где вариант выбран. Если удалить вариант, у подач значение останется обычным текстом.</p>';
     if(!dS.length)h+='<div class="dempty">В списке пока нет видов услуг.</div>';
-    else h+='<div class="drow dhead svc"><span>Порядок</span><span>Название</span><span>Используется</span><span></span></div>';
+    else h+='<div class="drow dhead svc"><span>Порядок</span><span>Название</span><span>Документы</span><span>Используется</span><span></span></div>';
     dS.forEach(function(o,i){
       var u=o.orig?usage(o.orig):0;
       h+='<div class="drow svc" data-i="'+i+'"><span class="dmv"><button type="button" class="ib" data-up="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-down="'+i+'" aria-label="Ниже"'+(i<dS.length-1&&admin?'':' disabled')+'>↓</button></span>'
         +'<input class="inl" data-f="name" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название вида услуги" placeholder="Название" autocomplete="off"'+ro+'>'
+        +docsBtn(o,i)
         +'<span class="du">'+(u?u+' подач':'—')+'</span>'
         +'<button type="button" class="ib del" data-del="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+      if(openDocs.indexOf(o)>=0)h+=docsPanel(o,i,ro);
     });
     return h;
   }
@@ -98,9 +137,18 @@
   $('dictBody').addEventListener('click',function(e){
     var t=e.target.closest('button');if(!t)return;
     if(t.hasAttribute('data-seg')){seg=t.getAttribute('data-seg');rerender();return}
+    if(t.hasAttribute('data-sdocs')){
+      var so=dS[+t.getAttribute('data-sdocs')],at=openDocs.indexOf(so);
+      if(at<0)openDocs.push(so);else openDocs.splice(at,1);
+      rerender();return;
+    }
     if(!admin)return;
     var act=t.getAttribute('data-act');
-    if(act==='addS'){dS.push({id:null,name:'',orig:''});rerender();var l=document.querySelectorAll('#dictBody [data-f="name"]');if(l.length)l[l.length-1].focus();return}
+    var pr=(t.getAttribute('data-dmove')||t.getAttribute('data-ddel')||t.getAttribute('data-dadd')||'').split(':').map(Number);
+    if(t.hasAttribute('data-dadd')){addDoc(pr[0],!!pr[1]);return}
+    if(t.hasAttribute('data-dmove')){var md=dS[pr[0]].docs[pr[1]];moveDoc(pr[0],md,!md.extra);return}
+    if(t.hasAttribute('data-ddel')){dS[pr[0]].docs.splice(pr[1],1);rerender();return}
+    if(act==='addS'){dS.push({id:null,name:'',orig:'',docs:[]});rerender();var l=document.querySelectorAll('#dictBody [data-f="name"]');if(l.length)l[l.length-1].focus();return}
     if(act==='sortaz'||act==='sortza'){dS.sort(function(a,b){return (act==='sortaz'?1:-1)*a.name.localeCompare(b.name,'ru')});rerender();return}
     if(act==='addH'){dH.unshift({key:null,day:'',name:'',scope:'local'});showPast=true;rerender();var f=document.querySelector('#dictBody [data-f="day"]');if(f)f.focus();return}
     if(act==='addR'){dR.push({id:null,name:'',months:'2',orig:''});rerender();var r=document.querySelectorAll('#dictBody [data-f="rname"]');if(r.length)r[r.length-1].focus();return}
@@ -131,19 +179,44 @@
   $('dictBody').addEventListener('input',function(e){
     var el=e.target,f=el.getAttribute('data-f');if(!f||!admin)return;
     var i=+el.getAttribute('data-i');
-    if(f==='name')dS[i].name=el.value;
+    if(f==='doc')dS[+el.getAttribute('data-s')].docs[+el.getAttribute('data-k')].name=el.value;
+    else if(f==='name')dS[i].name=el.value;
     else if(f==='hname')dH[i].name=el.value;
     else if(f==='rname')dR[i].name=el.value;
     else if(f==='rmonths'){var dv=el.value.replace(/\D/g,'').slice(0,2);if(dv!==el.value)el.value=dv;dR[i].months=dv}
     else if(f==='day'){var mv=maskDate(el.value);if(mv!==el.value){el.value=mv}dH[i].day=ruToIso(mv)||mv}
     $('dictBar').hidden=!isDirty();
   });
+  // Enter в названии документа добавляет следующий в тот же список
+  $('dictBody').addEventListener('keydown',function(e){
+    var el=e.target;if(e.key!=='Enter'||!admin||el.getAttribute('data-f')!=='doc')return;
+    e.preventDefault();var i=+el.getAttribute('data-s');
+    if(el.value.trim())addDoc(i,dS[i].docs[+el.getAttribute('data-k')].extra);
+  });
+  $('dictBody').addEventListener('dragstart',function(e){
+    var it=e.target.closest&&e.target.closest('.ditem');if(!it||!admin)return;
+    drag={s:+it.getAttribute('data-s'),d:dS[+it.getAttribute('data-s')].docs[+it.getAttribute('data-k')]};
+    e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',drag.d.name);e.dataTransfer.setDragImage(it,10,10);
+  });
+  function dropCol(e){var c=drag&&e.target.closest&&e.target.closest('.dcol');return c&&+c.getAttribute('data-s')===drag.s?c:null}
+  function unmark(){Array.prototype.forEach.call(document.querySelectorAll('#dictBody .dcol.over'),function(c){c.classList.remove('over')})}
+  $('dictBody').addEventListener('dragover',function(e){
+    var c=dropCol(e);if(!c)return;
+    e.preventDefault();if(!c.classList.contains('over')){unmark();c.classList.add('over')}
+  });
+  $('dictBody').addEventListener('drop',function(e){
+    var c=dropCol(e);if(!c)return;
+    e.preventDefault();
+    var it=e.target.closest('.ditem'),d=drag.d,i=drag.s;drag=null;
+    moveDoc(i,d,c.getAttribute('data-extra')==='1',it?dS[i].docs[+it.getAttribute('data-k')]:null);
+  });
+  $('dictBody').addEventListener('dragend',function(){drag=null;unmark()});
   $('dictBody').addEventListener('change',function(e){
     var el=e.target;
     if(el.id==='dPast'){showPast=el.checked;rerender();return}
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){init();loadRes().then(function(){render();toast('Изменения отменены')})});
+  $('dictCancel').addEventListener('click',function(){openDocs=[];init();loadRes().then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -158,6 +231,9 @@
         if(!nm){seg='services';rerender();return fail('Заполните название у каждого вида услуги','[data-f="name"][data-i="'+i+'"]')}
         if(seen[nm.toLowerCase()]){seg='services';rerender();return fail('Названия видов услуг не должны повторяться: «'+nm+'»','[data-f="name"][data-i="'+i+'"]')}
         seen[nm.toLowerCase()]=1;
+        // пустые строки документов не сохраняются
+        dS[i].docs.forEach(function(d){d.name=d.name.trim().replace(/\s+/g,' ')});
+        dS[i].docs=dS[i].docs.filter(function(d){return d.name});
       }
     }
     if(dirtyH()){
@@ -191,7 +267,9 @@
       toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
-      return Promise.all([APPS.refreshRefs(),loadRes(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
+        var was=openDocs.map(function(o){return o.name});init();openDocs=dS.filter(function(o){return was.indexOf(o.name)>=0});render();
+      });
     });
   }
   function saveRes(){
@@ -219,12 +297,13 @@
       if(o.id==null)return;
       var b=base.filter(function(x){return x.id===o.id})[0];
       var orderChanged=base.indexOf(b)!==idx;
+      var docsChanged=JSON.stringify(o.docs)!==JSON.stringify(b.docs);
       if(o.name!==b.name){
-        chain=chain.then(function(){return sb.from('services').update({name:o.name,sort_order:idx}).eq('id',o.id).then(chk)})
+        chain=chain.then(function(){return sb.from('services').update({name:o.name,sort_order:idx,docs:o.docs}).eq('id',o.id).then(chk)})
           .then(function(){return sb.from('applications').update({service:o.name}).eq('service',b.name).then(chk)});
-      }else if(orderChanged)chain=chain.then(function(){return sb.from('services').update({sort_order:idx}).eq('id',o.id).then(chk)});
+      }else if(orderChanged||docsChanged)chain=chain.then(function(){return sb.from('services').update({sort_order:idx,docs:o.docs}).eq('id',o.id).then(chk)});
     });
-    var fresh=[];dS.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,sort_order:idx})});
+    var fresh=[];dS.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,sort_order:idx,docs:o.docs})});
     if(fresh.length)chain=chain.then(function(){return sb.from('services').insert(fresh).then(chk)});
     return chain;
   }
@@ -248,6 +327,6 @@
       return Promise.all([APPS.refreshRefs(),loadRes()]).then(function(){init();render()});
     },
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;dR=null;baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dS=null;dH=null;dR=null;openDocs=[];baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();
