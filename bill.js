@@ -41,7 +41,7 @@
   }
   function numStr(v){return v==null?'':String(+v)}
   function parseMoney(s){
-    s=String(s==null?'':s).trim().replace(/\s/g,'').replace(',','.');
+    s=String(s==null?'':s).trim().replace(/\s/g,'').replace(/^[−–—]/,'-').replace(',','.');
     if(s==='')return {v:null};
     var n=Number(s);
     return isNaN(n)?{err:1}:{v:n};
@@ -231,7 +231,7 @@
     var h=list.map(function(p){
       var at=' data-c="'+c.id+'" data-pid="'+pkey(p)+'" ';
       return '<div class="pl"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
-        +'<span class="pl-s"><input class="ce mn" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
+        +'<span class="pl-s"><input class="ce mn" type="text" inputmode="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
         +'<select class="ce" aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
         +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'">'
         +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
@@ -239,7 +239,7 @@
     var d=drf(c.id);
     return (h||'<div class="none">Оплат пока нет</div>')
       +'<div class="pl add"><input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="pdate" data-c="'+c.id+'" aria-label="Дата новой оплаты" placeholder="дд.мм.гггг" value="'+esc(d.pdate)+'">'
-      +'<span class="pl-s"><input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="psum" data-c="'+c.id+'" aria-label="Сумма новой оплаты" placeholder="сумма" value="'+esc(d.psum)+'"> €</span>'
+      +'<span class="pl-s"><input class="inl" type="text" inputmode="text" autocomplete="off" data-d="psum" data-c="'+c.id+'" aria-label="Сумма новой оплаты" placeholder="сумма" value="'+esc(d.psum)+'"> €</span>'
       +'<select class="inl" data-d="method" data-c="'+c.id+'" aria-label="Способ новой оплаты">'+methodOpts(d.method,'способ оплаты…')+'</select>'
       +'<input class="inl" type="text" autocomplete="off" data-d="note" data-c="'+c.id+'" aria-label="Примечание к новой оплате" placeholder="примечание" value="'+esc(d.note)+'">'
       +'<button type="button" class="btn small" data-addpay="'+c.id+'">Добавить оплату</button></div>';
@@ -251,7 +251,7 @@
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
     if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
-    return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат</div>'+payHtml(c)+'</div>';
+    return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат <span class="refhint">Возврат клиенту указывайте со знаком минус, например -50</span></div>'+payHtml(c)+'</div>';
   }
   function cardOf(cid){return document.querySelector('#svcTbl .ccard[data-id="'+cid+'"]')}
   function renderCard(cid){
