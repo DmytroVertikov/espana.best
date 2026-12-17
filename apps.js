@@ -12,7 +12,7 @@
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
   var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
-  var showDone=true,hideResult=false,showDates=true,openReqs={},query='',newSeq=0;
+  var showDone=true,hideResult=true,showDates=true,openReqs={},query='',newSeq=0;
   var cur=null,askCb=null;
 
   /* ---------- даты и рабочие дни ---------- */
@@ -316,7 +316,7 @@
     var total=rows.length;
     rows=rows.filter(function(r){
       if(!showDone&&r.st.done)return false;
-      if(hideResult&&r.a.result_received)return false; // скрываются, только если включена галочка «Скрыть клиентов, по которым получен результат»
+      if(hideResult&&r.a.result_received)return false; // показываются только с галочкой «Показать клиентов, по которым получен результат»
       if(q&&(!LK.has(r.name,q)&&!LK.has(r.a.expediente||'',q)&&!LK.has(r.a.service||'',q)))return false;
       return true;
     });
@@ -343,13 +343,13 @@
   }
   function rowOn(){return true}
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
-  function filtered(){return !!query.trim()||hideResult}
+  function filtered(){return !!query.trim()}
   function syncFilters(){
     var c=$('apShowRes'),b=$('apAll');
-    if(c)c.checked=hideResult;
+    if(c)c.checked=!hideResult;
     if(b)b.hidden=!filtered();
   }
-  function resetFilters(){query='';hideResult=false;var q=$('apQ');if(q)q.value='';render()}
+  function resetFilters(){query='';var q=$('apQ');if(q)q.value='';render()}
   function render(){
     var pane=$('appsPane');if(!pane)return;
     var vr=visibleRows(),rows=vr.rows,cnt={};
@@ -362,7 +362,7 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
-      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
+      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(query.trim()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
       h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
@@ -975,7 +975,7 @@
   /* ---------- панель над таблицей ---------- */
   $('apNew').addEventListener('click',addNew);
   $('apQ').addEventListener('input',function(){query=this.value;render()});
-  $('apShowRes').addEventListener('change',function(){hideResult=this.checked;render()});
+  $('apShowRes').addEventListener('change',function(){hideResult=!this.checked;render()});
   $('apAll').addEventListener('click',resetFilters);
 
   document.addEventListener('keydown',function(e){
@@ -994,7 +994,7 @@
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
     filter:function(q){query=q||'';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){hideResult=false;openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){hideResult=true;openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
