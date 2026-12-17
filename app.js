@@ -210,7 +210,7 @@
     if(f.kind==='cp')return 'Провинция подставится по индексу';
     if(f.kind==='tax')return 'Страны проживания или гражданства, необязательно';
     if(f.kind==='residence')return 'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
-    return f.notify?notifyHint(f,m):'&nbsp;';
+    return f.notify?notifyHint(f,m):(f.k==='last_name'?'':'&nbsp;'); // у «Фамилии» пустая подсказка не занимает место: под полем стоит ссылка «Вторая фамилия»
   }
   function refreshHint(m,k){
     var f=F[k];if(!hasHint(f)||!drafts[m])return;
