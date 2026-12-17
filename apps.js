@@ -261,8 +261,8 @@
       {id:'dec',h:'Решение',c:'dec',f:function(r){return decSel(r.a)}},
       {id:'decd',h:'Дата решения',c:'dt',f:function(r){return dcell(r.a,'decided_on')}}
     );
-    cols.push({id:'res',h:'Получен\nрезультат',c:'resc',f:function(r){return rescell(r.a)}});
     cols.push({id:'cmt',h:'Комментарий',c:'cmt',f:function(r){return '<textarea class="ce" rows="1" data-k="comment">'+esc(r.a.comment||'')+'</textarea>'}});
+    cols.push({id:'res',h:'Получен\nрезультат',c:'resc',f:function(r){return rescell(r.a)}});
     return cols;
   }
   // новая подача: клиент выбирается прямо в строке (поиск по номеру или имени)
