@@ -148,12 +148,40 @@
     if(n)svcList.forEach(function(x){if(x.name.trim().toLowerCase()===n)list=x.docs||[]});
     return list;
   }
+  // own — документ вписан прямо в этой подаче (в справочнике его нет), его можно убрать крестиком
   function docLine(d,on){
-    return '<label class="doc'+(on?' got':(d.extra?' extra':' main'))+'"><input type="checkbox" data-doc="'+esc(d.id)+'"'+(on?' checked':'')+'><span>'+esc(d.name)+'</span></label>';
+    var l='<label class="doc'+(on?' got':(d.extra?' extra':' main'))+'"><input type="checkbox" data-doc="'+esc(d.id)+'"'+(on?' checked':'')+'><span>'+esc(d.name)+'</span></label>';
+    return d.own?'<div class="docrow">'+l+'<button type="button" class="lnx" data-docdel="'+esc(d.id)+'" title="Убрать документ из этой подачи" aria-label="Убрать документ '+esc(d.name)+'">×</button></div>':l;
+  }
+  function docAddBtns(){
+    return '<div class="docadd"><button type="button" class="lnadd" data-docadd="0">+ документ</button><button type="button" class="lnadd" data-docadd="1">+ дополнительный</button></div>';
+  }
+  function docInput(td,extra){
+    var box=td.querySelector('.docadd');if(!box)return;
+    box.innerHTML='<input class="ce docnew" type="text" autocomplete="off" data-extra="'+extra+'" placeholder="'+(extra?'Дополнительный документ':'Название документа')+', Enter" aria-label="Новый документ">';
+    box.firstChild.focus();
+  }
+  // Добавляет вписанный документ; again — оставить поле открытым для следующего
+  function docCommit(el,again){
+    if(el._done)return;el._done=true;
+    var tr=el.closest('tr.row'),a=tr&&findApp(+tr.getAttribute('data-id'));if(!a)return;
+    var name=el.value.trim().replace(/\s+/g,' '),extra=el.getAttribute('data-extra')==='1';
+    if(name){
+      var all=docsOfSvc(a.service).concat(a.docs_own||[]);
+      if(all.some(function(d){return d.name.toLowerCase()===name.toLowerCase()}))toast('Такой документ уже есть в списке');
+      else a.docs_own=(a.docs_own||[]).concat([{id:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:name,extra:extra}]);
+    }
+    refreshRow(a.id,['docs']);updateBar();
+    if(again&&name)docInput(trOf(a.id).querySelector('td[data-col="docs"]'),extra?1:0);
+  }
+  function docDel(a,id){
+    a.docs_own=(a.docs_own||[]).filter(function(d){return d.id!==id});
+    a.docs_provided=(a.docs_provided||[]).filter(function(x){return x!==id});
+    refreshRow(a.id);updateBar();
   }
   function docsCell(r){
-    var list=docsOfSvc(r.a.service);
-    if(!list.length)return r.a.service?'<span class="hint">список не задан в справочнике</span>':'';
+    var list=docsOfSvc(r.a.service).concat((r.a.docs_own||[]).map(function(d){return {id:d.id,name:d.name,extra:d.extra,own:true}}));
+    if(!list.length)return docAddBtns();
     var has={};(r.a.docs_provided||[]).forEach(function(id){has[id]=1});
     var h='';
     [[false,'Основные'],[true,'Дополнительные']].forEach(function(g){
@@ -163,7 +191,7 @@
     if(!h)h='<div class="docok">✓ Все документы есть</div>';
     var got=list.filter(function(d){return has[d.id]});
     if(got.length)h+='<details class="docgot"'+(docsOpen[r.a.id]?' open':'')+'><summary>Предоставлено: '+got.length+'</summary>'+got.map(function(d){return docLine(d,true)}).join('')+'</details>';
-    return h;
+    return h+docAddBtns();
   }
   function toggleDoc(a,el){
     var id=el.getAttribute('data-doc'),list=(a.docs_provided||[]).filter(function(x){return x!==id});
@@ -625,10 +653,10 @@
   }
   function shown(k,v){return DATEK[k]?(v?isoToRu(v):''):(MONEYK[k]?numStr(v):(v==null?'':v))}
   // Правки в таблице копятся как черновик; в базу они уходят только по кнопке «Сохранить» внизу, «Отмена» возвращает всё как было.
-  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','result_received','comment','docs_provided'];
+  var FKEYS=['service','expediente','arrival_on','visa_until','filed_on','decision','decided_on','result_received','comment','docs_provided','docs_own'];
   var orig={};
   function stateOf(a){
-    var f={};FKEYS.forEach(function(k){f[k]=k==='result_received'?!!a[k]:k==='docs_provided'?(a[k]||[]).slice().sort():(a[k]==null?null:a[k])});
+    var f={};FKEYS.forEach(function(k){f[k]=k==='result_received'?!!a[k]:k==='docs_provided'?(a[k]||[]).slice().sort():k==='docs_own'?(a[k]||[]).slice():(a[k]==null?null:a[k])});
     var r=(a.application_requests||[]).map(function(q){return {id:q.id,k:q._k,requested_on:q.requested_on||'',answered_on:q.answered_on||''}});
     return {f:f,r:r};
   }
@@ -813,11 +841,20 @@
   });
   window.addEventListener('resize',svcHide);
   window.addEventListener('scroll',function(e){if(svcPop&&e.target&&(e.target===svcPop||(svcPop.contains&&svcPop.contains(e.target))))return;svcHide()},true);
+  // ушли из поля нового документа: введённое не теряется
+  $('apTbl').addEventListener('focusout',function(e){
+    var el=e.target;if(el.classList&&el.classList.contains('docnew'))setTimeout(function(){docCommit(el)},0);
+  });
   $('apTbl').addEventListener('toggle',function(e){
     if(e.target.classList&&e.target.classList.contains('docgot')){var id=rowId(e.target);if(id!=null)docsOpen[id]=e.target.open}
   },true);
   $('apTbl').addEventListener('keydown',function(e){
     var el=e.target;
+    if(el.classList.contains('docnew')){
+      if(e.key==='Enter'){e.preventDefault();docCommit(el,true)}
+      else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();el.value='';docCommit(el)}
+      return;
+    }
     if(svcKey(e))return;
     if(e.key==='Enter'&&el.classList.contains('ce')&&(el.tagName==='INPUT'||el.getAttribute('data-k')==='service')){e.preventDefault();el.blur()}
   });
@@ -826,6 +863,8 @@
     if(b.hasAttribute('data-open'))showMenu(b,+b.getAttribute('data-open'));
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
     else if(b.hasAttribute('data-delnew')){var nid=+b.getAttribute('data-delnew');apps=apps.filter(function(x){return x.id!==nid});render();updateBar()}
+    else if(b.hasAttribute('data-docadd'))docInput(b.closest('td'),+b.getAttribute('data-docadd'));
+    else if(b.hasAttribute('data-docdel'))docDel(findApp(rowId(b)),b.getAttribute('data-docdel'));
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
   });
   // клик по «Стадии» или «Сроку» открывает рядом колонки дозапросов и ответов (вместе получаются все 4 поля); повторный клик скрывает

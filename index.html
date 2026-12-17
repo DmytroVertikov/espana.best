@@ -319,6 +319,11 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .aptbl .docg{font-size:11.5px;font-weight:700;color:var(--crit);margin:2px 0 1px}
 .aptbl .docg.extra{color:var(--warn)}
 .aptbl .docok{font-size:12px;font-weight:600;color:var(--ok)}
+.aptbl .docrow{display:flex;gap:2px;align-items:center}
+.aptbl .docrow .doc{flex:1}
+.aptbl .docadd{display:flex;flex-wrap:wrap;gap:0 10px}
+.aptbl .docadd .lnadd{font-size:12px}
+.aptbl .docadd .docnew{margin:2px 0 0;width:100%;font-size:12px;border-color:var(--line2);background:var(--surface)}
 .aptbl .docgot summary{font-size:12px;color:var(--muted);cursor:pointer;margin-top:3px}
 .drow.hol{grid-template-columns:130px minmax(160px,1fr) 150px 34px}
 .drow.res{grid-template-columns:68px minmax(160px,1fr) 130px 80px 34px}
@@ -872,7 +877,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=marital1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=acc1"></script>
-<script src="apps.js?v=docs1"></script>
+<script src="apps.js?v=docs2"></script>
 <script src="dict.js?v=docs1"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=res1"></script>
