@@ -302,13 +302,18 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .dnote{margin:0 0 10px;font-size:13px;color:var(--muted)}
 .dempty{padding:14px 0;color:var(--muted)}
 .drow{display:grid;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.drow.svc{grid-template-columns:68px minmax(160px,1fr) 140px 90px 34px}
-.dpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:4px 0 12px}
-.dcol{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.drow.svc{grid-template-columns:68px minmax(160px,1fr) 90px 34px}
+.dcard.wide{max-width:1500px}
+.svcblock{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:18px;align-items:start;border-top:1px solid var(--line);padding:4px 0}
+.svcblock>.drow{border-top:0}
+.svcblock.dheadb{border-top:0;padding:0}
+.dpanel{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;padding:6px 0}
+@media (max-width:1100px){.svcblock{grid-template-columns:minmax(0,1fr)}.svcblock.dheadb>.drow:last-child{display:none}}
+.dcol{display:flex;flex-direction:column;gap:4px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .dcol h5{margin:0;font-size:13px}
 .dcol.over{border-color:var(--accent);background:var(--accent-soft)}
 .ditem{display:flex;gap:6px;align-items:center;align-self:stretch}
-.ditem .inl{flex:1;min-width:0}
+.ditem .inl{flex:1;min-width:0;padding-top:4px;padding-bottom:4px;font-size:13px}
 .dgrip{cursor:grab;color:var(--muted);user-select:none}
 .aptbl .docl{min-width:170px;max-width:260px;vertical-align:top}
 .aptbl .doc{display:flex;gap:5px;align-items:flex-start;font-size:12px;line-height:1.3;padding:2px 4px;margin:1px 0;border-radius:5px;cursor:pointer}
@@ -339,7 +344,7 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
   .dgrid{grid-template-columns:1fr}
   #dictBody{padding:14px 12px}
   .drow.dhead{display:none}
-  .drow.svc{grid-template-columns:auto minmax(0,1fr) 34px}.drow.svc .du,.drow.svc .dbtn{grid-column:1/-1}.drow.svc .del{grid-column:3;grid-row:1}
+  .drow.svc{grid-template-columns:auto minmax(0,1fr) 34px}.drow.svc .du{grid-column:1/-1}.drow.svc .del{grid-column:3;grid-row:1}
   .drow.hol{grid-template-columns:120px minmax(0,1fr) 34px}.drow.hol select{grid-column:1/3}.drow.hol .ib{grid-column:3;grid-row:1}
   .drow.res{grid-template-columns:auto minmax(0,1fr) 64px 34px}.drow.res .du{grid-column:1/-1}
 }
@@ -879,7 +884,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=acc1"></script>
 <script src="apps.js?v=exp2"></script>
-<script src="dict.js?v=docs1"></script>
+<script src="dict.js?v=docs2"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=res1"></script>
 <script src="history.js?v=h1"></script>

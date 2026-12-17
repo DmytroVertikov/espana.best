@@ -35,12 +35,8 @@
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
   /* ---------- документы вида услуги: основной и дополнительный списки ---------- */
-  var openDocs=[],drag=null,docSeq=0;
+  var drag=null,docSeq=0;
   function newDocId(){return 'd'+Date.now().toString(36)+(++docSeq)+Math.random().toString(36).slice(2,6)}
-  function docsBtn(o,i){
-    var m=o.docs.filter(function(d){return !d.extra}).length,x=o.docs.length-m;
-    return '<button type="button" class="btn small ghost dbtn" data-sdocs="'+i+'" aria-expanded="'+(openDocs.indexOf(o)>=0)+'">Документы: '+m+' + '+x+'</button>';
-  }
   function docsPanel(o,i,ro){
     var h='<div class="dpanel" data-s="'+i+'">';
     [[false,'Основной список'],[true,'Дополнительный список']].forEach(function(g){
@@ -77,24 +73,23 @@
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button></div>';
-    h+='<div class="card dcard">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):holidaysHtml(ro))+'</div>';
+    h+='<div class="card dcard'+(seg==='services'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):holidaysHtml(ro))+'</div>';
     m.innerHTML=h;
     var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
   }
   function servicesHtml(ro){
     var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addS">+ Добавить вид услуги</button><span class="dsortl">Сортировать:</span><button class="btn small ghost" type="button" data-act="sortaz">А–Я</button><button class="btn small ghost" type="button" data-act="sortza">Я–А</button>':'')+'</div>'
-      +'<p class="dnote">У каждой услуги по кнопке «Документы» задаются основной и дополнительный списки: их видно в таблице «Подачи в процессе». Документ переносится из списка в список стрелкой или перетаскиванием за значок ⠿.</p>'
+      +'<p class="dnote">Справа от каждой услуги — основной и дополнительный списки документов: их видно в таблице «Подачи в процессе». Документ переносится из списка в список стрелкой или перетаскиванием за значок ⠿.</p>'
       +'<p class="dnote">Эти варианты выбираются в поле «Вид услуги» в подаче. Переименование меняет название у всех подач, где вариант выбран. Если удалить вариант, у подач значение останется обычным текстом.</p>';
     if(!dS.length)h+='<div class="dempty">В списке пока нет видов услуг.</div>';
-    else h+='<div class="drow dhead svc"><span>Порядок</span><span>Название</span><span>Документы</span><span>Используется</span><span></span></div>';
+    else h+='<div class="svcblock dheadb"><div class="drow dhead svc"><span>Порядок</span><span>Название</span><span>Используется</span><span></span></div><div class="drow dhead"><span>Документы для подачи</span></div></div>';
     dS.forEach(function(o,i){
       var u=o.orig?usage(o.orig):0;
-      h+='<div class="drow svc" data-i="'+i+'"><span class="dmv"><button type="button" class="ib" data-up="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-down="'+i+'" aria-label="Ниже"'+(i<dS.length-1&&admin?'':' disabled')+'>↓</button></span>'
+      h+='<div class="svcblock"><div class="drow svc" data-i="'+i+'"><span class="dmv"><button type="button" class="ib" data-up="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-down="'+i+'" aria-label="Ниже"'+(i<dS.length-1&&admin?'':' disabled')+'>↓</button></span>'
         +'<input class="inl" data-f="name" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название вида услуги" placeholder="Название" autocomplete="off"'+ro+'>'
-        +docsBtn(o,i)
         +'<span class="du">'+(u?u+' подач':'—')+'</span>'
         +'<button type="button" class="ib del" data-del="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
-      if(openDocs.indexOf(o)>=0)h+=docsPanel(o,i,ro);
+      h+=docsPanel(o,i,ro)+'</div>';
     });
     return h;
   }
@@ -137,11 +132,6 @@
   $('dictBody').addEventListener('click',function(e){
     var t=e.target.closest('button');if(!t)return;
     if(t.hasAttribute('data-seg')){seg=t.getAttribute('data-seg');rerender();return}
-    if(t.hasAttribute('data-sdocs')){
-      var so=dS[+t.getAttribute('data-sdocs')],at=openDocs.indexOf(so);
-      if(at<0)openDocs.push(so);else openDocs.splice(at,1);
-      rerender();return;
-    }
     if(!admin)return;
     var act=t.getAttribute('data-act');
     var pr=(t.getAttribute('data-dmove')||t.getAttribute('data-ddel')||t.getAttribute('data-dadd')||'').split(':').map(Number);
@@ -216,7 +206,7 @@
     if(el.id==='dPast'){showPast=el.checked;rerender();return}
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){openDocs=[];init();loadRes().then(function(){render();toast('Изменения отменены')})});
+  $('dictCancel').addEventListener('click',function(){init();loadRes().then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -268,7 +258,7 @@
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
       return Promise.all([APPS.refreshRefs(),loadRes(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
-        var was=openDocs.map(function(o){return o.name});init();openDocs=dS.filter(function(o){return was.indexOf(o.name)>=0});render();
+        init();render();
       });
     });
   }
@@ -327,6 +317,6 @@
       return Promise.all([APPS.refreshRefs(),loadRes()]).then(function(){init();render()});
     },
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;dR=null;openDocs=[];baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dS=null;dH=null;dR=null;baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();
