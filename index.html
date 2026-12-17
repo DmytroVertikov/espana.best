@@ -777,11 +777,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ccard .ctot{align-self:stretch;display:grid;grid-template-columns:minmax(0,.8fr) repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
 .ccard .ctot>span{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-left:1px solid var(--line2);min-width:0}
 .ccard .ctot>.t-iva{justify-content:flex-end;color:var(--muted);font-size:12px;border-left:0}
-.ccard .ctot>.t-svc{background:var(--accent-soft)}
+.ccard{--cc:var(--bg)}.ccard.fam{--cc:var(--tb-violet)}.ccard.res{--cc:var(--tb-res)}.ccard.res.fam{--cc:var(--tb-resf)}
+.ccard .csec:not(.pays){background:var(--cc)}
 .ccard .ctot>.t-paid{background:var(--ok-soft)}
 .ccard .ctot>.paidok{justify-content:flex-end}
 .ccard .chead>.resck{align-self:stretch;justify-content:flex-start;border-left:1px solid var(--line2);padding:0 0 0 12px}
-@media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr auto}.ccard .ctot>span{grid-row:1 / span 2;flex-wrap:wrap}.ccard .ctot>.t-svc{grid-column:1;grid-row:1}.ccard .ctot>.t-iva{grid-column:1;grid-row:2;background:var(--accent-soft);border-left:1px solid var(--line2);padding-top:0}.ccard .ctot>.t-iva:empty{padding:0}.ccard .ctot>.t-paid{grid-column:2}.ccard .ctot>.t-st{grid-column:3}}
+@media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr auto}.ccard .ctot>span{grid-row:1 / span 2;flex-wrap:wrap}.ccard .ctot>.t-svc{grid-column:1;grid-row:1}.ccard .ctot>.t-iva{grid-column:1;grid-row:2;border-left:1px solid var(--line2);padding-top:0}.ccard .ctot>.t-iva:empty{padding:0}.ccard .ctot>.t-paid{grid-column:2}.ccard .ctot>.t-st{grid-column:3}}
 .ccard .debt b{color:var(--crit)}.ccard .paidok{color:var(--muted)}
 .ccard .csec{padding:6px 12px 10px}
 .ccard .csec+.csec{border-top:1px solid var(--line2)}
@@ -965,7 +966,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=sort1"></script>
 <script src="dict.js?v=docs2"></script>
 <script src="docs.js?v=acl1"></script>
-<script src="bill.js?v=cards8"></script>
+<script src="bill.js?v=cards9"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=acl1"></script>
