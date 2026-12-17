@@ -191,9 +191,11 @@
   function drf(cid){return draft[cid]=draft[cid]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',method:'',note:''}}
   function totHtml(c){
     var t=total(c.id),p=paidSum(c.id),d=debt(c.id),v=vatOf(c.id);
-    return '<span>Услуги: <b>'+money(t)+' €</b>'+(v?' <i>('+money(r2(t-v))+' + IVA '+money(v)+')</i>':'')+'</span>'
-      +'<span>Оплачено: <b>'+money(p)+' €</b></span>'
-      +(d>0?'<span class="debt">Долг клиента: <b>'+money(d)+' €</b></span>':(d<0?'<span class="owe">Мы должны: <b>'+money(-d)+' €</b></span>':(t||p?'<span class="paidok">Оплачено полностью</span>':'')));
+    // четыре колонки фиксированной ширины, чтобы суммы у всех клиентов стояли друг под другом
+    function cell(cls,label,val){return '<span class="'+cls+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
+    return '<span class="t-iva">'+(v?'('+money(r2(t-v))+' + IVA '+money(v)+')':'')+'</span>'
+      +cell('t-svc','Услуги:',t)+cell('t-paid','Оплачено:',p)
+      +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
