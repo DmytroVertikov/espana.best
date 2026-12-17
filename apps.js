@@ -65,11 +65,16 @@
   function analyse(a,today){
     var st=stageOf(a),due=null,di=null,prio,sub;
     if(st.wait){due=reqDue(st.wait);if(due)di=dueInfo(due,today)}
-    // порядок: 0 просроченные, 1 ждут ответа на дозапрос (по сроку), 2 поданные (по дате подачи), 3 ещё не поданные, 4 завершённые
-    if(st.done){prio=4;sub=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0}
-    else if(st.wait){if(due){prio=di.left<0?0:1;sub=utcOf(due.date)/864e5}else{prio=1;sub=1e9}}
-    else if(st.cls==='mute'){prio=3;sub=0}
-    else{prio=2;sub=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9}
+    // порядок: 0 ждут ответа на дозапрос (по сроку, просроченные первыми), 1 не хватает документов,
+    // 2 в подготовке, 3 остальные поданные (по дате подачи), 4 есть решение, 5 получен результат
+    var decided=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0;
+    var filed=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9;
+    if(a.result_received){prio=5;sub=decided}
+    else if(st.wait){prio=0;sub=due?utcOf(due.date)/864e5:1e9}
+    else if(st.done){prio=4;sub=decided}
+    else if(lacksDocs(a)){prio=1;sub=filed}
+    else if(st.cls==='mute'){prio=2;sub=0}
+    else{prio=3;sub=filed}
     var c=a.clients||{};
     return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c),reqs:sortReqs(a)};
   }
@@ -171,6 +176,10 @@
     var n=String(name||'').trim().toLowerCase(),list=[];
     if(n)svcList.forEach(function(x){if(x.name.trim().toLowerCase()===n)list=x.docs||[]});
     return list;
+  }
+  function lacksDocs(a){
+    var has={};(a.docs_provided||[]).forEach(function(id){has[id]=1});
+    return docsOfSvc(a.service).concat(a.docs_own||[]).some(function(d){return !has[d.id]});
   }
   // own — документ вписан прямо в этой подаче (в справочнике его нет), его можно убрать крестиком
   function docLine(d,on){
