@@ -761,8 +761,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards{display:grid;gap:12px;padding:10px;max-width:980px;font-size:14px}
 .ccard{background:var(--surface);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
 .ccard .chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 12px;background:var(--bg);border-bottom:1px solid var(--line2)}
-.ccard.fam .chead{background:var(--sel)}
+.ccard.fam{background:var(--tb-violet);box-shadow:inset 3px 0 0 var(--ta-violet);border-color:var(--ta-violet)}
+.ccard.fam .chead{background:var(--tb-violet);box-shadow:inset 3px 0 0 var(--ta-violet)}
 .ccard.res .chead{background:var(--tb-res);box-shadow:inset 3px 0 0 var(--ta-res)}
+.ccard.res.fam .chead{background:var(--tb-resf)}
+.ccard .chead{cursor:pointer;border-bottom:0}
+.ccard .chead+.csec{border-top:1px solid var(--line2)}
+.ccard .ctgl{border:0;background:none;padding:0;width:14px;font:inherit;color:var(--muted);cursor:pointer}
 .ccard .cno{color:var(--muted);font-variant-numeric:tabular-nums}
 .ccard .cnm{font-weight:700;font-size:15.5px}
 .ccard .resck{gap:5px;font-size:12.5px;color:var(--muted)}
@@ -943,7 +948,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=sort1"></script>
 <script src="dict.js?v=docs2"></script>
 <script src="docs.js?v=acl1"></script>
-<script src="bill.js?v=cards2"></script>
+<script src="bill.js?v=cards3"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=acl1"></script>

@@ -27,7 +27,9 @@
   function saveSel(){try{localStorage.setItem('bill_sel',JSON.stringify(sel));localStorage.setItem('bill_all_not',allNot?'1':'0')}catch(_){}}
   // вкладка переводов без выбранного клиента показывает все колонки; галочка «Показать все переводы» нужна только при выборе клиента
   function allFlag(){return allNot||!Object.keys(csel).length}
-  var orig=null,seq=0,tmpItem=0,saving=false,priceMode=false,draft={};
+  var orig=null,seq=0,tmpItem=0,saving=false,priceMode=false,draft={},opened={},openCase=null,sortBy='no';
+  try{sortBy=localStorage.getItem('bill_sort')||'no'}catch(_){}
+  var SORTS=[['no','по номеру'],['first','по имени'],['last','по фамилии'],['debt','сначала с долгом'],['total','по сумме услуг'],['paid','по последней оплате']];
   var METHODS=['Наличные','Банковский перевод','Карта','Bizum','Другое'];
   function pkey(p){return p.id!=null?String(p.id):p._k}
 
@@ -241,8 +243,9 @@
       +'<button type="button" class="btn small" data-addpay="'+c.id+'">Добавить оплату</button></div>';
   }
   function cardInner(c){
-    var lines=svcLines(c.id),nt=notaryTotal(c.id);
-    var h='<div class="chead"><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'+flagCell(c,'res','Получен результат')+'<span class="ctot">'+totHtml(c)+'</span></div>';
+    var lines=svcLines(c.id),nt=notaryTotal(c.id),on=isOpen(c);
+    var h='<div class="chead" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'+flagCell(c,'res','Получен результат')+'<span class="ctot">'+totHtml(c)+'</span></div>';
+    if(!on)return h;
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
     if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" data-gonot="'+esc(c.case_no)+'">Нотариальные переводы</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
@@ -272,7 +275,7 @@
     if(priceMode&&isAdmin){box.innerHTML=priceHtml();autosize(box)}
     else{
       var famN={};clients.forEach(function(c){famN[c.case_no]=(famN[c.case_no]||0)+1});
-      box.innerHTML=rows.map(function(c){
+      box.innerHTML=sortRows(rows).map(function(c){
         return '<article class="ccard'+(famN[c.case_no]>1?' fam':'')+(hasRes(c.id)?' res':'')+'" data-id="'+c.id+'">'+cardInner(c)+'</article>';
       }).join('')||'<div class="empty">'+(clients.length?(Object.keys(csel).length||cq.trim()?'Никто не найден.':'Нет клиентов с услугами или оплатами. Включите «Показать всех клиентов».'):'В «Данных клиентов» пока нет клиентов.')+'</div>';
     }
@@ -309,6 +312,25 @@
     }
   }
 
+  function isOpen(c){return opened[c.id]!=null?opened[c.id]:String(c.case_no)===openCase}
+  // сортировка: семья всегда держится вместе; имя берём у главы семьи, долг и сумму — по всей семье
+  function sortRows(rows){
+    var fams=[],by={};
+    rows.forEach(function(c){var f=by[c.case_no];if(!f){f=by[c.case_no]=[];fams.push(f)}f.push(c)});
+    var key={
+      no:function(f){return f[0].case_no},
+      first:function(f){return nm(f[0])},
+      last:function(f){return ((f[0].last_name||'')+' '+(f[0].first_name||'')).trim()},
+      debt:function(f){return f.reduce(function(s,c){return s+debt(c.id)},0)},
+      total:function(f){return f.reduce(function(s,c){return s+total(c.id)},0)},
+      paid:function(f){return f.reduce(function(m,c){return paysOf(c.id).reduce(function(x,p){return p.paid_on&&p.paid_on>x?p.paid_on:x},m)},'')}
+    }[sortBy]||function(f){return f[0].case_no};
+    var desc=sortBy==='debt'||sortBy==='total'||sortBy==='paid';
+    return fams.map(function(f){return {f:f,k:key(f)}}).sort(function(a,b){
+      var r=typeof a.k==='string'?a.k.localeCompare(b.k):a.k-b.k;
+      return (desc?-r:r)||a.f[0].case_no-b.f[0].case_no;
+    }).reduce(function(out,x){return out.concat(x.f)},[]);
+  }
   function paneRefs(sec){return sec==='services'?{pane:'svcPane',tbl:'svcTbl',sum:'svcSum'}:{pane:'notPane',tbl:'notTbl',sum:'notSum'}}
   function summary(sec,rows){
     if(sec==='notary'){
@@ -736,7 +758,9 @@
       +'<span class="fltwrap clifld"><input class="inl apq" type="search" id="'+P+'CliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="'+P+'Cli" hidden></div></span>'
       +'<button type="button" class="btn small backb" id="'+P+'Back" hidden>← Все клиенты</button>'
       +'<label class="chk2"><input type="checkbox" id="'+P+'AllCli"> Показать всех клиентов</label>'
-      +(svc?'<button class="btn small ghost" type="button" id="svcPrice" hidden>Прайс услуг</button>'
+      +(svc?'<label class="chk2">Сортировка: <select class="inl" id="svcSort">'+SORTS.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===sortBy?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label>'
+        +'<button class="btn small ghost" type="button" id="svcOpenAll">Развернуть все</button><button class="btn small ghost" type="button" id="svcCloseAll">Свернуть все</button>'
+        +'<button class="btn small ghost" type="button" id="svcPrice" hidden>Прайс услуг</button>'
         :'<span class="fltwrap" id="notFilterWrap"><button class="btn small ghost" type="button" id="notFilterBtn" aria-haspopup="true">Переводы ▾</button><div class="fltpop" id="notFilter" hidden></div></span><label class="chk2" id="notAllWrap"><input type="checkbox" id="notAll"> Показать все переводы</label>')
       +'<span class="apsum" id="'+R.sum+'"></span></div>'
       +(svc?'<div class="apwrap"><div class="cards" id="svcTbl"></div></div>':'<div class="apwrap"><table class="aptbl" id="notTbl"></table></div>')
@@ -750,6 +774,9 @@
     $(svc?'svcBack':'notBack').addEventListener('click',function(){csel={};cq='';closeFilter();syncCli();renderFilter();render();tbl.parentNode.scrollTop=0});
     $(P+'AllCli').addEventListener('change',function(){allCli[sec]=this.checked;render()});
     if(svc){
+      $('svcSort').addEventListener('change',function(){sortBy=this.value;try{localStorage.setItem('bill_sort',sortBy)}catch(_){}render();tbl.parentNode.scrollTop=0});
+      $('svcOpenAll').addEventListener('click',function(){rowsOf().forEach(function(c){opened[c.id]=true});priceMode=false;render()});
+      $('svcCloseAll').addEventListener('click',function(){opened={};openCase=null;priceMode=false;render()});
       $('svcPrice').addEventListener('click',function(){priceMode=!priceMode;render();tbl.parentNode.scrollTop=0});
       document.addEventListener('click',closeFilter);document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFilter()});
     }else{
@@ -778,6 +805,12 @@
     tbl.addEventListener('click',function(e){
       var ga=e.target.closest('a[data-gonot]');
       if(ga){e.preventDefault();openFor('notary',ga.getAttribute('data-gonot'),false);return}
+      var hd=e.target.closest('[data-toggle]');
+      if(hd&&!e.target.closest('label,input,a')){
+        var id=+hd.getAttribute('data-toggle'),cl=clients.filter(function(x){return x.id===id})[0];
+        if(cl){opened[id]=!isOpen(cl);renderCard(id);var tg=cardOf(id).querySelector('.ctgl');if(e.target.closest('.ctgl'))tg.focus()}
+        return;
+      }
       var t=e.target.closest('button');if(!t)return;
       if(t.hasAttribute('data-open')){
         csel={};csel[t.getAttribute('data-open')]=true;cq='';
@@ -843,7 +876,7 @@
   function openFor(sec,cn,all){
     if(!C.showTab(sec==='services'?'svc':'not'))return;
     csel={};csel[cn]=true;cq='';
-    if(sec==='services')priceMode=false;
+    if(sec==='services'){priceMode=false;opened={};openCase=String(cn)}
     else{
       allNot=!!all;
       if(!all)secItems('notary').forEach(function(it){delete sel[it.id]});
@@ -855,7 +888,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.BILL={
     show:function(sec){
-      cur=sec;cq='';allCli[sec]=false;
+      cur=sec;cq='';allCli[sec]=false;opened={};openCase=null;
       var go=function(){
         renderFilter();syncCli();render();
       };
@@ -863,7 +896,7 @@
       return load0().then(go);
     },
     paint:paintInfo,
-    reset:function(){draft={};priceMode=false;lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
+    reset:function(){draft={};opened={};openCase=null;priceMode=false;lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
     isDirty:isDirty,
     _t:{eff:eff,total:total,vatOf:vatOf,debt:debt,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients;flags=d.flags||{}}}
   };
