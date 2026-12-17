@@ -758,7 +758,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .reql{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin-bottom:14px}
 
 /* «Услуги»: блок на клиента — строка клиента, услуги, добавление, история оплат */
-.cards{display:grid;gap:12px;padding:10px;max-width:980px;font-size:14px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:10px;font-size:14px}
 .ccard{background:var(--surface);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
 .ccard .chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:9px 12px;background:var(--bg);border-bottom:1px solid var(--line2)}
 .ccard.fam{background:var(--tb-violet);box-shadow:inset 3px 0 0 var(--ta-violet);border-color:var(--ta-violet)}
@@ -797,7 +797,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .sl-q input{width:52px;flex:none}
 .sl-n{min-width:0}
 .sl.add .sl-n{display:grid;gap:4px}
-.price{display:grid;gap:4px}
+.ntbtn{display:inline-block;padding:3px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);color:var(--accent);font-weight:600;font-size:13px;text-decoration:none}
+.ntbtn:hover{background:var(--accent-soft)}
+.ccard .csec.pays{background:var(--ok-soft)}
+.ccard .pays .cttl{color:var(--ok);font-weight:700}
+.price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
 .pr.prh{font-size:12px;color:var(--muted)}
@@ -948,7 +952,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=sort1"></script>
 <script src="dict.js?v=docs2"></script>
 <script src="docs.js?v=acl1"></script>
-<script src="bill.js?v=cards3"></script>
+<script src="bill.js?v=cards4"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=acl1"></script>

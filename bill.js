@@ -247,9 +247,9 @@
     var h='<div class="chead" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'+flagCell(c,'res','Получен результат')+'<span class="ctot">'+totHtml(c)+'</span></div>';
     if(!on)return h;
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
-    if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" data-gonot="'+esc(c.case_no)+'">Нотариальные переводы</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
+    if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
-    return h+addSvcHtml(c)+'</div><div class="csec"><div class="cttl">История оплат</div>'+payHtml(c)+'</div>';
+    return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат</div>'+payHtml(c)+'</div>';
   }
   function cardOf(cid){return document.querySelector('#svcTbl .ccard[data-id="'+cid+'"]')}
   function renderCard(cid){
