@@ -213,8 +213,8 @@
     var opts='<option value="">Выберите услугу…</option><option value="own"'+(own?' selected':'')+'>✎ Своя услуга (нет в прайсе)</option>'+secItems('services').map(function(x){
       return '<option value="'+x.id+'"'+(String(x.id)===d.item?' selected':'')+'>'+esc(x.name)+(x.price!=null?' — '+money(x.price)+' €':'')+'</option>';
     }).join('');
-    var ph='сумма, €';
-    if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма, €'):money(it.price)}
+    var ph='сумма';
+    if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма'):money(it.price)}
     return '<div class="sl add"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Услуга">'+opts+'</select>'
       +(own?'<input class="inl" type="text" autocomplete="off" data-d="name" data-c="'+c.id+'" aria-label="Название своей услуги" placeholder="название услуги" value="'+esc(d.name)+'">':'')+'</span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
@@ -249,7 +249,7 @@
     var h='<div class="chead" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span><span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат')+'</div>';
     if(!on)return h;
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
-    if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
+    if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro"><span class="rov">'+money(nt)+'</span> €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
     return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат <span class="refhint">Возврат клиенту указывайте со знаком минус, например -50</span></div>'+payHtml(c)+'</div>';
   }
@@ -310,7 +310,7 @@
     if(k==='item'){drf(cid).qty=drf(cid).amount='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
     if(k==='qty'){
       var it=itemById(+drf(cid).item),q=parseMoney(el.value),inp=cardOf(cid).querySelector('[data-d="amount"]');
-      if(it&&it.price!=null&&inp)inp.placeholder=q.v!=null?money(r2(q.v*it.price)):'сумма, €';
+      if(it&&it.price!=null&&inp)inp.placeholder=q.v!=null?money(r2(q.v*it.price)):'сумма';
     }
   }
 

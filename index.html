@@ -846,6 +846,23 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .pl.ph{border-bottom:0;padding:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);opacity:.8}
 .pl.ph>span{padding-left:10px}.pl.ph>span.r{text-align:right;padding-right:26px}
 @media (max-width:760px){.pl.ph{display:none}}
+/* --- правки выравнивания --- */
+.cards .cttl{font-size:13px;font-weight:700;letter-spacing:.05em}
+.ccard .csec:not(.pays) .cttl{color:var(--accent)}
+.cards .sl-n{font-size:16px}
+.cards .sl-n i{font-size:13px}
+.cards .ce,.cards .add .inl{font-size:15px}
+.cards .ce[type=checkbox]{height:16px;padding:0;border-radius:3px}
+.sl{grid-template-columns:minmax(0,1fr) 170px 110px 130px 150px}
+.pl{grid-template-columns:110px 120px 180px minmax(0,1fr) 150px}
+/* строки добавления: рамка выходит за поля, а поля внутри стоят в одних колонках с остальными строками */
+.cards .sl.add,.cards .pl.add{margin-left:-11.5px;margin-right:-11.5px;padding:10px}
+.cards .add [data-d="amount"],.cards .add [data-d="psum"]{text-align:center}
+.cards .add .btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;padding:0 6px}
+/* итог нотариальных переводов — как остальные суммы */
+.cards .sl-s.ro{padding-left:0;min-height:34px}
+.cards .sl-s.ro .rov{flex:1;text-align:right;padding:0 11px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+.cards .ntbtn{display:inline-flex;align-items:center;height:34px;box-sizing:border-box}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
