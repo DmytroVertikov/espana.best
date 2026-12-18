@@ -193,7 +193,7 @@
     // четыре колонки фиксированной ширины, чтобы суммы у всех клиентов стояли друг под другом
     function cell(cls,label,val){return '<span class="'+cls+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
     // разбивка «сумма + IVA» стоит под итогом услуг, внутри того же поля
-    var svc=v?'<span class="t-svc iva"><span>Услуги:</span><span class="tv"><b>'+money(t)+' €</b><small><span>'+money(r2(t-v))+'</span><span>+ IVA '+money(v)+'</span></small></span></span>':cell('t-svc','Услуги:',t);
+    var svc='<span class="t-svc"><span>Услуги:</span><span class="tv"><b>'+money(t)+' €</b><small'+(v?' class="has"><span>'+money(r2(t-v))+'</span><span>+ IVA '+money(v)+'</span>':'>')+'</small></span></span>';
     return svc+cell('t-paid','Оплачено:',p)
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
