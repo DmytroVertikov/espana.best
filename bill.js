@@ -196,10 +196,12 @@
   function box(l,v,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><span>'+l+'</span><b>'+money(v)+' €</b></div>'}
   // разбивка по одному переводу: Tarifa правится, остальное считается
   function lineNbk(c,a){
-    var k=akey(a),auto=a.tarifa==null;
-    return '<div class="nbk sm"><div><span>1. Tarifa (без IVA)</span><span class="nbi"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-k="'+k+'" data-ltar="1" aria-label="Tarifa, €" title="Реальная стоимость без IVA. Пусто — считается из озвученной суммы" value="'+esc(numStr(lnNet(a)))+'"> €</span></div>'
+    var k=akey(a),auto=isAuto(a),at=' data-c="'+c.id+'" data-k="'+k+'" ';
+    function inp(cls,f,val,label,title){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'"'+(title?' title="'+title+'"':'')+' value="'+esc(val)+'"> €</span>'}
+    return '<div class="nbk sm"><div><span>1. Tarifa (без IVA)</span>'+inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Tarifa, €','Реальная стоимость без IVA. Пусто — считается из озвученной суммы')+'</div>'
       +box('2. IVA 21%',lnVat(a))+box('3. Retención 15%',lnRet(a))+box('4. К оплате исполнителю',lnToExec(a),'nbt')
-      +box('5. К оплате в Agencia Tributaria',lnRet(a))+box('6. К оплате клиенту',lnClient(a))+box('7. Озвученная сумма клиенту',eff(a))+'</div>';
+      +box('5. К оплате в AEAT',lnRet(a))+box('6. К оплате клиенту',lnClient(a))
+      +'<div><span>7. Озвучено клиенту</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Озвученная сумма клиенту, €')+'</div></div>';
   }
   // итог по клиенту: суммы по всем его переводам
   function nbkHtml(c){
@@ -217,12 +219,13 @@
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
     var name=it?esc(it.name)+(it.code?' <i>'+esc(it.code)+'</i>':'')
       :'<input class="ce" type="text" autocomplete="off" aria-label="Название услуги" title="Услуга не из прайса"'+at+'data-f="name" value="'+esc(a.name||'')+'">';
-    return '<div class="sl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'
-      +'<span class="sl-q">'+(it&&it.qty_label?'<input class="ce q" type="text" inputmode="decimal" autocomplete="off"'+at+'data-f="qty" title="'+esc(it.qty_label)+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
+    var qty='<span class="sl-q">'+(it&&it.qty_label?'<input class="ce q" type="text" inputmode="decimal" autocomplete="off"'+at+'data-f="qty" title="'+esc(it.qty_label)+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>';
+    var del='<button type="button" class="lnx" data-delsvc="'+akey(a)+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button>';
+    if(cur==='notary')return '<div class="sl nl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'+qty+'<div class="nbl" data-nl="'+akey(a)+'">'+lineNbk(c,a)+'</div>'+del+'</div>';
+    return '<div class="sl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'+qty
       +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €"'+at+'data-f="amount" value="'+esc(numStr(auto?eff(a):a.amount))+'"> €</span>'
-      +'<span class="sl-v">'+(cur==='notary'?'':'<label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span>')+'</span>'
-      +'<button type="button" class="lnx" data-delsvc="'+akey(a)+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button></div>'
-      +(cur==='notary'?'<div class="nbl" data-nl="'+akey(a)+'">'+lineNbk(c,a)+'</div>':'');
+      +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span></span>'
+      +del+'</div>';
   }
   function addSvcHtml(c){
     var notary=cur==='notary',d=drf(c.id),own=!notary&&d.item==='own';
@@ -383,13 +386,20 @@
     Array.prototype.forEach.call(root.querySelectorAll('textarea.ce'),function(t){t.style.height='auto';t.style.height=Math.max(26,t.scrollHeight+2)+'px'});
   }
   // после правки пересчитываем только суммы этого клиента: поля не перерисовываются, курсор не прыгает
+  // пересобрать полосу перевода; если курсор стоял в её поле — вернуть его туда же
+  function rebuildStrip(c,a,b){
+    var ae=document.activeElement,sel=null;
+    if(ae&&b.contains(ae))sel=ae.hasAttribute('data-ltar')?'[data-ltar]':'[data-f="amount"]';
+    b.innerHTML=lineNbk(c,a);
+    if(sel){var n=b.querySelector(sel);if(n){n.focus();try{n.setSelectionRange(n.value.length,n.value.length)}catch(_){}}}
+  }
   function refreshRow(cid){
     var c=clients.filter(function(x){return x.id===cid})[0],el=cardOf(cid);
     if(el&&c){
       if(cur==='services')el.classList.toggle('res',hasRes(cid));
       el.querySelector('.ctot').innerHTML=cur==='services'?totHtml(c):notTotHtml(c);
       var nw=el.querySelector('.nbw');if(nw)nw.innerHTML=nbkHtml(c);
-      if(cur==='notary')svcLines(cid,'notary').forEach(function(a){var b=el.querySelector('.nbl[data-nl="'+akey(a)+'"]');if(b&&!b.contains(document.activeElement))b.innerHTML=lineNbk(c,a)});
+      if(cur==='notary')svcLines(cid,'notary').forEach(function(a){var b=el.querySelector('.nbl[data-nl="'+akey(a)+'"]');if(b)rebuildStrip(c,a,b)});
       svcLines(cid,cur).forEach(function(a){
         var k=akey(a),sp=el.querySelector('[data-ivax="'+k+'"]');if(sp)sp.textContent=ivaTxt(a);
         var inp=el.querySelector('input[data-k="'+k+'"][data-f="amount"]');
@@ -558,7 +568,6 @@
     if(a.tarifa===v||(v==null&&a.tarifa==null)){el.value=numStr(lnNet(a));return}
     a.tarifa=v;
     refreshRow(cid);updateBar();
-    var b=el.closest('.nbl');if(b)b.innerHTML=lineNbk(clients.filter(function(x){return x.id===cid})[0],a);
   }
   function saveNote(el){
     var cid=+el.getAttribute('data-c'),v=el.value.trim();
