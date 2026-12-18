@@ -11,7 +11,7 @@
        сумма услуги с количеством (отпечатки, NIE, счёт, цифровая подпись, часы переводов) = кол-во × цена из прайса,
          но если сумму вписали вручную, она главнее (как когда в Excel формулу затирали числом);
        «Нотариальные переводы» в услугах = итог вкладки «Нотариальные переводы» по этому клиенту;
-       IVA: у каждой суммы услуги своя галочка «IVA»; если она стоит, к этой сумме добавляется 21% (нотариальные переводы: база + IVA 21% − retención 15%);
+       IVA: у каждой суммы услуги своя галочка «IVA»; если она стоит, к этой сумме добавляется 21% (в нотариальных переводах введённая сумма уже с IVA; из неё вычитается retención 15% от суммы без IVA);
        Общая сумма услуг = все суммы услуг + IVA + нотариальные переводы (количества не суммируются);
        Итог = Общая сумма − все оплаты из истории (возврат клиенту вводится со знаком минус);
        «+» клиент должен нам, «−» мы должны клиенту;
@@ -83,14 +83,16 @@
     return 0;
   }
   function sum(cid,sec){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)===sec?s+eff(a):s},0))}
-  // нотариальные переводы: сумма в карточке — база; клиент платит база + IVA 21% − retención 15% (45 + 9,45 − 6,75 = 47,70)
-  function notaryBase(cid){return sum(cid,'notary')}
-  function notaryVat(cid){return r2(notaryBase(cid)*VAT)}
-  function notaryRet(cid){return r2(notaryBase(cid)*RET)}
-  function notaryTotal(cid){return r2(notaryBase(cid)+notaryVat(cid)-notaryRet(cid))}
-  function notaryBreak(cid){return money(notaryBase(cid))+' + IVA '+money(notaryVat(cid))+' − retención '+money(notaryRet(cid))}
+  // нотариальные переводы: введённая сумма уже с IVA 21%; retención 15% считается от суммы без IVA и вычитается
+  // (54,45 → без IVA 45 + IVA 9,45; retención 6,75; к оплате исполнителю 47,70)
+  function notaryGross(cid){return sum(cid,'notary')}
+  function notaryNet(cid){return r2(notaryGross(cid)/(1+VAT))}
+  function notaryVat(cid){return r2(notaryGross(cid)-notaryNet(cid))}
+  function notaryRet(cid){return r2(notaryNet(cid)*RET)}
+  function notaryTotal(cid){return r2(notaryGross(cid)-notaryRet(cid))}
+  function notaryBreak(cid){return money(notaryNet(cid))+' + IVA '+money(notaryVat(cid))+' − retención '+money(notaryRet(cid))}
   function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
-  // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы: база + IVA 21% − retención 15%
+  // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы — см. notaryGross
   function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
   function vatOf(cid){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)==='services'?s+itVatSum(a):s},0))}
   function hasVat(cid){return vatOf(cid)!==0}
@@ -182,7 +184,7 @@
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
   function notTotHtml(c){
-    return '<span class="t-svc"><span>К оплате исполнителю:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryBase(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
+    return '<span class="t-svc"><span>К оплате исполнителю:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -239,7 +241,7 @@
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
-        +(notaryBase(c.id)?'<div class="nbk"><div><span>Сумма переводов</span><b>'+money(notaryBase(c.id))+' €</b></div><div><span>НДС (IVA) 21%</span><b>+ '+money(notaryVat(c.id))+' €</b></div><div><span>Подоходный (retención) 15%</span><b>− '+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>Сумма к оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div></div><div class="none">Подоходный клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
+        +(notaryGross(c.id)?'<div class="nbk"><div><span>Сумма переводов (с НДС)</span><b>'+money(notaryGross(c.id))+' €</b></div><div><span>в т.ч. НДС (IVA) 21%</span><b>'+money(notaryVat(c.id))+' €</b></div><div><span>Подоходный (retención) 15% от суммы без НДС</span><b>− '+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>Сумма к оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div></div><div class="none">Подоходный клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
         +'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
