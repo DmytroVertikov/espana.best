@@ -11,7 +11,7 @@
        сумма услуги с количеством (отпечатки, NIE, счёт, цифровая подпись, часы переводов) = кол-во × цена из прайса,
          но если сумму вписали вручную, она главнее (как когда в Excel формулу затирали числом);
        «Нотариальные переводы» в услугах = итог вкладки «Нотариальные переводы» по этому клиенту;
-       IVA: у каждой суммы услуги своя галочка «IVA»; если она стоит, к этой сумме добавляется 21% (нотариальные переводы без IVA);
+       IVA: у каждой суммы услуги своя галочка «IVA»; если она стоит, к этой сумме добавляется 21% (нотариальные переводы: база + IVA 21% − retención 15%);
        Общая сумма услуг = все суммы услуг + IVA + нотариальные переводы (количества не суммируются);
        Итог = Общая сумма − все оплаты из истории (возврат клиенту вводится со знаком минус);
        «+» клиент должен нам, «−» мы должны клиенту;
@@ -20,7 +20,7 @@
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
   var $=function(id){return document.getElementById(id)};
 
-  var VAT=0.21;
+  var VAT=0.21,RET=0.15; // RET — retención (удержание 15% IRPF) по нотариальным переводам
   var items=[],amounts={},pays={},notes={},flags={},clients=[],isAdmin=false,loaded=false,loading=false;
   var cur='services',csel={},cq='',lastLoad=0,loadP=null;
   var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='no';
@@ -83,9 +83,14 @@
     return 0;
   }
   function sum(cid,sec){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)===sec?s+eff(a):s},0))}
-  function notaryTotal(cid){return sum(cid,'notary')}
+  // нотариальные переводы: сумма в карточке — база; клиент платит база + IVA 21% − retención 15% (45 + 9,45 − 6,75 = 47,70)
+  function notaryBase(cid){return sum(cid,'notary')}
+  function notaryVat(cid){return r2(notaryBase(cid)*VAT)}
+  function notaryRet(cid){return r2(notaryBase(cid)*RET)}
+  function notaryTotal(cid){return r2(notaryBase(cid)+notaryVat(cid)-notaryRet(cid))}
+  function notaryBreak(cid){return money(notaryBase(cid))+' + IVA '+money(notaryVat(cid))+' − retención '+money(notaryRet(cid))}
   function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
-  // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы без IVA
+  // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы: база + IVA 21% − retención 15%
   function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
   function vatOf(cid){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)==='services'?s+itVatSum(a):s},0))}
   function hasVat(cid){return vatOf(cid)!==0}
@@ -177,7 +182,7 @@
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
   function notTotHtml(c){
-    return '<span class="t-svc"><span>Переводы:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b></span></span>';
+    return '<span class="t-svc"><span>Переводы:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryBase(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -233,7 +238,8 @@
     if(!on)return h;
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
-        +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)+'</div>'
+        +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
+        +(notaryBase(c.id)?'<div class="none">Сумма переводов — база. К оплате клиентом: '+notaryBreak(c.id)+' (retención 15% клиент удерживает и перечисляет в Agencia Tributaria) = <b>'+money(notaryTotal(c.id))+' €</b></div>':'')+'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
     }
