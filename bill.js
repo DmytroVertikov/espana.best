@@ -21,7 +21,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var VAT=0.21,RET=0.15; // RET — retención (удержание 15% IRPF) по нотариальным переводам
-  var items=[],amounts={},pays={},notes={},flags={},clients=[],isAdmin=false,loaded=false,loading=false;
+  var items=[],amounts={},pays={},notes={},flags={},tar={},clients=[],isAdmin=false,loaded=false,loading=false;
   var cur='services',csel={},cq='',lastLoad=0,loadP=null;
   var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='no';
   try{sortBy=localStorage.getItem('bill_sort')||'no'}catch(_){}
@@ -83,14 +83,18 @@
     return 0;
   }
   function sum(cid,sec){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)===sec?s+eff(a):s},0))}
-  // нотариальные переводы: введённая («озвученная клиенту») сумма уже с IVA 21%; retención 15% считается от суммы без IVA и вычитается
-  // (54,45 → без IVA 45 + IVA 9,45; retención 6,75; к оплате исполнителю 47,70)
+  // нотариальные переводы. Внесённая в переводы сумма — «озвученная клиенту» (с IVA 21%); клиент платит её владельцу CRM.
+  // Tarifa (реальная стоимость без IVA) правится вручную; пока не задана — озвученная сумма / 1,21.
+  // IVA 21% и retención 15% считаются от Tarifa; retención удерживает и платит в Agencia Tributaria владелец CRM (заказчик).
+  // Пример: Tarifa 45 → IVA 9,45; retención 6,75; исполнителю 47,70.
   function notaryGross(cid){return sum(cid,'notary')}
-  function notaryNet(cid){return r2(notaryGross(cid)/(1+VAT))}
-  function notaryVat(cid){return r2(notaryGross(cid)-notaryNet(cid))}
+  function notaryTarAuto(cid){return tar[cid]==null}
+  function notaryNet(cid){return tar[cid]!=null?+tar[cid]:r2(notaryGross(cid)/(1+VAT))}
+  function notaryVat(cid){return r2(notaryNet(cid)*VAT)}
   function notaryRet(cid){return r2(notaryNet(cid)*RET)}
-  function notaryTotal(cid){return r2(notaryGross(cid)-notaryRet(cid))}
-  function notaryBreak(cid){return money(notaryNet(cid))+' + IVA '+money(notaryVat(cid))+' − retención '+money(notaryRet(cid))}
+  function notaryToExec(cid){return r2(notaryNet(cid)+notaryVat(cid)-notaryRet(cid))}
+  function notaryTotal(cid){return notaryGross(cid)}
+  function notaryBreak(cid){return 'исполнителю '+money(notaryToExec(cid))+' · AEAT '+money(notaryRet(cid))}
   function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
   // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы — см. notaryGross
   function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
@@ -122,13 +126,13 @@
       sb.from('price_items').select('*').order('section').order('sort_order').order('id'),
       all('client_amounts','id,client_id,item_id,name,qty,amount,vat','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
-      all('client_billing','client_id,notary_note,result_received')
+      all('client_billing','client_id,notary_note,result_received,notary_tarifa')
     ]).then(function(rs){
       if(rs[0].error)throw rs[0].error;if(rs[1].error)throw rs[1].error;
       clients=rs[0].data||[];items=rs[1].data||[];
       amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||[]).push(x)});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
-      notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
+      notes={};flags={};tar={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received};if(x.notary_tarifa!=null)tar[x.client_id]=+x.notary_tarifa});
       isAdmin=!!(window.ACL&&ACL.isAdmin()); // прайс (колонки, цены) меняет только администратор
       loaded=true;lastLoad=Date.now();
     }).catch(function(e){if(!quiet)toast('Не удалось загрузить данные: '+(e&&e.message||e))}).then(function(){loading=false});
@@ -183,8 +187,17 @@
     return svc+cell('t-paid','Оплачено:',p)
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
+  function nbkHtml(c){
+    var id=c.id;
+    if(!notaryGross(id)&&tar[id]==null)return '';
+    function box(l,v,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><span>'+l+'</span><b>'+money(v)+' €</b></div>'}
+    return '<div class="nbk"><div><span>1. Tarifa (без IVA)</span><span class="nbi"><input class="ce mn'+(notaryTarAuto(id)?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+id+'" data-tar="1" aria-label="Tarifa, €" title="Реальная стоимость без IVA. Пусто — считается из озвученной суммы" value="'+esc(numStr(notaryNet(id)))+'"> €</span></div>'
+      +box('2. IVA 21%',notaryVat(id))+box('3. Retención 15%',notaryRet(id))+box('4. К оплате исполнителю',notaryToExec(id),'nbt')
+      +box('5. К оплате в Agencia Tributaria',notaryRet(id))+box('6. К оплате клиенту',r2(notaryNet(id)+notaryVat(id)))+box('7. Озвученная сумма клиенту',notaryGross(id))+'</div>'
+      +'<div class="none">Озвученная сумма — то, что внесено в переводы выше (с IVA); она может быть больше реальной стоимости, тогда измените Tarifa. Retención удерживает и перечисляет в Agencia Tributaria владелец CRM (заказчик) от имени исполнителя.</div>';
+  }
   function notTotHtml(c){
-    return '<span class="t-svc"><span>К оплате исполнителю:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
+    return '<span class="t-svc"><span>Озвучено клиенту:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -241,7 +254,7 @@
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
-        +(notaryGross(c.id)?'<div class="nbk"><div><span>1. Tarifa (без IVA)</span><b>'+money(notaryNet(c.id))+' €</b></div><div><span>2. IVA 21%</span><b>'+money(notaryVat(c.id))+' €</b></div><div><span>3. Retención 15%</span><b>'+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>4. К оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div><div><span>5. К оплате в Agencia Tributaria</span><b>'+money(notaryRet(c.id))+' €</b></div><div><span>6. К оплате клиенту</span><b>'+money(r2(notaryTotal(c.id)+notaryRet(c.id)))+' €</b></div><div><span>7. Озвученная сумма клиенту</span><b>'+money(notaryGross(c.id))+' €</b></div></div><div class="none">Озвученная сумма — то, что внесено в переводы выше (уже с IVA). Retención клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
+        +'<div class="nbw">'+nbkHtml(c)+'</div>'
         +'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
@@ -360,6 +373,7 @@
     if(el&&c){
       if(cur==='services')el.classList.toggle('res',hasRes(cid));
       el.querySelector('.ctot').innerHTML=cur==='services'?totHtml(c):notTotHtml(c);
+      var nw=el.querySelector('.nbw');if(nw&&!nw.contains(document.activeElement))nw.innerHTML=nbkHtml(c);
       svcLines(cid,cur).forEach(function(a){
         var k=akey(a),sp=el.querySelector('[data-ivax="'+k+'"]');if(sp)sp.textContent=ivaTxt(a);
         var inp=el.querySelector('input[data-k="'+k+'"][data-f="amount"]');
@@ -377,7 +391,7 @@
      (так же, как на вкладке «Подачи в процессе»). */
   function nn(v){return v==null||v===''?null:+v}
   function snap(){
-    var o={items:{},am:{},pays:{},notes:{},flags:{}};
+    var o={items:{},am:{},pays:{},notes:{},flags:{},tar:{}};
     items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
     Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){
       if(a.item_id!=null&&nn(a.qty)==null&&nn(a.amount)==null)return;
@@ -385,6 +399,7 @@
     })});
     Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(nn(p.amount)==null&&!p.paid_on&&!p.note&&!p.method)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,method:p.method||null,note:p.note||null}})});
     Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
+    Object.keys(tar).forEach(function(c){if(tar[c]!=null)o.tar[c]=+tar[c]});
     Object.keys(flags).forEach(function(c){var f=flags[c];if(f.res)o.flags[c]={res:true}});
     return o;
   }
@@ -447,10 +462,10 @@
       if(gone.length)c2=c2.then(function(){done+=gone.length;return sb.from('client_payments').delete().in('id',gone).then(chk)});
       // 5. примечания и галочка «Получен результат» (одна строка client_billing на клиента)
       var ids={},NF={res:false};
-      Object.keys(cur.notes).concat(Object.keys(o.notes),Object.keys(cur.flags),Object.keys(o.flags)).forEach(function(c){ids[c]=1});
+      Object.keys(cur.notes).concat(Object.keys(o.notes),Object.keys(cur.flags),Object.keys(o.flags),Object.keys(cur.tar),Object.keys(o.tar)).forEach(function(c){ids[c]=1});
       Object.keys(ids).forEach(function(c){
         var fn=cur.flags[c]||NF,fo=o.flags[c]||NF;
-        if((cur.notes[c]||null)!==(o.notes[c]||null)||!same(fn,fo))c2=c2.then(function(){done++;return sb.from('client_billing').upsert({client_id:+c,notary_note:cur.notes[c]||null,result_received:!!fn.res}).then(chk)});
+        if((cur.notes[c]||null)!==(o.notes[c]||null)||!same(fn,fo)||(cur.tar[c]==null?null:cur.tar[c])!==(o.tar[c]==null?null:o.tar[c]))c2=c2.then(function(){done++;return sb.from('client_billing').upsert({client_id:+c,notary_note:cur.notes[c]||null,result_received:!!fn.res,notary_tarifa:cur.tar[c]==null?null:cur.tar[c]}).then(chk)});
       });
       return c2;
     });
@@ -516,6 +531,17 @@
     if(!a)return;
     a.vat=el.checked;
     refreshRow(cid);updateBar();
+  }
+  function saveTar(el){
+    var cid=+el.getAttribute('data-c'),m=parseMoney(el.value);
+    if(m.err||(m.v!=null&&m.v<0)){el.classList.add('bad');toast('Введите число');return}
+    el.classList.remove('bad');
+    var v=m.v;
+    // совпало с расчётным значением — остаётся расчётным
+    if(v!=null&&tar[cid]==null&&v===r2(notaryGross(cid)/(1+VAT)))v=null;
+    if(v==null){if(tar[cid]==null){el.value=numStr(notaryNet(cid));return}delete tar[cid]}
+    else{if(tar[cid]===v)return;tar[cid]=v}
+    renderCard(cid);updateBar();
   }
   function saveNote(el){
     var cid=+el.getAttribute('data-c'),v=el.value.trim();
@@ -661,6 +687,7 @@
       else if(el.hasAttribute('data-flag'))saveFlag(el);
       else if(el.hasAttribute('data-hf'))headChange(el);
       else if(el.hasAttribute('data-note'))saveNote(el);
+      else if(el.hasAttribute('data-tar'))saveTar(el);
       else if(el.hasAttribute('data-pf'))savePay(el);
       else if(el.hasAttribute('data-f'))saveAmount(el);
     });
@@ -751,7 +778,7 @@
       return load0().then(go);
     },
     paint:paintInfo,
-    reset:function(){draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
+    reset:function(){draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};tar={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
     isDirty:isDirty,
     _t:{eff:eff,total:total,vatOf:vatOf,debt:debt,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients;flags=d.flags||{}}}
   };
