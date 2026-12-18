@@ -100,7 +100,7 @@
   function notaryRet(cid){return nsum(cid,lnRet)}
   function notaryToExec(cid){return nsum(cid,lnToExec)}
   function notaryTotal(cid){return notaryGross(cid)}
-  function notaryBreak(cid){return 'исполнителю '+money(notaryToExec(cid))+' · AEAT '+money(notaryRet(cid))}
+  function notaryBreak(cid){return '<span>платим исполнителю '+money(notaryToExec(cid))+'</span><span>платим в AEAT '+money(notaryRet(cid))+'</span>'}
   function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
   // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы — см. notaryGross
   function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
@@ -193,27 +193,33 @@
     return svc+cell('t-paid','Оплачено:',p)
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
-  function box(l,v,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><span>'+l+'</span><b>'+money(v)+' €</b></div>'}
+  function box(l,v,cls,tip){return '<div'+(cls?' class="'+cls+'"':'')+(tip?' title="'+tip+'"':'')+'><span>'+l+'</span><b>'+money(v)+' €</b></div>'}
   // разбивка по одному переводу: Tarifa правится, остальное считается
   function lineNbk(c,a){
     var k=akey(a),auto=isAuto(a),at=' data-c="'+c.id+'" data-k="'+k+'" ';
     function inp(cls,f,val,label,title){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'"'+(title?' title="'+title+'"':'')+' value="'+esc(val)+'"> €</span>'}
-    return '<div class="nbk sm"><div><span>1. Tarifa (без IVA)</span>'+inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Tarifa, €','Реальная стоимость без IVA. Пусто — считается из озвученной суммы')+'</div>'
-      +box('2. IVA 21%',lnVat(a))+box('3. Retención 15%',lnRet(a))+box('4. К оплате исполнителю',lnToExec(a),'nbt')
-      +box('5. К оплате в AEAT',lnRet(a))+box('6. К оплате клиенту',lnClient(a))
-      +'<div><span>7. Озвучено клиенту</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Озвученная сумма клиенту, €')+'</div></div>';
+    return '<div class="nbk sm"><div class="nin" title="Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент"><span>Тариф без IVA</span>'+inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Тариф без IVA, €')+'</div>'
+      +box('IVA 21%',lnVat(a),'','21% от тарифа')
+      +box('Стоимость с IVA',lnClient(a),'','Тариф + IVA 21%')
+      +box('Платим исполнителю',lnToExec(a),'nout','Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
+      +box('Платим в AEAT (15%)',lnRet(a),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €')+'</div></div>';
   }
   // итог по клиенту: суммы по всем его переводам
   function nbkHtml(c){
     var id=c.id;
     if(!nLines(id).length)return '';
     return '<div class="cttl nbtt">Итого по переводам клиента</div><div class="nbk">'
-      +box('1. Tarifa (без IVA)',notaryNet(id))+box('2. IVA 21%',notaryVat(id))+box('3. Retención 15%',notaryRet(id))+box('4. К оплате исполнителю',notaryToExec(id),'nbt')
-      +box('5. К оплате в Agencia Tributaria',notaryRet(id))+box('6. К оплате клиенту',r2(notaryNet(id)+notaryVat(id)))+box('7. Озвученная сумма клиенту',notaryGross(id))+'</div>'
-      +'<div class="none">Озвученная сумма — то, что внесено в переводы выше (с IVA); она может быть больше реальной стоимости, тогда измените Tarifa в нужном переводе. Retención удерживает и перечисляет в Agencia Tributaria владелец CRM (заказчик) от имени исполнителя.</div>';
+      +box('Тариф без IVA',notaryNet(id),'','Сумма тарифов всех переводов')
+      +box('IVA 21%',notaryVat(id),'','21% от тарифа')
+      +box('Стоимость с IVA',r2(notaryNet(id)+notaryVat(id)),'','Тариф + IVA 21%')
+      +box('Платим исполнителю',notaryToExec(id),'nout','Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
+      +box('Платим в AEAT (15%)',notaryRet(id),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +box('Клиент платит нам',notaryGross(id),'nget','Сумма с IVA, которую клиент платит нам')+'</div>'
+      +'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>';
   }
   function notTotHtml(c){
-    return '<span class="t-svc"><span>Озвучено клиенту:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
+    return '<span class="t-svc"><span>Клиент платит нам:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';

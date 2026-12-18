@@ -897,6 +897,24 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .nbtt{margin-top:12px}
 @media (max-width:1300px){.nbk{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:760px){.nbk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* разбивка переводов: 6 полей, названия в одну строку, цветом выделено, кто кому платит */
+.sl.nl{grid-template-columns:minmax(0,1fr) auto minmax(0,74%) 28px}
+.nbk,.nbk.sm{grid-template-columns:repeat(6,minmax(0,1fr))}
+.nbk>div{padding:8px 10px;gap:5px;justify-content:center}
+.nbk span{font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbk b{font-size:15px}
+.nbk.sm>div{padding:5px 9px;gap:3px}
+.nbk.sm span{font-size:11px}
+.nbk.sm b{font-size:13.5px}
+.nbk .nout{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--surface));box-shadow:inset 3px 0 0 var(--accent)}
+.nbk .nget{border-color:var(--ok);background:var(--ok-soft);box-shadow:inset 3px 0 0 var(--ok)}
+.nbk .nget span{color:var(--ok)}
+.nbk .nget .ce{border-color:var(--ok);background:var(--surface);color:var(--ink)}
+.nbk .nin .nbi{font-size:12.5px}
+.ccard .ctot .tv small span{display:block;text-align:right}
+@media (max-width:1300px){.nbk{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.sl.nl{grid-template-columns:minmax(0,1fr) auto 28px}.nbk.sm{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.nbk,.nbk.sm{grid-template-columns:repeat(2,minmax(0,1fr))}.sl.nl{grid-template-columns:minmax(0,1fr) 28px}}
 .cards textarea.ce{height:auto;min-height:34px;padding:6px 10px;resize:vertical;line-height:1.35}
 @media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .ctot>.t-svc{grid-row:1 / span 2}}
 @media (max-width:760px){.ccard .ctot{grid-template-columns:minmax(0,1fr)}.ccard .chead{grid-template-columns:none}}
