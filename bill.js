@@ -83,7 +83,7 @@
     return 0;
   }
   function sum(cid,sec){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)===sec?s+eff(a):s},0))}
-  // нотариальные переводы: введённая сумма уже с IVA 21%; retención 15% считается от суммы без IVA и вычитается
+  // нотариальные переводы: введённая («озвученная клиенту») сумма уже с IVA 21%; retención 15% считается от суммы без IVA и вычитается
   // (54,45 → без IVA 45 + IVA 9,45; retención 6,75; к оплате исполнителю 47,70)
   function notaryGross(cid){return sum(cid,'notary')}
   function notaryNet(cid){return r2(notaryGross(cid)/(1+VAT))}
@@ -241,7 +241,7 @@
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
-        +(notaryGross(c.id)?'<div class="nbk"><div><span>Сумма переводов (с НДС)</span><b>'+money(notaryGross(c.id))+' €</b></div><div><span>в т.ч. НДС (IVA) 21%</span><b>'+money(notaryVat(c.id))+' €</b></div><div><span>Подоходный (retención) 15% от суммы без НДС</span><b>− '+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>Сумма к оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div></div><div class="none">Подоходный клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
+        +(notaryGross(c.id)?'<div class="nbk"><div><span>1. Tarifa (без IVA)</span><b>'+money(notaryNet(c.id))+' €</b></div><div><span>2. IVA 21%</span><b>'+money(notaryVat(c.id))+' €</b></div><div><span>3. Retención 15%</span><b>'+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>4. К оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div><div><span>5. К оплате в Agencia Tributaria</span><b>'+money(notaryRet(c.id))+' €</b></div><div><span>6. К оплате клиенту</span><b>'+money(r2(notaryTotal(c.id)+notaryRet(c.id)))+' €</b></div><div><span>7. Озвученная сумма клиенту</span><b>'+money(notaryGross(c.id))+' €</b></div></div><div class="none">Озвученная сумма — то, что внесено в переводы выше (уже с IVA). Retención клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
         +'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
