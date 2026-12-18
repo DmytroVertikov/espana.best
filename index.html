@@ -857,7 +857,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .pl{grid-template-columns:110px 120px 180px minmax(0,1fr) 150px}
 /* строки добавления: рамка выходит за поля, а поля внутри стоят в одних колонках с остальными строками */
 .cards .sl.add,.cards .pl.add{margin-left:-11.5px;margin-right:-11.5px;padding:10px}
-.cards .add [data-d="amount"],.cards .add [data-d="psum"]{text-align:center}
+.cards .add [data-d="amount"],.cards .add [data-d="psum"]{text-align:right}
+.cards .add [data-d="amount"]:placeholder-shown,.cards .add [data-d="psum"]:placeholder-shown{text-align:center}
 .cards .add .btn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;padding:0 6px}
 /* итог нотариальных переводов — как остальные суммы */
 .cards .sl-s.ro{padding-left:0;min-height:34px}

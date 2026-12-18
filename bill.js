@@ -185,7 +185,6 @@
   function svcLines(cid){
     var ord={};secItems('services').forEach(function(it,i){ord[it.id]=i});
     return rowsAm(cid).map(function(a,i){return {a:a,i:i}}).filter(function(x){var a=x.a;return secOf(a)==='services'&&(a.item_id==null||a.amount!=null||a.qty!=null)})
-      .sort(function(x,y){var p=x.a.item_id==null?1e9:ord[x.a.item_id],q=y.a.item_id==null?1e9:ord[y.a.item_id];return p-q||x.i-y.i})
       .map(function(x){return x.a});
   }
   function drf(cid){return draft[cid]=draft[cid]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',method:'',note:''}}
@@ -227,7 +226,7 @@
     return '<option value="">'+empty+'</option>'+list.map(function(m){return '<option'+(m===v?' selected':'')+'>'+esc(m)+'</option>'}).join('');
   }
   function payHtml(c){
-    var list=paysOf(c.id).slice().sort(function(a,b){return String(a.paid_on||'9999').localeCompare(String(b.paid_on||'9999'))});
+    var list=paysOf(c.id).slice();
     var h=list.map(function(p){
       var at=' data-c="'+c.id+'" data-pid="'+pkey(p)+'" ';
       return '<div class="pl"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
