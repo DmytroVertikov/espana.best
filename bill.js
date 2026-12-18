@@ -183,7 +183,7 @@
     return rowsAm(cid).filter(function(a){return secOf(a)===(sec||'services')&&(a.item_id==null||a.amount!=null||a.qty!=null)});
   }
   // черновик «добавить услугу / оплату» у каждой вкладки свой
-  function drf(cid){var k=cur+cid;return draft[k]=draft[k]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',method:'',note:''}}
+  function drf(cid){var k=cur+cid;return draft[k]=draft[k]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',tarifa:'',method:'',note:''}}
   function totHtml(c){
     var t=total(c.id),p=paidSum(c.id),d=debt(c.id),v=vatOf(c.id);
     // четыре колонки фиксированной ширины, чтобы суммы у всех клиентов стояли друг под другом
@@ -233,6 +233,40 @@
       +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span></span>'
       +del+'</div>';
   }
+  // «озвученная» сумма и Tarifa из черновика нового перевода (пусто — по прайсу / из озвученной суммы)
+  function draftGross(d){
+    var it=d.item&&d.item!=='own'?itemById(+d.item):null,m=parseMoney(d.amount);
+    if(m.v!=null)return m.v;
+    if(!it||it.price==null)return null;
+    if(it.qty_label){var q=parseMoney(d.qty);return q.v!=null?r2(q.v*it.price):null}
+    return +it.price;
+  }
+  function draftNet(d){var t=parseMoney(d.tarifa);if(t.v!=null)return t.v;var g=draftGross(d);return g==null?null:r2(g/(1+VAT))}
+  function dm(v){return v==null?'—':money(v)+' €'}
+  function draftVals(d){
+    var n=draftNet(d),v=n==null?null:r2(n*VAT),r=n==null?null:r2(n*RET);
+    return {g:draftGross(d),n:n,vat:v,ret:r,exec:n==null?null:r2(n+v-r),cli:n==null?null:r2(n+v)};
+  }
+  function addNbk(c){
+    var d=drf(c.id),x=draftVals(d),at=' data-c="'+c.id+'" ';
+    function b(l,g,cls,tip){return '<div'+(cls?' class="'+cls+'"':'')+(tip?' title="'+tip+'"':'')+'><span>'+l+'</span><b data-g="'+g+'">'+dm(x[g])+'</b></div>'}
+    function inp(k,val,ph,label){return '<span class="nbi"><input class="ce mn" type="text" inputmode="decimal" autocomplete="off"'+at+'data-d="'+k+'" aria-label="'+label+'" placeholder="'+esc(ph)+'" value="'+esc(val)+'"> €</span>'}
+    return '<div class="nbk sm"><div class="nin" title="Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент"><span>Тариф без IVA</span>'+inp('tarifa',d.tarifa,x.n==null?'':numStr(x.n),'Тариф без IVA, €')+'</div>'
+      +b('IVA 21%','vat','','21% от тарифа')
+      +b('Платим исполнителю','exec','nout','Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
+      +b('Платим в AEAT (15%)','ret','nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +b('Стоимость с IVA','cli','','Тариф + IVA 21%')
+      +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp('amount',d.amount,x.g==null?'сумма':numStr(x.g),'Сколько клиент платит нам, €')+'</div></div>';
+  }
+  // пересчёт расчётных полей формы без перерисовки (курсор остаётся в поле)
+  function updateAddStrip(cid){
+    var el=cardOf(cid),box=el&&el.querySelector('.nbl.add');if(!box)return;
+    var x=draftVals(drf(cid));
+    Array.prototype.forEach.call(box.querySelectorAll('[data-g]'),function(n){n.textContent=dm(x[n.getAttribute('data-g')])});
+    var t=box.querySelector('[data-d="tarifa"]'),a=box.querySelector('[data-d="amount"]');
+    if(t)t.placeholder=x.n==null?'':numStr(x.n);
+    if(a)a.placeholder=x.g==null?'сумма':numStr(x.g);
+  }
   function addSvcHtml(c){
     var notary=cur==='notary',d=drf(c.id),own=!notary&&d.item==='own';
     var it=d.item&&!own?itemById(+d.item):null;
@@ -241,6 +275,10 @@
     }).join('');
     var ph='сумма';
     if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма'):money(it.price)}
+    if(notary)return '<div class="sl add nl"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Перевод">'+opts+'</select></span>'
+      +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
+      +'<div class="nbl add" data-c="'+c.id+'">'+addNbk(c)+'</div>'
+      +'<button type="button" class="btn small" data-addsvc="'+c.id+'">Добавить перевод</button></div>';
     return '<div class="sl add"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="'+(notary?'Перевод':'Услуга')+'">'+opts+'</select>'
       +(own?'<input class="inl" type="text" autocomplete="off" data-d="name" data-c="'+c.id+'" aria-label="Название своей услуги" placeholder="название услуги" value="'+esc(d.name)+'">':'')+'</span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
@@ -325,16 +363,21 @@
     if(!it&&!own){toast(cur==='notary'?'Выберите перевод':'Выберите услугу');return}
     var name=own?d.name.trim().replace(/\s+/g,' '):null;
     if(own&&!name){toast('Введите название услуги');return}
-    var q=parseMoney(d.qty),m=parseMoney(d.amount);
-    if(q.err||m.err){toast('Введите число');return}
+    var q=parseMoney(d.qty),m=parseMoney(d.amount),tm=parseMoney(d.tarifa);
+    if(q.err||m.err||tm.err||(tm.v!=null&&tm.v<0)){toast('Введите число');return}
     var qty=it&&it.qty_label?q.v:null,sumv=m.v,price=it&&it.price!=null?+it.price:null;
     if(sumv==null&&!(qty!=null&&price!=null)){
       if(price!=null&&!it.qty_label)sumv=price;
       else{toast('Введите сумму');return}
     }
     if(sumv!=null&&qty!=null&&price!=null&&sumv===r2(qty*price))sumv=null;
-    addLine(cid,{item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:cur==='services'&&d.vat});
-    d.item=d.name=d.qty=d.amount='';d.vat=false;
+    var tv=null;
+    if(cur==='notary'&&tm.v!=null){
+      var gr=sumv!=null?sumv:(qty!=null&&price!=null?r2(qty*price):null);
+      tv=gr!=null&&tm.v===r2(gr/(1+VAT))?null:tm.v;
+    }
+    addLine(cid,{item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:cur==='services'&&d.vat,tarifa:tv});
+    d.item=d.name=d.qty=d.amount=d.tarifa='';d.vat=false;
     renderCard(cid);updateBar();
   }
   function delSvc(cid,k){
@@ -344,7 +387,8 @@
   function setDraft(el){
     var cid=+el.getAttribute('data-c'),k=el.getAttribute('data-d');
     drf(cid)[k]=el.type==='checkbox'?el.checked:el.value;
-    if(k==='item'){drf(cid).qty=drf(cid).amount='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
+    if(k==='item'){drf(cid).qty=drf(cid).amount=drf(cid).tarifa='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
+    if(cur==='notary'){updateAddStrip(cid);return}
     if(k==='qty'){
       var it=itemById(+drf(cid).item),q=parseMoney(el.value),inp=cardOf(cid).querySelector('[data-d="amount"]');
       if(it&&it.price!=null&&inp)inp.placeholder=q.v!=null?money(r2(q.v*it.price)):'сумма';
