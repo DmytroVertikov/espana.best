@@ -182,7 +182,7 @@
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
   function notTotHtml(c){
-    return '<span class="t-svc"><span>Переводы:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryBase(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
+    return '<span class="t-svc"><span>К оплате исполнителю:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryBase(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -239,7 +239,8 @@
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
-        +(notaryBase(c.id)?'<div class="none">Сумма переводов — база. К оплате клиентом: '+notaryBreak(c.id)+' (retención 15% клиент удерживает и перечисляет в Agencia Tributaria) = <b>'+money(notaryTotal(c.id))+' €</b></div>':'')+'</div>'
+        +(notaryBase(c.id)?'<div class="nbk"><div><span>Сумма переводов</span><b>'+money(notaryBase(c.id))+' €</b></div><div><span>НДС (IVA) 21%</span><b>+ '+money(notaryVat(c.id))+' €</b></div><div><span>Подоходный (retención) 15%</span><b>− '+money(notaryRet(c.id))+' €</b></div><div class="nbt"><span>Сумма к оплате исполнителю</span><b>'+money(notaryTotal(c.id))+' €</b></div></div><div class="none">Подоходный клиент удерживает и перечисляет в Agencia Tributaria от имени исполнителя.</div>':'')
+        +'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
     }
