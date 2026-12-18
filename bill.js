@@ -39,10 +39,24 @@
     if(v==null||v===''||isNaN(v))return '';
     return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
   }
-  function numStr(v){return v==null?'':String(+v)}
+  // в полях и на экране десятичный разделитель — запятая
+  function numStr(v){return v==null?'':String(+v).replace('.',',')}
+  // принимает любой формат: 1000, 1 000,50, 1.000,50, 1,000.50, 527.42, −50, 100 €
   function parseMoney(s){
-    s=String(s==null?'':s).trim().replace(/\s/g,'').replace(/^[−–—]/,'-').replace(',','.');
+    s=String(s==null?'':s).trim().replace(/[\s\u00a0\u202f€]/g,'').replace(/^[−–—]/,'-');
     if(s==='')return {v:null};
+    var c=s.lastIndexOf(','),d=s.lastIndexOf('.');
+    if(c>=0&&d>=0){
+      var dec=Math.max(c,d);
+      s=s.slice(0,dec).replace(/[.,]/g,'')+'.'+s.slice(dec+1);
+    }else if(c>=0||d>=0){
+      var ch=c>=0?',':'.',parts=s.split(ch);
+      if(parts.length>2){
+        var last=parts.pop();
+        s=last.length===3?parts.join('')+last:parts.join('')+'.'+last;
+      }else if(ch==='.'&&/^-?[1-9]\d{0,2}\.\d{3}$/.test(s))s=s.replace('.','');// 1.000 — тысяча, как принято в Испании
+      else s=s.replace(ch,'.');
+    }
     var n=Number(s);
     return isNaN(n)?{err:1}:{v:n};
   }
