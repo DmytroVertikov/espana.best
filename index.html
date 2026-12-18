@@ -865,14 +865,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .sl-s.ro{padding-left:0;min-height:34px}
 .cards .sl-s.ro .rov{flex:1;text-align:right;padding:0 11px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
 .cards .ntbtn{display:inline-flex;align-items:center;height:34px;box-sizing:border-box}
-/* разбивка IVA внутри поля «Услуги» */
-.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* разбивка IVA справа от суммы услуг, в две строки; «Услуги» шире, остальные уже */
+.ccard .ctot{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
 .ccard .ctot>.t-svc{border-left:0}
-.ccard .ctot>.t-svc.iva{padding-top:5px;padding-bottom:5px}
-.ccard .ctot .tv{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.ccard .ctot .tv small{font-size:11.5px;line-height:1;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .ctot>.t-svc{grid-row:1 / span 2}}
-@media (max-width:760px){.ccard .ctot{grid-template-columns:minmax(0,1fr)}}
+.ccard .ctot .tv{display:flex;align-items:center;gap:8px}
+.ccard .ctot .tv small{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:11.5px;line-height:1.1;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ccard .chead{grid-template-columns:14px 52px minmax(0,1fr) minmax(0,3.8fr) 112px}
+.ccard .chead>.resck{display:flex;align-items:center;line-height:1.2;padding-left:10px}
+@media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}.ccard .ctot>.t-svc{grid-row:1 / span 2}}
+@media (max-width:760px){.ccard .ctot{grid-template-columns:minmax(0,1fr)}.ccard .chead{grid-template-columns:none}}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}

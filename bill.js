@@ -144,7 +144,7 @@
   }
   function ivaTxt(a){var v=itVatSum(a);return v?'+'+money(v):''}
   function flagCell(c,f,label){
-    return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'> '+label+'</label>';
+    return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'><span>'+label.replace(' ','<br>')+'</span></label>';
   }
   var CALC={
     nt:function(c){var v=notaryTotal(c.id);return v?money(v):''}
@@ -193,7 +193,7 @@
     // четыре колонки фиксированной ширины, чтобы суммы у всех клиентов стояли друг под другом
     function cell(cls,label,val){return '<span class="'+cls+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
     // разбивка «сумма + IVA» стоит под итогом услуг, внутри того же поля
-    var svc=v?'<span class="t-svc iva"><span>Услуги:</span><span class="tv"><b>'+money(t)+' €</b><small>'+money(r2(t-v))+' + IVA '+money(v)+'</small></span></span>':cell('t-svc','Услуги:',t);
+    var svc=v?'<span class="t-svc iva"><span>Услуги:</span><span class="tv"><b>'+money(t)+' €</b><small><span>'+money(r2(t-v))+'</span><span>+ IVA '+money(v)+'</span></small></span></span>':cell('t-svc','Услуги:',t);
     return svc+cell('t-paid','Оплачено:',p)
       +(d>0?cell('t-st debt','Долг клиента:',d):(d<0?cell('t-st owe','Мы должны:',-d):'<span class="t-st paidok">'+(t||p?'Оплачено полностью':'')+'</span>'));
   }
