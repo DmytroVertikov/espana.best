@@ -231,13 +231,13 @@
     var h=list.map(function(p){
       var at=' data-c="'+c.id+'" data-pid="'+pkey(p)+'" ';
       return '<div class="pl"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
-        +'<span class="pl-s"><input class="ce mn" type="text" inputmode="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
+        +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" inputmode="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
         +'<select class="ce" aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
         +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'">'
         +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
     }).join('');
     var d=drf(c.id);
-    return (h||'<div class="none">Оплат пока нет</div>')
+    return '<div class="pl ph"><span>Дата</span><span class="r">Сумма</span><span>Способ</span><span>Примечание</span><span></span></div>'+(h||'<div class="none">Оплат пока нет</div>')
       +'<div class="pl add"><input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="pdate" data-c="'+c.id+'" aria-label="Дата новой оплаты" placeholder="дд.мм.гггг" value="'+esc(d.pdate)+'">'
       +'<span class="pl-s"><input class="inl" type="text" inputmode="text" autocomplete="off" data-d="psum" data-c="'+c.id+'" aria-label="Сумма новой оплаты" placeholder="сумма" value="'+esc(d.psum)+'"> €</span>'
       +'<select class="inl" data-d="method" data-c="'+c.id+'" aria-label="Способ новой оплаты">'+methodOpts(d.method,'способ оплаты…')+'</select>'

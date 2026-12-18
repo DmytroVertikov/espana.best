@@ -813,6 +813,39 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ccard .csec.pays{background:var(--ok-soft)}
 .ccard .pays .cttl{color:var(--ok);font-weight:700}
 .ccard .refhint{margin-left:10px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+/* --- улучшенные поля ввода в карточках услуг и оплат --- */
+.cards .ce,.cards .add .inl{height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);font-size:14px;transition:border-color .15s,box-shadow .15s,background .15s}
+.cards .ce:hover,.cards .add .inl:hover{border-color:var(--accent)}
+.cards .ce:focus,.cards .add .inl:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:0}
+.cards .ce::placeholder,.cards .add .inl::placeholder{color:var(--muted);opacity:.7}
+.cards .ce.mn,.cards .add [data-d="amount"],.cards .add [data-d="psum"]{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.cards .ce.mn.neg{color:var(--crit);background:var(--crit-soft);border-color:var(--crit)}
+.cards .ce.q,.cards .add [data-d="qty"]{text-align:center}
+.cards .ce.dt,.cards .add [data-d="pdate"]{font-variant-numeric:tabular-nums}
+.cards select.ce,.cards select.inl{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a7a68' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+.cards .sl-s,.cards .pl-s{font-weight:600;color:var(--muted)}
+.cards .sl-s .ce,.cards .pl-s .ce{color:var(--ink)}
+.cards .sl-s .ce.neg,.cards .pl-s .ce.neg{color:var(--crit)}
+.cards .sl{padding:5px 0}.cards .pl{padding:4px 0}
+.cards .sl:not(.add):hover,.cards .pl:not(.add):not(.ph):hover{background:rgba(0,0,0,.025)}
+.cards .sl-n{font-size:14px}
+/* IVA — как переключатель-чип */
+.cards .ivack{height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:999px;background:var(--surface);font-size:12.5px;font-weight:600;color:var(--muted);gap:6px;transition:all .15s;user-select:none}
+.cards .ivack:hover{border-color:var(--accent)}
+.cards .ivack:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.cards .ivack input{width:14px;height:14px}
+/* кнопка удаления */
+.cards .lnx{width:30px;height:30px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:all .15s}
+.cards .lnx:hover{background:var(--crit-soft);border-color:var(--crit);color:var(--crit)}
+/* строки добавления — отдельная «форма» */
+.cards .sl.add,.cards .pl.add{margin-top:10px;padding:10px;border:1.5px dashed var(--line2);border-radius:10px;background:var(--surface)}
+.cards .sl.add:focus-within,.cards .pl.add:focus-within{border-style:solid;border-color:var(--accent)}
+.cards .add .btn{height:34px;padding:0 16px;font-size:13.5px;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.cards .pl.add .btn{background:var(--ok);color:#fff}
+/* заголовки колонок в истории оплат */
+.pl.ph{border-bottom:0;padding:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);opacity:.8}
+.pl.ph>span{padding-left:10px}.pl.ph>span.r{text-align:right;padding-right:26px}
+@media (max-width:760px){.pl.ph{display:none}}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
