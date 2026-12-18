@@ -200,9 +200,9 @@
     function inp(cls,f,val,label,title){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'"'+(title?' title="'+title+'"':'')+' value="'+esc(val)+'"> €</span>'}
     return '<div class="nbk sm"><div class="nin" title="Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент"><span>Тариф без IVA</span>'+inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Тариф без IVA, €')+'</div>'
       +box('IVA 21%',lnVat(a),'','21% от тарифа')
-      +box('Стоимость с IVA',lnClient(a),'','Тариф + IVA 21%')
       +box('Платим исполнителю',lnToExec(a),'nout','Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
       +box('Платим в AEAT (15%)',lnRet(a),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +box('Стоимость с IVA',lnClient(a),'','Тариф + IVA 21%')
       +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €')+'</div></div>';
   }
   // итог по клиенту: суммы по всем его переводам
@@ -212,9 +212,9 @@
     return '<div class="cttl nbtt">Итого по переводам клиента</div><div class="nbk">'
       +box('Тариф без IVA',notaryNet(id),'','Сумма тарифов всех переводов')
       +box('IVA 21%',notaryVat(id),'','21% от тарифа')
-      +box('Стоимость с IVA',r2(notaryNet(id)+notaryVat(id)),'','Тариф + IVA 21%')
       +box('Платим исполнителю',notaryToExec(id),'nout','Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
       +box('Платим в AEAT (15%)',notaryRet(id),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +box('Стоимость с IVA',r2(notaryNet(id)+notaryVat(id)),'','Тариф + IVA 21%')
       +box('Клиент платит нам',notaryGross(id),'nget','Сумма с IVA, которую клиент платит нам')+'</div>'
       +'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>';
   }
