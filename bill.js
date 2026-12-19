@@ -208,13 +208,13 @@
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
     var id=c.id;
-    return '<div class="nbk sm">'
-      +box('Тариф без IVA',notaryNet(id),'','Сумма тарифов всех переводов')
-      +box('IVA 21%',notaryVat(id),'','21% от тарифа')
-      +box('Платим исполнителю',notaryToExec(id),'nout','Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
-      +box('Платим в AEAT (15%)',notaryRet(id),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
-      +box('Стоимость с IVA',r2(notaryNet(id)+notaryVat(id)),'','Тариф + IVA 21%')
-      +box('Клиент платит нам',notaryGross(id),'nget','Сумма с IVA, которую клиент платит нам')+'</div>';
+    function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
+    return cell('t-n','Тариф без IVA:',notaryNet(id),'Сумма тарифов всех переводов')
+      +cell('t-n','IVA 21%:',notaryVat(id),'21% от тарифа')
+      +cell('t-out','Платим исполнителю:',notaryToExec(id),'Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
+      +cell('t-out','Платим в AEAT (15%):',notaryRet(id),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +cell('t-n','Стоимость с IVA:',r2(notaryNet(id)+notaryVat(id)),'Тариф + IVA 21%')
+      +cell('t-get','Клиент платит нам:',notaryGross(id),'Сумма с IVA, которую клиент платит нам');
   }
   function nbNote(c){
     return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>':'';
