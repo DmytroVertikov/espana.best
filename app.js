@@ -283,6 +283,7 @@
       showApp();ACL.applyTabs();ACL.watch();
       $('addBtn').hidden=!canC('add');
       if(window.ACCESS)ACCESS.refreshBadge();
+      if(window.GRANTS)GRANTS.start();
       if(!canC('view')){setTab(ACL.firstTab());return}
       startData();
     },function(e){showLogin('Не удалось проверить права: '+(e&&e.message||e))});
@@ -527,6 +528,7 @@
     var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),histOk=!!window.HIST&&(!A||A.cat('history')),top=topFieldsHtml();
     var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>'
       :'<button class="btn small ghost" type="button" data-reqdel="0" title="Удалить может только администратор">Запросить удаление</button>';
+    if(A&&A.isAdmin()&&saved[0])tail+='<button class="btn small ghost" type="button" data-grant="1" title="Дать сотруднику доступ к этому клиенту на время">Доступ сотрудникам</button>';
     if(A&&!A.isAdmin())tail+='<button class="btn small ghost" type="button" data-reqfix="1" title="Сообщить администратору, что нужно исправить">Запрос на исправление</button>';
     if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
     m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'

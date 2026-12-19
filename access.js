@@ -6,7 +6,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var seg='staff',roles=[],staff=[],reqs=[],showAll=false,openCnt=0,edits={},busy=false;
+  var seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
   var KIND={delete:'Удалить',fix:'Исправить'},STATUS={open:'Ждёт',done:'Выполнено',rejected:'Отклонено'};
 
   function chk(r){if(r.error)throw r.error;return r.data}
@@ -15,10 +15,10 @@
 
   function load(){
     var jobs=[sb.rpc('requests_list').then(chk)];
-    if(admin())jobs.push(sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk));
+    if(admin())jobs.push(sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk));
     return Promise.all(jobs).then(function(rs){
       reqs=rs[0]||[];
-      if(admin()){roles=rs[1]||[];staff=rs[2]||[]}
+      if(admin()){roles=rs[1]||[];staff=rs[2]||[];grants=rs[3]||[]}
       countOpen();
     });
   }
@@ -39,8 +39,9 @@
       +'<div class="dseg" role="tablist">'
       +'<button type="button" class="dsb" role="tab" data-seg="staff" aria-selected="'+(seg==='staff')+'">Сотрудники <span class="dn">'+staff.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="roles" aria-selected="'+(seg==='roles')+'">Группы и права <span class="dn">'+roles.length+'</span></button>'
+      +'<button type="button" class="dsb" role="tab" data-seg="grants" aria-selected="'+(seg==='grants')+'">Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="reqs" aria-selected="'+(seg==='reqs')+'">Запросы'+(openCnt?' <span class="acbadge">'+openCnt+'</span>':'')+'</button></div>';
-    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():reqsHtml();
+    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():reqsHtml();
     p.innerHTML=h;
   }
   function roleOpts(sel){return roles.map(function(r){return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>'}).join('')}
@@ -82,7 +83,8 @@
         return '<td class="c"><input type="checkbox" data-pr="'+id+'" data-ps="'+s[0]+'" data-pa="'+a[0]+'"'+(on?' checked':'')+dis+' aria-label="'+esc(s[1]+': '+a[1])+'"></td>';
       }).join('')+'</tr>';
     });
-    h+='</tbody></table><div class="accats"><b>Данные клиента, которые видит группа</b> <span class="mut">(имя, фамилия и номер дела видны всем, кому открыты «Данные клиентов»)</span>';
+    h+='</tbody></table><label class="accat acscope"><input type="checkbox" data-pr="'+id+'" data-pscope="1"'+(ro||p.scope!=='granted'?'':' checked')+dis+'> <span><b>Только клиенты с выданным доступом</b><span class="mut">Сотрудник видит и меняет во всех вкладках только тех клиентов, к которым администратор выдал доступ на время (кнопка «Доступ сотрудникам» в карточке клиента). Когда срок истёк, клиент пропадает.</span></span></label>'
+      +'<div class="accats"><b>Данные клиента, которые видит группа</b> <span class="mut">(имя, фамилия и номер дела видны всем, кому открыты «Данные клиентов»)</span>';
     ACL.CATS.forEach(function(c){
       var on=ro||!!(p.cat&&p.cat[c[0]]);
       h+='<label class="accat"><input type="checkbox" data-pr="'+id+'" data-pc="'+c[0]+'"'+(on?' checked':'')+dis+'> <span><b>'+esc(c[1])+'</b><span class="mut">'+esc(c[2])+'</span></span></label>';
@@ -95,6 +97,27 @@
     if(edits.new)h+=roleCard({id:null,name:edits.new.name,perms:edits.new.perms});
     else h+='<button class="btn" type="button" id="rAdd">+ Новая группа</button>';
     return h;
+  }
+  function left(ts){
+    var ms=new Date(ts).getTime()-Date.now();if(ms<=0)return 'истёк';
+    var m=Math.ceil(ms/60000),h=Math.floor(m/60),d=Math.floor(h/24);
+    if(d>=1)return 'ещё '+d+' дн. '+(h%24)+' ч';
+    return h>0?'ещё '+h+' ч '+(m%60)+' мин':'ещё '+m+' мин';
+  }
+  function grantsHtml(){
+    var list=grants.filter(function(g){return showOldGr||g.active});
+    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» (вкладка «Группы и права»). Новый доступ выдаётся в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+      +'<div class="acbar"><label class="chk2"><input type="checkbox" id="grOld"'+(showOldGr?' checked':'')+'> Показать и закончившиеся (за 30 дней)</label></div>';
+    if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p>';
+    h+='<div class="acwrap"><table class="actbl"><thead><tr><th>Сотрудник</th><th>Клиент</th><th>Действует до</th><th>Статус</th><th></th></tr></thead><tbody>';
+    list.forEach(function(g){
+      var st=g.active?left(g.expires_at):(g.revoked_at?'Отозван '+fmt(g.revoked_at):'Срок истёк');
+      h+='<tr class="'+(g.active?'':'acdone')+'"><td>'+esc(g.staff_name||'—')+(g.note?'<div class="mut">'+esc(g.note)+'</div>':'')+'</td>'
+        +'<td><button class="lnkb" type="button" data-gopen="'+g.case_no+'">'+esc(g.client_name||('Дело №'+g.case_no))+'</button></td>'
+        +'<td>'+fmt(g.expires_at)+'</td><td>'+esc(st)+'</td>'
+        +'<td>'+(g.active?'<button class="btn small ghost" type="button" data-grrev="'+g.id+'">Отозвать</button>':'')+'</td></tr>';
+    });
+    return h+'</tbody></table></div>';
   }
   function reqsHtml(){
     var list=reqs.filter(function(r){return showAll||r.status==='open'});
@@ -201,6 +224,16 @@
         .then(load).then(render,err).then(function(){busy=false});
       return;
     }
+    if(b.hasAttribute('data-gopen')){
+      var gc=+b.getAttribute('data-gopen'),gcl=(C.getClients()||[]).filter(function(x){return x.case_no===gc})[0];
+      if(!gcl){toast('Клиент не найден (возможно, удалён)');return}
+      C.openClient(gc,0);return;
+    }
+    if(b.hasAttribute('data-grrev')){
+      busy=true;
+      sb.rpc('grant_revoke',{p_id:+b.getAttribute('data-grrev')}).then(chk).then(function(){toast('Доступ отозван');return load()}).then(render,err).then(function(){busy=false});
+      return;
+    }
     if(b.id==='nsGen'){$('nsPass').value=genPass();return}
     if(b.id==='nsAdd'){
       var body={action:'create',name:$('nsName').value.trim(),email:$('nsEmail').value.trim(),password:$('nsPass').value,role_id:+$('nsRole').value};
@@ -243,12 +276,14 @@
   pane.addEventListener('change',function(e){
     var el=e.target;
     if(el.id==='rqAll'){showAll=el.checked;render();return}
+    if(el.id==='grOld'){showOldGr=el.checked;render();return}
     var tr=el.closest&&el.closest('tr[data-u]');
     if(tr&&el.hasAttribute('data-sf')){var sb2=tr.querySelector('[data-ssave]');if(sb2)sb2.hidden=false;return}
     var rid=el.getAttribute('data-pr');if(!rid)return;
     var ed=editRole(rid),p=ed.perms;
     var sec=el.getAttribute('data-ps'),act=el.getAttribute('data-pa'),c=el.getAttribute('data-pc');
-    if(c){p.cat=p.cat||{};p.cat[c]=el.checked}
+    if(el.hasAttribute('data-pscope')){if(el.checked)p.scope='granted';else delete p.scope}
+    else if(c){p.cat=p.cat||{};p.cat[c]=el.checked}
     else{
       p[sec]=p[sec]||{};p[sec][act]=el.checked;
       if(act!=='view'&&el.checked)p[sec].view=true;          // любое действие включает просмотр
@@ -267,6 +302,7 @@
 
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
-    reset:function(){roles=[];staff=[];reqs=[];edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
+    reset:function(){roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();

@@ -23,6 +23,7 @@
   function toast(m){if(window.CRM)CRM.toast(m)}
 
   function can(sec,act){if(!me)return false;if(me.admin)return true;var p=me.perms&&me.perms[sec];return !!(p&&p[act])}
+  function scoped(){return !!(me&&me.scoped)}
   function cat(c){if(!me)return false;if(me.admin)return true;var p=me.perms&&me.perms.cat;return !!(p&&p[c])}
 
   function load(client){
@@ -125,9 +126,9 @@
 
   window.ACL={
     SECS:SECS,ACTS:ACTS,CATS:CATS,SEC_NAME:SEC_NAME,
-    load:load,can:can,cat:cat,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
+    load:load,can:can,cat:cat,scoped:scoped,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
     me:function(){return me},isAdmin:function(){return !!(me&&me.admin)},
     request:openReq,
-    reset:function(){me=null;observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
+    reset:function(){me=null;if(window.GRANTS)GRANTS.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
   };
 })();
