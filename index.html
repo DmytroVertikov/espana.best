@@ -939,7 +939,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ccard .ctot.nbt.cl{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ccard .csec.nsec{background:var(--surface)}
 .ccard .nbt .nbi{display:flex;align-items:center;gap:3px;flex:none;font-size:13px;font-weight:600;color:var(--muted)}
-.ccard .nbt .nbi .ce{width:82px;height:26px;padding:0 6px;font-size:13.5px;min-width:0}
+.ccard .nbt .nbi .ce{width:auto;height:100%;padding:0 4px 0 8px;font-size:13.5px;min-width:0}
 .ccard .nbt>.t-get .ce{border-color:var(--ok);background:var(--surface);color:var(--ink)}
 .sl.nl{padding:0}
 @media (max-width:1300px){.ccard .nbt,.ccard .ctot.nbt{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .nbt>span:nth-child(3n+1){border-left:0}.ccard .nbt>span:nth-child(n+4){border-top:1px solid var(--line2)}}
@@ -958,6 +958,16 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 /* способ оплаты не выбран — мягкое предупреждение */
 .cards select[data-pf="method"]:has(option[value=""]:checked){background:#fff4d6;border-color:#e0a02a;color:#8a5a00}
 @media (prefers-color-scheme:dark){.cards select[data-pf="method"]:has(option[value=""]:checked){background:#3a2d12;border-color:#b98320;color:#f0c46a}}
+/* «Добавить перевод»: обычная ширина, справа под ячейками */
+.cards .sl.add.nl>.btn{width:auto;min-width:170px;justify-self:end}
+/* знак € внутри поля — во всех полях сумм (переводы, услуги, оплаты) */
+.cards .nbi,.cards .sl-s:has(>.ce),.cards .sl-s:has(>.inl),.cards .pl-s:has(>.ce),.cards .pl-s:has(>.inl){display:flex;align-items:center;gap:0;height:34px;box-sizing:border-box;padding-right:10px;background:var(--surface);border:1px solid var(--line2);border-radius:8px;transition:border-color .15s,box-shadow .15s}
+.cards .nbi:hover,.cards .sl-s:has(>.ce):hover,.cards .sl-s:has(>.inl):hover,.cards .pl-s:has(>.ce):hover,.cards .pl-s:has(>.inl):hover{border-color:var(--accent)}
+.cards .nbi:focus-within,.cards .sl-s:has(>.ce):focus-within,.cards .sl-s:has(>.inl):focus-within,.cards .pl-s:has(>.ce):focus-within,.cards .pl-s:has(>.inl):focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.cards .nbi .ce,.cards .sl-s>.ce,.cards .sl-s>.inl,.cards .pl-s>.ce,.cards .pl-s>.inl{border:0!important;background:transparent!important;box-shadow:none!important;height:100%;flex:1 1 auto;width:auto;min-width:0;padding:0 4px 0 10px}
+.cards .sl-s:has(>.ce.neg),.cards .pl-s:has(>.ce.neg){border-color:var(--crit);background:var(--crit-soft)}
+.ccard .nbt .nbi{width:108px;height:28px;flex:none}
+.ccard .nbt>.t-get .nbi{border-color:var(--ok)}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
