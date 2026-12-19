@@ -205,21 +205,19 @@
       +box('Стоимость с IVA',lnClient(a),'','Тариф + IVA 21%')
       +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €')+'</div></div>';
   }
-  // итог по клиенту: суммы по всем его переводам
-  function nbkHtml(c){
+  // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
+  function notTotHtml(c){
     var id=c.id;
-    if(!nLines(id).length)return '';
-    return '<div class="cttl nbtt">Итого по переводам клиента</div><div class="nbk">'
+    return '<div class="nbk sm">'
       +box('Тариф без IVA',notaryNet(id),'','Сумма тарифов всех переводов')
       +box('IVA 21%',notaryVat(id),'','21% от тарифа')
       +box('Платим исполнителю',notaryToExec(id),'nout','Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
       +box('Платим в AEAT (15%)',notaryRet(id),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
       +box('Стоимость с IVA',r2(notaryNet(id)+notaryVat(id)),'','Тариф + IVA 21%')
-      +box('Клиент платит нам',notaryGross(id),'nget','Сумма с IVA, которую клиент платит нам')+'</div>'
-      +'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>';
+      +box('Клиент платит нам',notaryGross(id),'nget','Сумма с IVA, которую клиент платит нам')+'</div>';
   }
-  function notTotHtml(c){
-    return '<span class="t-svc"><span>Клиент платит нам:</span><span class="tv"><b>'+money(notaryTotal(c.id))+' €</b>'+(notaryGross(c.id)?'<small>'+notaryBreak(c.id)+'</small>':'')+'</span></span>';
+  function nbNote(c){
+    return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>':'';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -310,13 +308,13 @@
   }
   function cardInner(c){
     var notary=cur==='notary',lines=svcLines(c.id,cur),nt=notaryTotal(c.id),on=isOpen(c);
-    var h='<div class="chead" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'
-      +(notary?'<span class="ctot one">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат'))+'</div>';
+    var h='<div class="chead'+(notary?' nh':'')+'" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'
+      +(notary?'<span class="ctot nbt">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат'))+'</div>';
     if(!on)return h;
     if(notary){
       return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
-        +'<div class="nbw">'+nbkHtml(c)+'</div>'
+        +nbNote(c)
         +'</div>'
         +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
@@ -448,7 +446,6 @@
     if(el&&c){
       if(cur==='services')el.classList.toggle('res',hasRes(cid));
       el.querySelector('.ctot').innerHTML=cur==='services'?totHtml(c):notTotHtml(c);
-      var nw=el.querySelector('.nbw');if(nw)nw.innerHTML=nbkHtml(c);
       if(cur==='notary')svcLines(cid,'notary').forEach(function(a){var b=el.querySelector('.nbl[data-nl="'+akey(a)+'"]');if(b)rebuildStrip(c,a,b)});
       svcLines(cid,cur).forEach(function(a){
         var k=akey(a),sp=el.querySelector('[data-ivax="'+k+'"]');if(sp)sp.textContent=ivaTxt(a);
