@@ -103,10 +103,13 @@ create or replace function public.my_access() returns jsonb language sql stable 
                             'scoped',(not r.is_admin and coalesce(r.perms->>'scope','')='granted'))
   from staff s join roles r on r.id=s.role_id where s.user_id=auth.uid() and s.active;
 $$;
-create or replace function public.my_grants() returns table(case_no integer, expires_at timestamptz)
+-- (с комментарием администратора: сотрудник видит его в карточке клиента; миграция my_grants_note)
+drop function if exists public.my_grants();
+create or replace function public.my_grants() returns table(case_no integer, expires_at timestamptz, note text)
 language sql stable security definer set search_path=public as $$
-  select g.case_no, max(g.expires_at) from client_grants g
-  where g.user_id=auth.uid() and g.revoked_at is null and g.expires_at>now() group by g.case_no
+  select distinct on (g.case_no) g.case_no, g.expires_at, g.note from client_grants g
+  where g.user_id=auth.uid() and g.revoked_at is null and g.expires_at>now()
+  order by g.case_no, g.expires_at desc, g.id desc
 $$;
 
 -- 5. Управление доступами (только администратор) --------------------------------------------------------------

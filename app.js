@@ -531,7 +531,7 @@
     if(A&&A.isAdmin()&&saved[0])tail+='<button class="btn small ghost" type="button" data-grant="1" title="Дать сотруднику доступ к этому клиенту на время">Доступ сотрудникам</button>';
     if(A&&!A.isAdmin())tail+='<button class="btn small ghost" type="button" data-reqfix="1" title="Сообщить администратору, что нужно исправить">Запрос на исправление</button>';
     if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
-    m.innerHTML='<h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
+    m.innerHTML='<div id="grBanner"></div><h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
       +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
       +(histOk?'<div class="histbox" id="histBox"></div>':'')+'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail">'+tail+'</div>';
