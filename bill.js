@@ -221,7 +221,7 @@
       +cell('t-get','Клиент<br>платит нам:',notaryGross(id),'Сумма с IVA, которую клиент платит нам');
   }
   function nbNote(c){
-    return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу — тогда поправьте «Тариф без IVA» в нужном переводе. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>':'';
+    return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>':'';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -269,7 +269,7 @@
     Array.prototype.forEach.call(box.querySelectorAll('[data-g]'),function(n){n.textContent=dm(x[n.getAttribute('data-g')])});
     var t=box.querySelector('[data-d="tarifa"]'),a=box.querySelector('[data-d="amount"]');
     if(t)t.placeholder=x.n==null?'':numStr(x.n);
-    if(a)a.placeholder=x.g==null?'сумма':numStr(x.g);
+    if(a){a.placeholder=x.g==null?'сумма':numStr(x.g);if(document.activeElement!==a)a.value=drf(cid).amount||''}
   }
   function addSvcHtml(c){
     var notary=cur==='notary',d=drf(c.id),own=!notary&&d.item==='own';
@@ -381,7 +381,7 @@
       tv=gr!=null&&tm.v===r2(gr/(1+VAT))?null:tm.v;
     }
     addLine(cid,{item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:cur==='services'&&d.vat,tarifa:tv});
-    d.item=d.name=d.qty=d.amount=d.tarifa='';d.vat=false;
+    d.item=d.name=d.qty=d.amount=d.tarifa='';d.vat=false;d.atouched=false;
     renderCard(cid);updateBar();
   }
   function delSvc(cid,k){
@@ -391,8 +391,14 @@
   function setDraft(el){
     var cid=+el.getAttribute('data-c'),k=el.getAttribute('data-d');
     drf(cid)[k]=el.type==='checkbox'?el.checked:el.value;
-    if(k==='item'){drf(cid).qty=drf(cid).amount=drf(cid).tarifa='';renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
-    if(cur==='notary'){updateAddStrip(cid);return}
+    if(k==='item'){drf(cid).qty=drf(cid).amount=drf(cid).tarifa='';drf(cid).atouched=false;renderCard(cid);var n=cardOf(cid).querySelector('[data-d="name"],[data-d="qty"],[data-d="amount"]');if(n)n.focus()}
+    if(cur==='notary'){
+      // «Клиент платит нам» подставляется из «Стоимость с IVA», пока его не правили вручную
+      var dd=drf(cid);
+      if(k==='amount')dd.atouched=el.value.trim()!=='';
+      if(k==='tarifa'&&!dd.atouched){var tt=parseMoney(dd.tarifa);dd.amount=tt.v!=null?numStr(r2(tt.v+r2(tt.v*VAT))):''}
+      updateAddStrip(cid);return;
+    }
     if(k==='qty'){
       var it=itemById(+drf(cid).item),q=parseMoney(el.value),inp=cardOf(cid).querySelector('[data-d="amount"]');
       if(it&&it.price!=null&&inp)inp.placeholder=q.v!=null?money(r2(q.v*it.price)):'сумма';
