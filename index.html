@@ -693,10 +693,6 @@ body[data-tab="svc"] .aptbl td.exl .ce.dt{width:92px}
 body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmsel{width:auto}
-.cmchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;flex:none}
-.cmchip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;white-space:nowrap;font-size:13.5px}
-.cmchip span{font-size:12px;color:var(--muted)}
-.cmchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .cmtbl td.cmco{width:136px;min-width:136px;max-width:136px}
 .cmtbl .ce.dt{width:100px}
 .cmtbl th,.cmtbl td{padding-left:6px;padding-right:6px}
@@ -720,7 +716,7 @@ button.cmunit{cursor:pointer}
 /* Вкладка «Комиссии посредникам» (остальное оформление общее с «Комиссиями») */
 body[data-tab="med"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="med"] .left,body[data-tab="med"] .mnav{display:none}
-.cmchip span.debt{color:var(--crit)}
+.aptbl th .hflt{width:100%;min-width:90px;margin-top:4px;padding:3px 6px;font-size:12.5px;font-weight:400}
 .aptbl .mdmd select{min-width:185px}
 .aptbl td.mdph{white-space:nowrap}
 .aptbl .mdpc input{min-width:44px}
@@ -1152,8 +1148,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="bill.js?v=cards12"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
-<script src="commissions.js?v=rates1"></script>
-<script src="mediators.js?v=meds1"></script>
+<script src="commissions.js?v=flt1"></script>
+<script src="mediators.js?v=flt1"></script>
 <script src="access.js?v=acl2"></script>
 </body>
 </html>

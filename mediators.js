@@ -92,12 +92,6 @@
   function renderSummary(){
     var t=totals(rows.filter(function(r){return matches(r)}));
     $('mdSum').innerHTML='Комиссии: <b>'+money(t.due)+' €</b> · выплачено: <b>'+money(t.paid)+' €</b> · мы должны: <b class="crit">'+money(t.debt)+' €</b>';
-    var base=rows.filter(function(r){return matches(r,true)});
-    $('mdChips').innerHTML=meds.map(function(m){
-      var l=base.filter(function(r){return r.mediator_id===m.id}),x=totals(l);
-      return '<button type="button" class="cmchip" data-chip="'+m.id+'" aria-pressed="'+(flt.med===String(m.id))+'"><b>'+esc(m.name)+'</b>'
-        +'<span>выплат: '+l.length+' · '+money(x.due)+' €</span><span class="'+(x.debt?'debt':'')+'">'+(x.debt?'должны '+money(x.debt)+' €':'долга нет')+'</span></button>';
-    }).join('');
   }
   function inp(r,f,val,cls,extra){return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>'}
   // несколько телефонов лежат в одной колонке через запятую; в таблице каждый на своей строке
@@ -129,12 +123,17 @@
     ];
     return '<tr class="row" data-k="'+key(r)+'">'+cells.map(function(c){return '<td class="'+c[0]+'">'+c[1]+'</td>'}).join('')+'</tr>';
   }
+  // фильтры стоят прямо в шапке таблицы, под названием колонки
+  function headCell(i,h){
+    var sel='';
+    if(i===0)sel='<select class="inl cmsel hflt" data-flt="med" aria-label="Фильтр: посредник"><option value="">Все</option>'+meds.map(function(m){return '<option value="'+m.id+'"'+(flt.med===String(m.id)?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
+    else if(i===10)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
+    return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
+  }
   function render(){
     var list=rows.filter(function(r){return matches(r)});
-    $('mdMed').innerHTML='<option value="">Все посредники</option>'+meds.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>'}).join('');
-    $('mdMed').value=flt.med;
     var wrap=$('mdTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
-    $('mdTbl').innerHTML='<thead><tr>'+HEAD.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'
+    $('mdTbl').innerHTML='<thead><tr>'+HEAD.map(function(h,i){return headCell(i,h)}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Выплат пока нет.')+'</td></tr>')+'</tbody>';
     wrap.scrollTop=st;wrap.scrollLeft=sl;
     renderSummary();updateBar();
@@ -202,18 +201,13 @@
     $('medPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="mdNew">+ Новая выплата</button>'
       +'<input class="inl apq" type="search" id="mdQ" placeholder="Посредник, № клиента, клиент" autocomplete="off">'
-      +'<select class="inl cmsel" id="mdMed" aria-label="Посредник"></select>'
-      +'<select class="inl cmsel" id="mdStatus" aria-label="Статус"><option value="">Любой статус</option><option value="debt">Есть долг</option><option value="paid">Выплачено</option></select>'
       +'<button type="button" class="btn small ghost" id="mdListBtn" title="Имена и телефоны посредников правятся в Справочнике">Посредники — в Справочнике</button>'
       +'<span class="apsum" id="mdSum"></span></div>'
-      +'<div class="cmchips" id="mdChips"></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="mdTbl"></table></div>'
       +'<div class="savebar" id="mdBar" role="region" aria-label="Сохранение выплат посредникам" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="mdCancel">Отмена</button><button class="btn" type="button" id="mdSave">Сохранить</button></div>';
     $('mdNew').addEventListener('click',addRow);
     $('mdQ').addEventListener('input',function(){flt.q=this.value;render()});
-    $('mdMed').addEventListener('change',function(){flt.med=this.value;render()});
-    $('mdStatus').addEventListener('change',function(){flt.status=this.value;render()});
     $('mdListBtn').addEventListener('click',function(){
       if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
       if(window.DICT)DICT.goMeds();
@@ -226,15 +220,14 @@
     p.addEventListener('input',function(e){
       if(e.target.getAttribute('data-f')==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
-    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-f'))change(e.target)});
+    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-flt')){flt[e.target.getAttribute('data-flt')]=e.target.value;render()}else if(e.target.hasAttribute('data-f'))change(e.target)});
     p.addEventListener('keydown',function(e){
       if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
       e.preventDefault();e.target.blur();
     });
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
-      if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.med=flt.med===id?'':id;render()}
-      else if(b.hasAttribute('data-del')){
+      if(b.hasAttribute('data-del')){
         var k=b.getAttribute('data-del');
         if(row(k).id!=null&&!window.confirm('Удалить строку? Она исчезнет из базы после сохранения.'))return;
         rows=rows.filter(function(r){return key(r)!==k});render();
@@ -248,7 +241,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.MED={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',status:''};['mdTbl','mdChips','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdStatus').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
+    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',status:''};['mdTbl','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
     isDirty:isDirty
   };
 })();

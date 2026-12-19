@@ -21,7 +21,7 @@
   GROUPS.forEach(function(g){g.p.forEach(function(p){PROD[p[0]]={g:g.k,l:g.k==='el'?g.l:g.l+': '+p[1].toLowerCase()}})});
 
   var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
-  var flt={q:'',company:'',group:'',status:''};
+  var flt={q:'',company:'',product:'',status:''};
 
   /* ---------- вычисления ---------- */
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
@@ -103,7 +103,7 @@
   function matches(r,skipCompany){
     if(r.id==null)return true; // новая строка не должна прятаться фильтром
     if(!skipCompany&&flt.company&&String(r.company_id)!==flt.company)return false;
-    if(flt.group&&(!PROD[r.product]||PROD[r.product].g!==flt.group))return false;
+    if(flt.product&&r.product!==flt.product)return false;
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
@@ -115,13 +115,6 @@
     var list=rows.filter(function(r){return matches(r)});
     function by(s){return total(list.filter(function(r){return status(r)===s}))}
     $('cmSum').innerHTML='Наша комиссия: <b>'+money(total(list))+' €</b> · оплачено: <b>'+money(by('paid'))+' €</b> · ждём оплату: <b>'+money(by('wait'))+' €</b> · счёт не выставлен: <b class="crit">'+money(by('new'))+' €</b>';
-    var base=rows.filter(function(r){return matches(r,true)});
-    $('cmChips').innerHTML=byName().map(function(c){
-      var l=base.filter(function(r){return r.company_id===c.id});
-      var rt=ratesOf(c.id).map(function(p){var x=rateOf(c.id,p);return x.rate_type==='fix'?money(x.rate)+' € фикс.':money(x.rate)+' %'});
-      return '<button type="button" class="cmchip" data-chip="'+c.id+'" aria-pressed="'+(flt.company===String(c.id))+'">'
-        +'<b>'+esc(compLabel(c))+'</b><span>'+esc(rt.join(' / ')||'ставка не задана')+'</span><span>сделок: '+l.length+' · '+money(total(l))+' €</span></button>';
-    }).join('');
   }
   function inp(r,f,val,cls,extra){
     return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>';
@@ -171,19 +164,25 @@
     ];
     return '<tr class="row" data-k="'+key(r)+'">'+cells.map(function(c){return '<td class="'+c[0]+'">'+c[1]+'</td>'}).join('')+'</tr>';
   }
-  function renderCompanyFilter(){
-    $('cmCompany').innerHTML='<option value="">Все компании</option>'+byName().map(function(c){return '<option value="'+c.id+'">'+esc(compLabel(c))+'</option>'}).join('');
-    $('cmCompany').value=flt.company;
+  // фильтры стоят прямо в шапке таблицы, под названием колонки
+  function fSel(f,all,opts){
+    return '<select class="inl cmsel hflt" data-flt="'+f+'" aria-label="Фильтр: '+esc(all)+'"><option value="">'+esc(all)+'</option>'+opts+'</select>';
+  }
+  function headCell(i,h){
+    var sel='';
+    if(i===1)sel=fSel('company','Все',byName().map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join(''));
+    else if(i===3)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
+    else if(i===13)sel=fSel('status','Любой',Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(flt.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join(''));
+    return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
   function renderTable(){
     var list=rows.filter(function(r){return matches(r)});
     var wrap=$('cmTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
-    $('cmTbl').innerHTML='<thead><tr>'+HEAD.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'
+    $('cmTbl').innerHTML='<thead><tr>'+HEAD.map(function(h,i){return headCell(i,h)}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Комиссий пока нет.')+'</td></tr>')+'</tbody>';
     wrap.scrollTop=st;wrap.scrollLeft=sl;
   }
   function render(){
-    renderCompanyFilter();
     renderTable();renderSummary();updateBar();
   }
   // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
@@ -264,20 +263,13 @@
     $('comPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="cmNew">+ Новая комиссия</button>'
       +'<input class="inl apq" type="search" id="cmQ" placeholder="Компания, клиент, фактура" autocomplete="off">'
-      +'<select class="inl cmsel" id="cmCompany" aria-label="Компания"></select>'
-      +'<select class="inl cmsel" id="cmGroup" aria-label="Вид услуги"><option value="">Все услуги</option>'+GROUPS.map(function(g){return '<option value="'+g.k+'">'+g.l+'</option>'}).join('')+'</select>'
-      +'<select class="inl cmsel" id="cmStatus" aria-label="Статус"><option value="">Любой статус</option>'+Object.keys(ST).map(function(k){return '<option value="'+k+'">'+ST[k][0]+'</option>'}).join('')+'</select>'
       +'<button type="button" class="btn small ghost" id="cmRatesBtn" title="Компании, услуги и проценты правятся в Справочнике">Ставки — в Справочнике</button>'
       +'<span class="apsum" id="cmSum"></span></div>'
-      +'<div class="cmchips" id="cmChips"></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'
       +'<div class="savebar" id="cmBar" role="region" aria-label="Сохранение комиссий" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
     $('cmNew').addEventListener('click',addRow);
     $('cmQ').addEventListener('input',function(){flt.q=this.value;render()});
-    [['cmCompany','company'],['cmGroup','group'],['cmStatus','status']].forEach(function(p){
-      $(p[0]).addEventListener('change',function(){flt[p[1]]=this.value;render()});
-    });
     $('cmRatesBtn').addEventListener('click',function(){
       if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
       if(window.DICT)DICT.goRates();
@@ -292,13 +284,13 @@
       if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
     p.addEventListener('change',function(e){
-      if(e.target.hasAttribute('data-f'))change(e.target);
+      if(e.target.hasAttribute('data-flt')){flt[e.target.getAttribute('data-flt')]=e.target.value;render()}
+      else if(e.target.hasAttribute('data-f'))change(e.target);
     });
     p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
-      if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.company=flt.company===id?'':id;render()}
-      else if(b.hasAttribute('data-unit')){
+      if(b.hasAttribute('data-unit')){
         var r=row(b.getAttribute('data-unit'));
         r.rate_type=r.rate_type==='fix'?'pct':'fix';r.rate=null;
         refresh(r);
@@ -316,7 +308,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',group:'',status:''};$('cmTbl').innerHTML='';$('cmChips').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmGroup').value='';$('cmStatus').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
+    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
     GROUPS:GROUPS,PROD:PROD,
     _t:{commission:commission,status:status}
