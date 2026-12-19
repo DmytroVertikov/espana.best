@@ -21,7 +21,7 @@
   GROUPS.forEach(function(g){g.p.forEach(function(p){PROD[p[0]]={g:g.k,l:g.k==='el'?g.l:g.l+': '+p[1].toLowerCase()}})});
 
   var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
-  var flt={q:'',company:'',product:'',status:''};
+  var flt={q:'',company:'',product:'',client:'',status:''};
 
   /* ---------- вычисления ---------- */
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
@@ -104,6 +104,7 @@
     if(r.id==null)return true; // новая строка не должна прятаться фильтром
     if(!skipCompany&&flt.company&&String(r.company_id)!==flt.company)return false;
     if(flt.product&&r.product!==flt.product)return false;
+    if(flt.client&&(r.client_name||'')!==flt.client)return false;
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
@@ -168,10 +169,15 @@
   function fSel(f,all,opts){
     return '<select class="inl cmsel hflt" data-flt="'+f+'" aria-label="Фильтр: '+esc(all)+'"><option value="">'+esc(all)+'</option>'+opts+'</select>';
   }
+  function clientOpts(sel){
+    var seen={};rows.forEach(function(r){if(r.client_name)seen[r.client_name]=1});
+    return Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+  }
   function headCell(i,h){
     var sel='';
     if(i===1)sel=fSel('company','Все',byName().map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join(''));
     else if(i===3)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
+    else if(i===6)sel=fSel('client','Все',clientOpts(flt.client));
     else if(i===13)sel=fSel('status','Любой',Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(flt.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join(''));
     return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
@@ -308,7 +314,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
+    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',client:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
     GROUPS:GROUPS,PROD:PROD,
     _t:{commission:commission,status:status}

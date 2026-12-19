@@ -8,7 +8,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var rows=[],meds=[],clients=[],orig=null,seq=0,saving=false;
-  var flt={q:'',med:'',status:''};
+  var flt={q:'',med:'',client:'',status:''};
   var NUM={base:1,pct:1,amount:1,paid:1};
   var COLS=['mediator_id','case_no','member_no','client_name','base','pct','amount','paid','paid_on','comment','note'];
 
@@ -78,6 +78,7 @@
   function matches(r,skipMed){
     if(r.id==null)return true;
     if(!skipMed&&flt.med&&String(r.mediator_id)!==flt.med)return false;
+    if(flt.client&&(r.client_name||'')!==flt.client)return false;
     if(flt.status==='debt'&&debt(r)<=0)return false;
     if(flt.status==='paid'&&status(r)!=='paid')return false;
     var q=flt.q.trim().toUpperCase();
@@ -124,9 +125,14 @@
     return '<tr class="row" data-k="'+key(r)+'">'+cells.map(function(c){return '<td class="'+c[0]+'">'+c[1]+'</td>'}).join('')+'</tr>';
   }
   // фильтры стоят прямо в шапке таблицы, под названием колонки
+  function clientOpts(sel){
+    var seen={};rows.forEach(function(r){if(r.client_name)seen[r.client_name]=1});
+    return Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+  }
   function headCell(i,h){
     var sel='';
     if(i===0)sel='<select class="inl cmsel hflt" data-flt="med" aria-label="Фильтр: посредник"><option value="">Все</option>'+meds.map(function(m){return '<option value="'+m.id+'"'+(flt.med===String(m.id)?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
+    else if(i===3)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
     else if(i===10)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
     return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
@@ -241,7 +247,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.MED={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',status:''};['mdTbl','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
+    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',client:'',status:''};['mdTbl','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
     isDirty:isDirty
   };
 })();
