@@ -160,7 +160,7 @@ grant execute on function public.scoped(), public.can_case(integer), public.can_
   public.my_grants(), public.grant_clients(uuid,integer[],timestamptz,text), public.grant_revoke(bigint), public.grants_list(integer)
   to authenticated;
 
--- 6. Полное удаление сотрудника (миграция staff_delete_fks, Edge Function staff-admin, action "delete") --------------
+-- 6. Связи с auth.users без блокировки (миграция staff_delete_fks; удаление сотрудника из CRM убрано, остаётся для ручной очистки)
 -- Запросы администратору и записи о том, кто выдал или отозвал доступ, остаются, автор становится пустым.
 alter table public.change_requests alter column created_by drop not null;
 alter table public.change_requests drop constraint change_requests_created_by_fkey,

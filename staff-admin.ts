@@ -1,4 +1,4 @@
-// Edge Function «staff-admin»: администратор CRM создаёт вход сотрудника, меняет ему пароль и удаляет сотрудника полностью.
+// Edge Function «staff-admin»: администратор CRM создаёт вход сотрудника, меняет ему пароль и e-mail для входа.
 // Вызывается из вкладки «Доступ» (access.js) с токеном вошедшего пользователя; всё остальное
 // (группы, права, отключение) делается функциями базы role_save / staff_update.
 // Деплой: supabase functions deploy staff-admin  (проверка JWT включена)
@@ -56,14 +56,18 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }
-    if (b.action === "delete") {
-      const uid = String(b.user_id || "");
-      if (uid === me.user.id) return json({ error: "Нельзя удалить самого себя" }, 400);
-      const { data: t } = await admin.from("staff").select("user_id").eq("user_id", uid).maybeSingle();
+    if (b.action === "email") {
+      const email = String(b.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: "Неверный e-mail" }, 400);
+      const { data: t } = await admin.from("staff").select("user_id").eq("user_id", String(b.user_id || "")).maybeSingle();
       if (!t) return json({ error: "Сотрудник не найден" }, 404);
-      // удаляется вход целиком; строка staff и выданные ему доступы удаляются каскадом, его запросы и записи в истории остаются
-      const { error } = await admin.auth.admin.deleteUser(uid);
-      if (error) return json({ error: error.message }, 400);
+      const { error } = await admin.auth.admin.updateUserById(t.user_id, { email, email_confirm: true });
+      if (error) {
+        const dup = /already|registered|exists|duplicate/i.test(error.message);
+        return json({ error: dup ? "Пользователь с таким e-mail уже есть" : error.message }, 400);
+      }
+      const { error: e2 } = await admin.from("staff").update({ email }).eq("user_id", t.user_id);
+      if (e2) return json({ error: e2.message }, 400);
       return json({ ok: true });
     }
     return json({ error: "Неизвестное действие" }, 400);

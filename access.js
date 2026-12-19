@@ -6,7 +6,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var myId=null,seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
+  var seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
   var KIND={delete:'Удалить',fix:'Исправить'},STATUS={open:'Ждёт',done:'Выполнено',rejected:'Отклонено'};
 
   function chk(r){if(r.error)throw r.error;return r.data}
@@ -16,7 +16,6 @@
   function load(){
     var jobs=[sb.rpc('requests_list').then(chk)];
     if(admin())jobs.push(sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk));
-    if(admin()&&!myId)jobs.push(sb.auth.getSession().then(function(r){myId=r.data&&r.data.session?r.data.session.user.id:null;return null}));
     return Promise.all(jobs).then(function(rs){
       reqs=rs[0]||[];
       if(admin()){roles=rs[1]||[];staff=rs[2]||[];grants=rs[3]||[]}
@@ -55,13 +54,12 @@
       var x=(ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]);return x||a.i-b.i;
     }).map(function(o){return o.s}).forEach(function(s){
       h+='<tr data-u="'+s.user_id+'"><td><input class="inl" data-sf="name" value="'+esc(s.name||'')+'" placeholder="Имя" aria-label="Имя"></td>'
-        +'<td>'+esc(s.email||'')+'</td>'
+        +'<td><input class="inl" type="email" data-sf="email" value="'+esc(s.email||'')+'" placeholder="name@example.com" autocomplete="off" aria-label="E-mail для входа"></td>'
         +'<td><select class="inl" data-sf="role_id" aria-label="Группа">'+roleOpts(s.role_id)+'</select></td>'
         +'<td class="c"><input type="checkbox" data-sf="active"'+(s.active?' checked':'')+' aria-label="Вход разрешён"></td>'
         +'<td class="mut">'+(s.last_sign_in?fmt(s.last_sign_in):'ещё не входил')+'</td>'
         +'<td><div class="acts"><button class="btn small" type="button" data-ssave="'+s.user_id+'" hidden>Сохранить</button>'
-        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button>'
-        +(s.user_id===myId?'':'<button class="btn small danger" type="button" data-sdel="'+s.user_id+'">Удалить</button>')+'</div></td></tr>';
+        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button></div></td></tr>';
     });
     h+='</tbody></table></div>';
     h+='<h3 class="ach">Новый сотрудник</h3><div class="acnew">'
@@ -70,7 +68,7 @@
       +'<label>Пароль<span class="acpw"><input class="inl" id="nsPass" type="text" autocomplete="new-password" placeholder="не короче 8 символов"><button class="btn small ghost" type="button" id="nsGen">Придумать</button></span></label>'
       +'<label>Группа<select class="inl" id="nsRole">'+roleOpts(roles.filter(function(r){return !r.is_admin})[0]&&roles.filter(function(r){return !r.is_admin})[0].id)+'</select></label>'
       +'<button class="btn" type="button" id="nsAdd">Создать вход</button></div>'
-      +'<p class="hint">Пароль передайте сотруднику лично. Отключённый сотрудник («Вход разрешён» снят) не видит в CRM ничего. Себя администратор отключить или перевести в другую группу не может.'+(me&&me.name?'':'')+'</p>';
+      +'<p class="hint">Пароль передайте сотруднику лично. E-mail для входа можно изменить прямо в таблице (потом «Сохранить»): сотрудник входит с новым адресом и прежним паролем. Отключённый сотрудник («Вход разрешён» снят) не видит в CRM ничего. Себя администратор отключить или перевести в другую группу не может.'+(me&&me.name?'':'')+'</p>';
     return h;
   }
   function permsOf(r){var e=edits[r.id];return e?e.perms:(r.perms||{})}
@@ -251,16 +249,13 @@
     }
     if(b.hasAttribute('data-ssave')){
       var u=b.getAttribute('data-ssave'),tr=b.closest('tr');
+      var em=tr.querySelector('[data-sf="email"]').value.trim().toLowerCase(),cur=staff.filter(function(x){return x.user_id===u})[0];
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){toast('Неверный e-mail');return}
+      var mailChanged=!!cur&&em!==String(cur.email||'').toLowerCase();
       busy=true;
-      sb.rpc('staff_update',{p_user:u,p_role:+tr.querySelector('[data-sf="role_id"]').value,p_name:tr.querySelector('[data-sf="name"]').value,p_active:tr.querySelector('[data-sf="active"]').checked}).then(chk)
-        .then(function(){toast('Сохранено');return load()}).then(render,function(e){err(e);return load().then(render)}).then(function(){busy=false});
-      return;
-    }
-    if(b.hasAttribute('data-sdel')){
-      var du=b.getAttribute('data-sdel'),ds=staff.filter(function(x){return x.user_id===du})[0];if(!ds)return;
-      if(!window.confirm('Удалить сотрудника «'+(ds.name||ds.email)+'» полностью?\n\nВход будет удалён без восстановления, выданные ему доступы пропадут. Его запросы администратору останутся в списке.\n\nЕсли нужно только закрыть вход на время, снимите галочку «Вход разрешён».'))return;
-      busy=true;b.disabled=true;
-      callFn({action:'delete',user_id:du}).then(function(){toast('Сотрудник удалён');return load()}).then(render,function(e){err(e);b.disabled=false}).then(function(){busy=false});
+      (mailChanged?callFn({action:'email',user_id:u,email:em}):Promise.resolve())
+        .then(function(){return sb.rpc('staff_update',{p_user:u,p_role:+tr.querySelector('[data-sf="role_id"]').value,p_name:tr.querySelector('[data-sf="name"]').value,p_active:tr.querySelector('[data-sf="active"]').checked}).then(chk)})
+        .then(function(){toast(mailChanged?'Сохранено. Вход теперь по e-mail '+em:'Сохранено');return load()}).then(render,function(e){err(e);return load().then(render)}).then(function(){busy=false});
       return;
     }
     if(b.hasAttribute('data-spass')){
@@ -316,6 +311,6 @@
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){myId=null;roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    reset:function(){roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();
