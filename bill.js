@@ -325,7 +325,7 @@
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
     }
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
-    if(nt)h+='<div class="sl"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro"><span class="rov">'+money(nt)+'</span> €</span></div>';
+    if(nt)h+='<div class="sl ref"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro"><span class="rov">'+money(nt)+'</span> €</span></div>';
     if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
     return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат <span class="refhint">Возврат клиенту указывайте со знаком минус, например -50</span></div>'+payHtml(c)+'</div>';
   }

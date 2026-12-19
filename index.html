@@ -778,7 +778,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ccard .ctot{align-self:stretch;display:grid;grid-template-columns:minmax(0,.8fr) repeat(3,minmax(0,1fr));font-variant-numeric:tabular-nums}
 .ccard .ctot>span{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-left:1px solid var(--line2);min-width:0}
 .ccard .ctot>.t-iva{justify-content:flex-end;color:var(--muted);font-size:12px;border-left:0}
-.ccard .csec:not(.pays){background:var(--bg)}
+.ccard .csec:not(.pays){background:var(--surface)}
 .ccard .ctot>.t-svc b{background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:2px 8px}
 .ccard .ctot>.t-paid b{background:var(--ok-soft);border:1px solid var(--ok);border-radius:6px;padding:2px 8px;color:var(--ok)}
 .ccard .ctot>.paidok{justify-content:flex-start}
@@ -842,7 +842,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .sl.add,.cards .pl.add{margin-top:10px;padding:10px;border:1.5px dashed var(--line2);border-radius:10px;background:var(--surface)}
 .cards .sl.add:focus-within,.cards .pl.add:focus-within{border-style:solid;border-color:var(--accent)}
 .cards .add .btn{height:34px;padding:0 16px;font-size:13.5px;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.cards .pl.add .btn{background:var(--ok);color:#fff}
+.cards .pl.add .btn{background:transparent;color:var(--ok);border:1.5px solid var(--ok);box-shadow:none}
+.cards .pl.add .btn:hover{background:var(--ok-soft)}
 /* заголовки колонок в истории оплат */
 .pl.ph{border-bottom:0;padding:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);opacity:.8}
 .pl.ph>span{padding-left:10px}.pl.ph>span.r{text-align:right;padding-right:26px}
@@ -866,7 +867,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .sl-s.ro .rov{flex:1;text-align:right;padding:0 11px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
 .cards .ntbtn{display:inline-flex;align-items:center;height:34px;box-sizing:border-box}
 /* итоги в шапке: узкие поля одной ширины, суммы выровнены по правому краю, разбивка IVA под суммой услуг */
-.ccard .chead{grid-template-columns:14px 52px minmax(120px,1fr) minmax(0,840px) 112px}
+.ccard .chead{grid-template-columns:14px 52px minmax(120px,1fr) minmax(0,840px) 138px}
 .ccard .ctot>span{flex-wrap:nowrap;white-space:nowrap}
 .ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ccard .ctot>.t-svc{border-left:0}
@@ -943,6 +944,18 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (max-width:1300px){.ccard .nbt,.ccard .ctot.nbt{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .nbt>span:nth-child(3n+1){border-left:0}.ccard .nbt>span:nth-child(n+4){border-top:1px solid var(--line2)}}
 @media (max-width:1100px){.ccard .chead.nh{grid-template-columns:14px 52px minmax(0,1fr)}.ccard .ctot.nbt{grid-column:1/-1}}
 @media (max-width:760px){.ccard .chead.nh{display:flex}.ccard .ctot.nbt{width:100%;grid-template-columns:minmax(0,1fr)}.ccard .ctot.nbt>span{border-left:0;border-top:0}.ccard .nbl .nbt{grid-template-columns:repeat(2,minmax(0,1fr))}.ccard .nbl .nbt>span{border-left:0}}
+/* вкладка «Услуги» */
+/* «Нотариальные переводы» — справочная строка, не похожа на редактируемую услугу */
+.cards .sl.ref{border-bottom:0;opacity:.8}
+.cards .sl.ref .sl-n,.cards .sl.ref .sl-n a{font-style:italic;font-size:14px;color:var(--muted)}
+.cards .sl.ref .sl-s.ro .rov{font-style:italic;font-weight:500;color:var(--muted);font-size:14px}
+/* чекбокс «Получен результат»: крупнее и жирнее, кликабельна вся зона */
+.ccard .chead>.resck{gap:8px;font-size:13px;font-weight:600;color:var(--ink);padding:0 12px 0 14px}
+.ccard .resck input{width:20px;height:20px}
+.ccard .chead>.resck:hover{background:rgba(0,0,0,.04)}
+/* способ оплаты не выбран — мягкое предупреждение */
+.cards select[data-pf="method"]:has(option[value=""]:checked){background:#fff4d6;border-color:#e0a02a;color:#8a5a00}
+@media (prefers-color-scheme:dark){.cards select[data-pf="method"]:has(option[value=""]:checked){background:#3a2d12;border-color:#b98320;color:#f0c46a}}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
