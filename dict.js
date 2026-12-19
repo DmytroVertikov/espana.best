@@ -67,33 +67,41 @@
     for(var k=0;k<all.length;k++)if(!used[all[k]])return all[k];
     return null;
   }
+  function compLabel(c){return c.name||'Без названия (№'+c.number+')'}
   function ratesHtml(){
     var ro=editC?'':' disabled',I=prodInfo();
     var h='<div class="dtools">'+(editC?'<button class="btn small" type="button" data-act="addC">+ Новая компания</button>':'')+'</div>'
-      +'<p class="dnote">Ставка подставляется в новую строку во вкладке «Комиссии», когда выбраны компания и услуга. Старые строки не пересчитываются. Процент считается от суммы договора, «€ фикс.» — фиксированная сумма комиссии (значок рядом со ставкой переключает вид). Услуга у компании выбирается один раз.</p>'
+      +'<p class="dnote">Ставка подставляется в новую строку во вкладке «Комиссии», когда выбраны компания и услуга. Старые строки не пересчитываются. Процент считается от суммы договора, «€ фикс.» — фиксированная сумма комиссии (значок рядом со ставкой переключает вид). Название компании меняется в блоке «Компании» и сразу обновляется во всех услугах.</p>'
       +(editC||!canComm?'':'<p class="dnote">Менять ставки может администратор с правом изменения раздела «Комиссии».</p>');
-    if(!dC.length)return h+'<div class="dempty">Компаний пока нет.</div>';
-    h+='<div class="drow dhead rt"><span>№</span><span>Название</span><span>Услуга</span><span>Ставка</span><span></span></div>';
+    h+='<h4 class="dgh">Компании</h4>';
+    if(!dC.length)h+='<div class="dempty">Компаний пока нет.</div>';
     dC.forEach(function(c,i){
-      h+='<div class="cgrp">';
-      var list=c.rates.length?c.rates:[null];
-      list.forEach(function(x,k){
-        h+='<div class="drow rt" data-i="'+i+'"><span class="du">'+(k?'':esc(c.number))+'</span>'
-          +(k?'<span></span>':'<input class="inl" data-f="cname" data-i="'+i+'" value="'+esc(c.name)+'" placeholder="Название компании" aria-label="Название компании '+esc(c.number)+'" autocomplete="off"'+ro+'>');
-        if(!x){h+='<span class="du">ставок пока нет</span><span></span><span></span></div>';return}
-        var fix=x.type==='fix',used={};
-        c.rates.forEach(function(y){if(y!==x)used[y.product]=1});
-        h+='<select class="inl" data-f="cprod" data-i="'+i+'" data-k="'+k+'" aria-label="Услуга"'+ro+'><option value="">Выберите услугу</option>'
-          +I.GROUPS.map(function(g){return '<optgroup label="'+esc(g.l)+'">'+g.p.map(function(p){
-            return '<option value="'+p[0]+'"'+(x.product===p[0]?' selected':'')+(used[p[0]]?' disabled':'')+'>'+esc(I.PROD[p[0]].l)+'</option>';
-          }).join('')+'</optgroup>'}).join('')+'</select>'
-          +'<span class="cmrate'+(fix?' fix':'')+'"><input class="inl rt" type="text" inputmode="decimal" data-f="crate" data-i="'+i+'" data-k="'+k+'" value="'+esc(x.rate)+'" aria-label="Ставка" placeholder="0"'+ro+'>'
-          +(editC?'<button type="button" class="cmunit" data-cunit="'+i+':'+k+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button>':'<span class="cmunit">'+(fix?'€ фикс.':'%')+'</span>')+'</span>'
-          +'<button type="button" class="ib del" data-cdel="'+i+':'+k+'" aria-label="Удалить ставку"'+ro+'>×</button></div>';
-      });
-      if(editC)h+='<div class="drow rt"><span></span><span></span><button type="button" class="btn small ghost cadd" data-cadd="'+i+'"'+(firstFree(c)?'':' disabled')+'>+ Услуга</button></div>';
-      h+='</div>';
+      h+='<div class="drow cn"><span class="du">'+esc(c.number)+'</span><input class="inl" data-f="cname" data-i="'+i+'" value="'+esc(c.name)+'" placeholder="Название компании" aria-label="Название компании '+esc(c.number)+'" autocomplete="off"'+ro+'></div>';
     });
+    h+='<h4 class="dgh">Ставки по услугам</h4><div class="drow dhead rt"><span>Название</span><span>Услуга</span><span>Ставка</span><span></span></div>';
+    I.GROUPS.forEach(function(g){g.p.forEach(function(pr){
+      var prod=pr[0],rows=[];
+      dC.forEach(function(c,i){c.rates.forEach(function(x,k){if(x.product===prod)rows.push({c:c,i:i,x:x,k:k})})});
+      h+='<div class="cgrp"><div class="cgt">'+esc(I.PROD[prod].l)+'</div>';
+      rows.forEach(function(r){
+        var fix=r.x.type==='fix';
+        h+='<div class="drow rt"><select class="inl" data-f="rcomp" data-i="'+r.i+'" data-k="'+r.k+'" aria-label="Компания"'+ro+'>'
+          +dC.map(function(c,j){
+            var busyC=j!==r.i&&c.rates.some(function(y){return y.product===prod});
+            return '<option value="'+j+'"'+(j===r.i?' selected':'')+(busyC?' disabled':'')+'>'+esc(compLabel(c))+'</option>';
+          }).join('')+'</select>'
+          +'<span class="du">'+esc(I.PROD[prod].l)+'</span>'
+          +'<span class="cmrate'+(fix?' fix':'')+'"><input class="inl rt" type="text" inputmode="decimal" data-f="crate" data-i="'+r.i+'" data-k="'+r.k+'" value="'+esc(r.x.rate)+'" aria-label="Ставка" placeholder="0"'+ro+'>'
+          +(editC?'<button type="button" class="cmunit" data-cunit="'+r.i+':'+r.k+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button>':'<span class="cmunit">'+(fix?'€ фикс.':'%')+'</span>')+'</span>'
+          +'<button type="button" class="ib del" data-cdel="'+r.i+':'+r.k+'" aria-label="Удалить ставку"'+ro+'>×</button></div>';
+      });
+      if(!rows.length)h+='<div class="drow rt"><span class="du">ставок пока нет</span></div>';
+      if(editC){
+        var free=dC.some(function(c){return !c.rates.some(function(y){return y.product===prod})});
+        h+='<div class="drow rt"><button type="button" class="btn small ghost cadd" data-padd="'+prod+'"'+(free?'':' disabled')+'>+ Компания</button></div>';
+      }
+      h+='</div>';
+    })});
     return h;
   }
   function dirtyR(){return !!dR&&JSON.stringify(dR)!==baseR}
@@ -228,10 +236,12 @@
       dC.push({id:null,number:nn,name:'',rates:[]});rerender();
       var cn=document.querySelectorAll('#dictBody [data-f="cname"]');if(cn.length)cn[cn.length-1].focus();return;
     }
-    if(t.hasAttribute('data-cadd')&&editC){
-      var ci=+t.getAttribute('data-cadd'),fp=firstFree(dC[ci]);if(!fp)return;
-      dC[ci].rates.push({product:fp,type:fp==='electricity'?'fix':'pct',rate:''});rerender();
-      var rf=document.querySelector('#dictBody [data-f="crate"][data-i="'+ci+'"][data-k="'+(dC[ci].rates.length-1)+'"]');if(rf)rf.focus();return;
+    if(t.hasAttribute('data-padd')&&editC){
+      var pp=t.getAttribute('data-padd'),pi=-1;
+      dC.forEach(function(c,j){if(pi<0&&!c.rates.some(function(y){return y.product===pp}))pi=j});
+      if(pi<0)return;
+      dC[pi].rates.push({product:pp,type:pp==='electricity'?'fix':'pct',rate:''});rerender();
+      var rf=document.querySelector('#dictBody [data-f="crate"][data-i="'+pi+'"][data-k="'+(dC[pi].rates.length-1)+'"]');if(rf)rf.focus();return;
     }
     if(t.hasAttribute('data-cunit')&&editC){
       var cu=t.getAttribute('data-cunit').split(':').map(Number),cx=dC[cu[0]].rates[cu[1]];
@@ -295,9 +305,9 @@
   $('dictBody').addEventListener('change',function(e){
     var el=e.target;
     if(el.id==='dPast'){showPast=el.checked;rerender();return}
-    if(el.getAttribute('data-f')==='cprod'&&editC){
-      var px=dC[+el.getAttribute('data-i')].rates[+el.getAttribute('data-k')];
-      px.product=el.value;px.type=el.value==='electricity'?'fix':'pct';rerender();return;
+    if(el.getAttribute('data-f')==='rcomp'&&editC){
+      var fi=+el.getAttribute('data-i'),fk=+el.getAttribute('data-k'),ti=+el.value;
+      var mv=dC[fi].rates.splice(fk,1)[0];dC[ti].rates.push(mv);rerender();return;
     }
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
@@ -351,8 +361,7 @@
         seen={};
         for(var k=0;k<cc.rates.length;k++){
           var cx=cc.rates[k],cn=num(cx.rate);
-          if(!cx.product){seg='rates';rerender();return fail('Выберите услугу','[data-f="cprod"][data-i="'+i+'"][data-k="'+k+'"]')}
-          if(seen[cx.product]){seg='rates';rerender();return fail('Услуга у компании указана дважды','[data-f="cprod"][data-i="'+i+'"][data-k="'+k+'"]')}
+          if(seen[cx.product]){seg='rates';rerender();return fail('Услуга у компании указана дважды','[data-f="crate"][data-i="'+i+'"][data-k="'+k+'"]')}
           seen[cx.product]=1;
           if(cx.rate===''||!isFinite(cn)||cn<0){seg='rates';rerender();return fail('Укажите ставку числом','[data-f="crate"][data-i="'+i+'"][data-k="'+k+'"]')}
           if(cx.type==='pct'&&cn>100){seg='rates';rerender();return fail('Процент не может быть больше 100','[data-f="crate"][data-i="'+i+'"][data-k="'+k+'"]')}
