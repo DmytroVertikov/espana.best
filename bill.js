@@ -279,7 +279,7 @@
     }).join('');
     var ph='сумма';
     if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма'):money(it.price)}
-    if(notary)return '<div class="sl add nl"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Перевод">'+opts+'</select></span>'
+    if(notary)return '<div class="sl add nl"><span class="sl-n"><span class="selw'+(it?'':' ph')+'"><span class="selv">'+(it?esc(it.name):'Выберите перевод…')+'</span><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Перевод">'+opts+'</select></span></span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
       +'<div class="nbl add" data-c="'+c.id+'">'+addNbk(c)+'</div>'
       +'<button type="button" class="btn small" data-addsvc="'+c.id+'">Добавить перевод</button></div>';
