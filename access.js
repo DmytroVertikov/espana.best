@@ -48,7 +48,11 @@
   function staffHtml(){
     var me=ACL.me();
     var h='<div class="acwrap"><table class="actbl"><thead><tr><th>Имя</th><th>E-mail (вход)</th><th>Группа</th><th>Вход разрешён</th><th>Последний вход</th><th></th></tr></thead><tbody>';
-    staff.forEach(function(s){
+    // сначала администраторы, затем сотрудники, затем «только просмотр» (порядок групп); внутри группы по дате создания
+    var ord={};roles.forEach(function(r,i){ord[r.id]=r.is_admin?-1:i});
+    staff.map(function(s,i){return {s:s,i:i}}).sort(function(a,b){
+      var x=(ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]);return x||a.i-b.i;
+    }).map(function(o){return o.s}).forEach(function(s){
       h+='<tr data-u="'+s.user_id+'"><td><input class="inl" data-sf="name" value="'+esc(s.name||'')+'" placeholder="Имя" aria-label="Имя"></td>'
         +'<td>'+esc(s.email||'')+'</td>'
         +'<td><select class="inl" data-sf="role_id" aria-label="Группа">'+roleOpts(s.role_id)+'</select></td>'
