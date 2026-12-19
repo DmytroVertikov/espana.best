@@ -75,7 +75,7 @@
   }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
   var resTypes=[],INS_MONTHS=2;
-  // Страховки клиента берутся из вкладки «Комиссии» (строки со страховкой), срок действия хранится в client_insurances.
+  // Страховки клиента берутся из вкладки «Комиссии компаниям» (строки со страховкой), срок действия хранится в client_insurances.
   var INS_LABEL={health:'здоровья',home:'жилья',life:'смерти',car:'автомобиль'};
   var insFor=null,insList=[],insBase={},insDraft={};
 
@@ -490,7 +490,7 @@
     if(insFor!==selCase)return '';
     var list=insList.filter(function(x){return x.member_no===m});
     var h='<h5 class="insh">Страховки</h5>';
-    if(!list.length)return h+'<p class="hint">Страховок нет. Они подставляются из вкладки «Комиссии» (строки со страховкой для этого клиента).</p>';
+    if(!list.length)return h+'<p class="hint">Страховок нет. Они подставляются из вкладки «Комиссии компаниям» (строки со страховкой для этого клиента).</p>';
     h+='<div class="g2">';
     list.forEach(function(x){
       var id=x.commission_id,d=insDraft[id];

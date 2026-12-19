@@ -689,7 +689,7 @@ body[data-tab="svc"] .aptbl td.exl .ce.dt{width:92px}
 .svcac>div:last-child{border-bottom:0}
 .svcac>div.on,.svcac>div:hover{background:var(--sel)}
 
-/* Вкладка «Комиссии» */
+/* Вкладка «Комиссии компаниям» */
 body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmsel{width:auto}
@@ -1044,7 +1044,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
       <button class="tab" role="tab" aria-selected="false" id="tabSvc" type="button">Услуги</button>
       <button class="tab" role="tab" aria-selected="false" id="tabNot" type="button">Нотариальные переводы</button>
-      <button class="tab" role="tab" aria-selected="false" id="tabCom" type="button" hidden>Комиссии</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabCom" type="button" hidden>Комиссии компаниям</button>
       <button class="tab" role="tab" aria-selected="false" id="tabMed" type="button" hidden>Комиссии посредникам</button>
       <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
       <button class="tab" role="tab" aria-selected="false" id="tabAcc" type="button" hidden>Доступ<span class="acbadge" id="accBadge" hidden></span></button>
@@ -1086,7 +1086,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       </section>
       <section class="pane" id="svcPane" aria-label="Услуги" hidden></section>
       <section class="pane" id="notPane" aria-label="Нотариальные переводы" hidden></section>
-      <section class="pane" id="comPane" aria-label="Комиссии" hidden></section>
+      <section class="pane" id="comPane" aria-label="Комиссии компаниям" hidden></section>
       <section class="pane" id="medPane" aria-label="Комиссии посредникам" hidden></section>
       <section class="pane dictpane" id="dictPane" aria-label="Справочник" hidden>
         <div id="dictBody"></div>
@@ -1148,16 +1148,16 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mrz.js?v=es1"></script>
 <script src="mrzscan.js?v=addr1"></script>
 <script src="tieaddr.js?v=addr1"></script>
-<script src="acl.js?v=grant1"></script>
+<script src="acl.js?v=name1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=grant2"></script>
+<script src="app.js?v=name1"></script>
 <script src="apps.js?v=sort1"></script>
-<script src="dict.js?v=meds1"></script>
+<script src="dict.js?v=name1"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards12"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
-<script src="commissions.js?v=flt2"></script>
+<script src="commissions.js?v=name1"></script>
 <script src="mediators.js?v=flt3"></script>
 <script src="access.js?v=grant4"></script>
 <script src="grants.js?v=grant4"></script>
