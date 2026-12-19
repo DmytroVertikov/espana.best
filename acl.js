@@ -59,7 +59,7 @@
     services:{pane:'svcPane',edit:'.ce:not(.hd),[data-vat]',editHide:'[data-addpay]',del:'[data-delpay]'},
     notary:{pane:'notPane',edit:'.ce:not(.hd),[data-vat]',editHide:'[data-addpay]',del:'[data-delpay]'},
     commissions:{pane:'comPane',edit:'.ce',add:'#cmNew',del:'[data-del]'},
-    mediators:{pane:'medPane',edit:'.ce',add:'#mdNew,#mdAddMed,#mdNewName',del:'[data-del]'},
+    mediators:{pane:'medPane',edit:'.ce',add:'#mdNew',del:'[data-del]'},
     dict:{pane:'dictPane',add:'[data-act="addS"],[data-act="addR"],[data-act="addH"]',del:'[data-del],[data-rdel],[data-hdel]'}
   };
   function each(root,sel,fn){if(sel)Array.prototype.forEach.call(root.querySelectorAll(sel),fn)}

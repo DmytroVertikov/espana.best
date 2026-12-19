@@ -7,7 +7,7 @@
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
   var $=function(id){return document.getElementById(id)};
 
-  var rows=[],meds=[],clients=[],orig=null,seq=0,saving=false,listOpen=false;
+  var rows=[],meds=[],clients=[],orig=null,seq=0,saving=false;
   var flt={q:'',med:'',status:''};
   var NUM={base:1,pct:1,amount:1,paid:1};
   var COLS=['mediator_id','case_no','member_no','client_name','base','pct','amount','paid','paid_on','comment','note'];
@@ -50,20 +50,18 @@
   }
   function key(r){return r.id!=null?String(r.id):r._k}
   function snap(){
-    var o={rows:{},meds:{}};
+    var o={rows:{}};
     rows.forEach(function(r){var x={};COLS.forEach(function(k){x[k]=r[k]==null?null:r[k]});o.rows[key(r)]=x});
-    meds.forEach(function(m){o.meds[m.id]={name:m.name,phone:m.phone||null}});
     return JSON.parse(JSON.stringify(o));
   }
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-  function isDirty(){if(!orig)return false;var s=snap();return !same(s.rows,orig.rows)||!same(s.meds,orig.meds)}
+  function isDirty(){if(!orig)return false;var s=snap();return !same(s.rows,orig.rows)}
   function updateBar(){var b=$('mdBar');if(b)b.hidden=!isDirty()}
   function saveAll(){
     if(saving||!isDirty())return;
     saving=true;$('mdSave').disabled=true;
     var s=snap(),o=orig,chain=Promise.resolve(),ins=[],gone=[];
     function then(f){chain=chain.then(f).then(chk)}
-    Object.keys(s.meds).forEach(function(id){if(!same(s.meds[id],o.meds[id]))then(function(){return sb.from('mediators').update(s.meds[id]).eq('id',+id)})});
     Object.keys(s.rows).forEach(function(k){
       if(!o.rows[k])ins.push(s.rows[k]);
       else if(!same(s.rows[k],o.rows[k]))then(function(){return sb.from('mediator_commissions').update(s.rows[k]).eq('id',+k)});
@@ -102,7 +100,8 @@
     }).join('');
   }
   function inp(r,f,val,cls,extra){return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>'}
-  function phoneCell(r){var m=med(r.mediator_id);return m&&m.phone?esc(m.phone):''}
+  // несколько телефонов лежат в одной колонке через запятую; в таблице каждый на своей строке
+  function phoneCell(r){var m=med(r.mediator_id);return m&&m.phone?m.phone.split(/[;,\n]+/).map(function(x){return esc(x.trim())}).filter(Boolean).join('<br>'):''}
   function selMed(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="mediator_id" aria-label="Посредник"><option value=""></option>'
       +meds.map(function(m){return '<option value="'+m.id+'"'+(r.mediator_id===m.id?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
@@ -138,7 +137,7 @@
     $('mdTbl').innerHTML='<thead><tr>'+HEAD.map(function(h){return '<th>'+h+'</th>'}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Выплат пока нет.')+'</td></tr>')+'</tbody>';
     wrap.scrollTop=st;wrap.scrollLeft=sl;
-    renderSummary();renderList();updateBar();
+    renderSummary();updateBar();
   }
   // после правки меняем только зависимые ячейки, чтобы не сбивать фокус
   function refresh(r){
@@ -155,31 +154,9 @@
     renderSummary();updateBar();
   }
 
-  /* ---------- список посредников ---------- */
-  function renderList(){
-    var box=$('mdList');box.hidden=!listOpen;
-    $('mdListBtn').setAttribute('aria-expanded',listOpen?'true':'false');
-    if(!listOpen)return;
-    box.innerHTML='<table class="aptbl"><thead><tr><th>Имя посредника</th><th>Телефон</th></tr></thead><tbody>'
-      +meds.map(function(m){return '<tr><td class="cmcl"><input class="ce" type="text" data-med="'+m.id+'" data-mf="name" value="'+esc(m.name)+'" aria-label="Имя посредника"></td><td class="cmcl"><input class="ce" type="tel" data-med="'+m.id+'" data-mf="phone" value="'+esc(m.phone||'')+'" aria-label="Телефон"></td></tr>'}).join('')
-      +'</tbody></table><span class="mdadd"><input class="inl" type="text" id="mdNewName" placeholder="Имя нового посредника" autocomplete="off"><button type="button" class="btn small ghost" id="mdAddMed">+ Добавить</button></span>';
-  }
-  function addMed(){
-    var name=$('mdNewName').value.trim();
-    if(!name){toast('Введите имя посредника');return}
-    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    sb.from('mediators').insert({name:name}).then(chk).then(load).then(render)
-      .catch(function(e){toast('Не удалось добавить посредника: '+(e&&e.message||e))});
-  }
-
   /* ---------- правки ---------- */
   function row(k){return rows.filter(function(r){return key(r)===k})[0]}
   function change(el){
-    if(el.hasAttribute('data-med')){
-      var m=med(+el.getAttribute('data-med')),mf=el.getAttribute('data-mf'),val=el.value.trim();
-      if(mf==='name'&&!val){el.value=m.name;toast('Имя не может быть пустым');return}
-      m[mf]=val||null;render();return;
-    }
     var r=row(el.getAttribute('data-k')),f=el.getAttribute('data-f');if(!r||!f)return;
     var v=el.value.trim();
     if(f==='case_no'){
@@ -227,10 +204,9 @@
       +'<input class="inl apq" type="search" id="mdQ" placeholder="Посредник, № клиента, клиент" autocomplete="off">'
       +'<select class="inl cmsel" id="mdMed" aria-label="Посредник"></select>'
       +'<select class="inl cmsel" id="mdStatus" aria-label="Статус"><option value="">Любой статус</option><option value="debt">Есть долг</option><option value="paid">Выплачено</option></select>'
-      +'<button type="button" class="btn small ghost" id="mdListBtn" aria-controls="mdList">Посредники</button>'
+      +'<button type="button" class="btn small ghost" id="mdListBtn" title="Имена и телефоны посредников правятся в Справочнике">Посредники — в Справочнике</button>'
       +'<span class="apsum" id="mdSum"></span></div>'
       +'<div class="cmchips" id="mdChips"></div>'
-      +'<div class="cmrates" id="mdList" hidden></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="mdTbl"></table></div>'
       +'<div class="savebar" id="mdBar" role="region" aria-label="Сохранение выплат посредникам" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="mdCancel">Отмена</button><button class="btn" type="button" id="mdSave">Сохранить</button></div>';
@@ -238,7 +214,11 @@
     $('mdQ').addEventListener('input',function(){flt.q=this.value;render()});
     $('mdMed').addEventListener('change',function(){flt.med=this.value;render()});
     $('mdStatus').addEventListener('change',function(){flt.status=this.value;render()});
-    $('mdListBtn').addEventListener('click',function(){listOpen=!listOpen;renderList()});
+    $('mdListBtn').addEventListener('click',function(){
+      if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
+      if(window.DICT)DICT.goMeds();
+      $('dictBtn').click();
+    });
     $('mdSave').addEventListener('click',saveAll);
     $('mdCancel').addEventListener('click',function(){load().then(function(){render();toast('Изменения отменены')})});
     var p=$('medPane');
@@ -246,16 +226,14 @@
     p.addEventListener('input',function(e){
       if(e.target.getAttribute('data-f')==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
-    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-f')||e.target.hasAttribute('data-med'))change(e.target)});
+    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-f'))change(e.target)});
     p.addEventListener('keydown',function(e){
       if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
-      e.preventDefault();
-      if(e.target.id==='mdNewName')addMed();else e.target.blur();
+      e.preventDefault();e.target.blur();
     });
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
-      if(b.id==='mdAddMed')addMed();
-      else if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.med=flt.med===id?'':id;render()}
+      if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.med=flt.med===id?'':id;render()}
       else if(b.hasAttribute('data-del')){
         var k=b.getAttribute('data-del');
         if(row(k).id!=null&&!window.confirm('Удалить строку? Она исчезнет из базы после сохранения.'))return;
@@ -270,7 +248,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.MED={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];meds=[];clients=[];orig=null;listOpen=false;flt={q:'',med:'',status:''};['mdTbl','mdChips','mdList','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdStatus').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
+    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',status:''};['mdTbl','mdChips','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdStatus').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
     isDirty:isDirty
   };
 })();
