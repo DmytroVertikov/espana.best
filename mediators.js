@@ -95,8 +95,6 @@
     $('mdSum').innerHTML='Комиссии: <b>'+money(t.due)+' €</b> · выплачено: <b>'+money(t.paid)+' €</b> · мы должны: <b class="crit">'+money(t.debt)+' €</b>';
   }
   function inp(r,f,val,cls,extra){return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>'}
-  // несколько телефонов лежат в одной колонке через запятую; в таблице каждый на своей строке
-  function phoneCell(r){var m=med(r.mediator_id);return m&&m.phone?m.phone.split(/[;,\n]+/).map(function(x){return esc(x.trim())}).filter(Boolean).join('<br>'):''}
   function selMed(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="mediator_id" aria-label="Посредник"><option value=""></option>'
       +meds.map(function(m){return '<option value="'+m.id+'"'+(r.mediator_id===m.id?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
@@ -104,11 +102,10 @@
   function amountInp(r){return inp(r,'amount',numStr(due(r)),'mn'+(isAuto(r)?' auto':''),'inputmode="decimal" aria-label="Сумма комиссии"')}
   function debtCell(r){var d=debt(r);return d?'<span class="'+(d>0?'debt':'owe')+'">'+money(d)+'</span>':''}
   function stCell(r){var s=ST[status(r)];return '<span class="bdg '+s[1]+'">'+s[0]+'</span>'}
-  var HEAD=['Посредник','Телефон','№ клиента','Клиент','Сумма для расчёта, €','Процент, %','Сумма комиссии, €','Выплачено, €','Дата выплаты','Долг, €','Статус','За что','Примечание',''];
+  var HEAD=['Посредник','№ клиента','Клиент','Сумма для расчёта, €','Процент, %','Сумма комиссии, €','Выплачено, €','Дата выплаты','Долг, €','Статус','За что','Примечание',''];
   function tr(r){
     var cells=[
       ['mdmd',selMed(r)],
-      ['mdph',phoneCell(r)],
       ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
       ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
       ['cmbs',inp(r,'base',numStr(r.base),'mn','inputmode="decimal" aria-label="Сумма для расчёта"')],
@@ -132,8 +129,8 @@
   function headCell(i,h){
     var sel='';
     if(i===0)sel='<select class="inl cmsel hflt" data-flt="med" aria-label="Фильтр: посредник"><option value="">Все</option>'+meds.map(function(m){return '<option value="'+m.id+'"'+(flt.med===String(m.id)?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
-    else if(i===3)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
-    else if(i===10)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
+    else if(i===2)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
+    else if(i===9)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
     return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
   function render(){
@@ -147,7 +144,6 @@
   // после правки меняем только зависимые ячейки, чтобы не сбивать фокус
   function refresh(r){
     var t=$('mdTbl').querySelector('tr.row[data-k="'+key(r)+'"]');if(!t)return;
-    t.querySelector('.mdph').innerHTML=phoneCell(r);
     t.querySelector('.mddb').innerHTML=debtCell(r);
     t.querySelector('.cmst').innerHTML=stCell(r);
     var a=t.querySelector('input[data-f="amount"]');
