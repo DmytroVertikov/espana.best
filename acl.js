@@ -58,7 +58,7 @@
     apps:{pane:'appsPane',edit:'#apTbl .ce,#apDrawer input,#apDrawer select,#apDrawer textarea',editHide:'[data-addreq],[data-delreq],[data-rdel],#dAddReq,#dSave',add:'#apNew',del:'#dDel'},
     services:{pane:'svcPane',edit:'.ce:not(.hd),[data-vat]',editHide:'[data-addpay]',del:'[data-delpay]'},
     notary:{pane:'notPane',edit:'.ce:not(.hd),[data-vat]',editHide:'[data-addpay]',del:'[data-delpay]'},
-    commissions:{pane:'comPane',edit:'.ce',add:'#cmNew,#cmAddComp',del:'[data-del]'},
+    commissions:{pane:'comPane',edit:'.ce',add:'#cmNew',del:'[data-del]'},
     mediators:{pane:'medPane',edit:'.ce',add:'#mdNew,#mdAddMed,#mdNewName',del:'[data-del]'},
     dict:{pane:'dictPane',add:'[data-act="addS"],[data-act="addR"],[data-act="addH"]',del:'[data-del],[data-rdel],[data-hdel]'}
   };

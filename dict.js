@@ -3,18 +3,26 @@
   /* Справочник (вкладка открывается кнопкой «Справочник» вверху, как в прототипе):
      «Виды услуг» — варианты для поля «Вид услуги» в подаче,
      «Праздники» — даты, которые не считаются рабочими днями при расчёте срока ответа на дозапрос,
-     «Резиденции» — варианты поля «Резиденция» в карточке клиента и за сколько месяцев до конца срока присылать уведомление в Telegram.
+     «Резиденции» — варианты поля «Резиденция» в карточке клиента и за сколько месяцев до конца срока присылать уведомление в Telegram,
+     «Ставки комиссий» — компании и ставка по каждой услуге (процент или фиксированная сумма); подставляется во вкладке «Комиссии» в новую строку.
      Правки копятся в черновике и применяются кнопкой «Сохранить». Менять справочник может только администратор. */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
   var $=function(id){return document.getElementById(id)};
   var SCOPES=[['local','Местный'],['region','Региональный'],['national','Национальный']];
 
-  var seg='services',dS=null,dH=null,dR=null,baseS='',baseH='',baseR='',admin=false,showPast=false,busy=false,apps=[];
+  var seg='services',dS=null,dH=null,dR=null,dC=null,baseS='',baseH='',baseR='',baseC='',admin=false,canComm=false,editC=false,showPast=false,busy=false,apps=[];
   function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
 
+  // ставки комиссий лежат в таблицах раздела «Комиссии», поэтому нужны и его права
+  function setPerms(){
+    var a=window.ACL;
+    admin=!!(a&&a.can('dict','edit'));
+    canComm=!!(a&&a.can('commissions','view'));
+    editC=admin&&!!(a&&a.can('commissions','edit')&&a.can('commissions','add')&&a.can('commissions','del'));
+  }
   function init(){
-    var r=APPS.refs();admin=!!(window.ACL&&ACL.can('dict','edit'));apps=r.apps;
+    var r=APPS.refs();setPerms();apps=r.apps;
     dS=r.services.map(function(x){return {id:x.id,name:x.name,orig:x.name,
       docs:(x.docs||[]).map(function(d){return {id:d.id,name:d.name,extra:!!d.extra}})}});
     dH=r.holidays.map(function(h){return {key:h.day,day:h.day,name:h.name,scope:h.scope}});
@@ -27,11 +35,72 @@
       baseR=JSON.stringify(dR);
     });
   }
+  /* ---------- ставки комиссий ---------- */
+  function prodInfo(){return window.COMM&&COMM.GROUPS?COMM:{GROUPS:[],PROD:{}}}
+  function numStr(v){return v==null?'':String(+v)}
+  function num(s){return Number(String(s).replace(/\s/g,'').replace(',','.'))}
+  function loadComm(){
+    setPerms();
+    if(!canComm){dC=[];baseC=JSON.stringify(dC);return Promise.resolve()}
+    return Promise.all([
+      sb.from('commission_companies').select('id,number,name').order('number'),
+      sb.from('commission_rates').select('company_id,product,rate_type,rate')
+    ]).then(function(rs){
+      var bad=rs[0].error||rs[1].error;
+      if(bad){toast('Не удалось загрузить ставки комиссий: '+bad.message);dC=[]}
+      else{
+        var order=Object.keys(prodInfo().PROD),by={};
+        (rs[1].data||[]).forEach(function(x){(by[x.company_id]=by[x.company_id]||[]).push({product:x.product,type:x.rate_type,rate:numStr(x.rate)})});
+        dC=(rs[0].data||[]).map(function(c){
+          var l=(by[c.id]||[]).sort(function(a,b){return order.indexOf(a.product)-order.indexOf(b.product)});
+          return {id:c.id,number:c.number,name:c.name||'',rates:l};
+        });
+      }
+      baseC=JSON.stringify(dC);
+    });
+  }
+  function dirtyC(){return !!dC&&JSON.stringify(dC)!==baseC}
+  function compCount(){return dC?dC.length:0}
+  function firstFree(c){
+    var used={};c.rates.forEach(function(x){used[x.product]=1});
+    var all=Object.keys(prodInfo().PROD);
+    for(var k=0;k<all.length;k++)if(!used[all[k]])return all[k];
+    return null;
+  }
+  function ratesHtml(){
+    var ro=editC?'':' disabled',I=prodInfo();
+    var h='<div class="dtools">'+(editC?'<button class="btn small" type="button" data-act="addC">+ Новая компания</button>':'')+'</div>'
+      +'<p class="dnote">Ставка подставляется в новую строку во вкладке «Комиссии», когда выбраны компания и услуга. Старые строки не пересчитываются. Процент считается от суммы договора, «€ фикс.» — фиксированная сумма комиссии (значок рядом со ставкой переключает вид). Услуга у компании выбирается один раз.</p>'
+      +(editC||!canComm?'':'<p class="dnote">Менять ставки может администратор с правом изменения раздела «Комиссии».</p>');
+    if(!dC.length)return h+'<div class="dempty">Компаний пока нет.</div>';
+    h+='<div class="drow dhead rt"><span>№</span><span>Название</span><span>Услуга</span><span>Ставка</span><span></span></div>';
+    dC.forEach(function(c,i){
+      h+='<div class="cgrp">';
+      var list=c.rates.length?c.rates:[null];
+      list.forEach(function(x,k){
+        h+='<div class="drow rt" data-i="'+i+'"><span class="du">'+(k?'':esc(c.number))+'</span>'
+          +(k?'<span></span>':'<input class="inl" data-f="cname" data-i="'+i+'" value="'+esc(c.name)+'" placeholder="Название компании" aria-label="Название компании '+esc(c.number)+'" autocomplete="off"'+ro+'>');
+        if(!x){h+='<span class="du">ставок пока нет</span><span></span><span></span></div>';return}
+        var fix=x.type==='fix',used={};
+        c.rates.forEach(function(y){if(y!==x)used[y.product]=1});
+        h+='<select class="inl" data-f="cprod" data-i="'+i+'" data-k="'+k+'" aria-label="Услуга"'+ro+'><option value="">Выберите услугу</option>'
+          +I.GROUPS.map(function(g){return '<optgroup label="'+esc(g.l)+'">'+g.p.map(function(p){
+            return '<option value="'+p[0]+'"'+(x.product===p[0]?' selected':'')+(used[p[0]]?' disabled':'')+'>'+esc(I.PROD[p[0]].l)+'</option>';
+          }).join('')+'</optgroup>'}).join('')+'</select>'
+          +'<span class="cmrate'+(fix?' fix':'')+'"><input class="inl rt" type="text" inputmode="decimal" data-f="crate" data-i="'+i+'" data-k="'+k+'" value="'+esc(x.rate)+'" aria-label="Ставка" placeholder="0"'+ro+'>'
+          +(editC?'<button type="button" class="cmunit" data-cunit="'+i+':'+k+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button>':'<span class="cmunit">'+(fix?'€ фикс.':'%')+'</span>')+'</span>'
+          +'<button type="button" class="ib del" data-cdel="'+i+':'+k+'" aria-label="Удалить ставку"'+ro+'>×</button></div>';
+      });
+      if(editC)h+='<div class="drow rt"><span></span><span></span><button type="button" class="btn small ghost cadd" data-cadd="'+i+'"'+(firstFree(c)?'':' disabled')+'>+ Услуга</button></div>';
+      h+='</div>';
+    });
+    return h;
+  }
   function dirtyR(){return !!dR&&JSON.stringify(dR)!==baseR}
   function resUsage(name){return C.getClients().filter(function(c){return c.residence_type===name}).length}
   function dirtyS(){return !!dS&&JSON.stringify(dS)!==baseS}
   function dirtyH(){return !!dH&&JSON.stringify(dH)!==baseH}
-  function isDirty(){return dirtyS()||dirtyH()||dirtyR()}
+  function isDirty(){return dirtyS()||dirtyH()||dirtyR()||dirtyC()}
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
   /* ---------- документы вида услуги: основной и дополнительный списки ---------- */
@@ -67,13 +136,15 @@
 
   /* ---------- вывод ---------- */
   function render(){
-    var m=$('dictBody');if(!m||!dS||!dR)return;
+    var m=$('dictBody');if(!m||!dS||!dR||!dC)return;
+    if(seg==='rates'&&!canComm)seg='services';
     var ro=admin?'':' disabled';
     var h='<h2 class="dh">Справочник</h2><p class="dsub">'+(admin?'Изменения применяются после нажатия «Сохранить».':'Справочник может менять только администратор.')+'</p>'
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button>'
+      +(canComm?'<button type="button" class="dsb" role="tab" data-seg="rates" aria-selected="'+(seg==='rates')+'">Ставки комиссий <span class="dn">'+compCount()+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
-    h+='<div class="card dcard'+(seg==='services'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):holidaysHtml(ro))+'</div>';
+    h+='<div class="card dcard'+(seg==='services'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='rates'?ratesHtml():holidaysHtml(ro))+'</div>';
     m.innerHTML=h;
     var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
   }
@@ -152,6 +223,24 @@
       if(ru&&!window.confirm('Резиденция «'+ro.name+'» выбрана у клиентов: '+ru+'. После удаления у них останется обычный текст, уведомления по ним приходить не будут. Удалить?'))return;
       dR.splice(k,1);rerender();return;
     }
+    if(act==='addC'&&editC){
+      var nn=dC.reduce(function(m,c){return Math.max(m,c.number)},0)+1;
+      dC.push({id:null,number:nn,name:'',rates:[]});rerender();
+      var cn=document.querySelectorAll('#dictBody [data-f="cname"]');if(cn.length)cn[cn.length-1].focus();return;
+    }
+    if(t.hasAttribute('data-cadd')&&editC){
+      var ci=+t.getAttribute('data-cadd'),fp=firstFree(dC[ci]);if(!fp)return;
+      dC[ci].rates.push({product:fp,type:fp==='electricity'?'fix':'pct',rate:''});rerender();
+      var rf=document.querySelector('#dictBody [data-f="crate"][data-i="'+ci+'"][data-k="'+(dC[ci].rates.length-1)+'"]');if(rf)rf.focus();return;
+    }
+    if(t.hasAttribute('data-cunit')&&editC){
+      var cu=t.getAttribute('data-cunit').split(':').map(Number),cx=dC[cu[0]].rates[cu[1]];
+      cx.type=cx.type==='fix'?'pct':'fix';rerender();return;
+    }
+    if(t.hasAttribute('data-cdel')&&editC){
+      var cd=t.getAttribute('data-cdel').split(':').map(Number);
+      dC[cd[0]].rates.splice(cd[1],1);rerender();return;
+    }
     if(act==='sortH'){dH.sort(function(a,b){return a.day<b.day?-1:a.day>b.day?1:0});rerender();return}
     var i;
     if(t.hasAttribute('data-up')||t.hasAttribute('data-down')){
@@ -173,6 +262,8 @@
     else if(f==='name')dS[i].name=el.value;
     else if(f==='hname')dH[i].name=el.value;
     else if(f==='rname')dR[i].name=el.value;
+    else if(f==='cname'&&editC)dC[i].name=el.value;
+    else if(f==='crate'&&editC){var cv=el.value.replace(/[^\d.,]/g,'');if(cv!==el.value)el.value=cv;dC[i].rates[+el.getAttribute('data-k')].rate=cv}
     else if(f==='rmonths'){var dv=el.value.replace(/\D/g,'').slice(0,2);if(dv!==el.value)el.value=dv;dR[i].months=dv}
     else if(f==='day'){var mv=maskDate(el.value);if(mv!==el.value){el.value=mv}dH[i].day=ruToIso(mv)||mv}
     $('dictBar').hidden=!isDirty();
@@ -204,9 +295,13 @@
   $('dictBody').addEventListener('change',function(e){
     var el=e.target;
     if(el.id==='dPast'){showPast=el.checked;rerender();return}
+    if(el.getAttribute('data-f')==='cprod'&&editC){
+      var px=dC[+el.getAttribute('data-i')].rates[+el.getAttribute('data-k')];
+      px.product=el.value;px.type=el.value==='electricity'?'fix':'pct';rerender();return;
+    }
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){init();loadRes().then(function(){render();toast('Изменения отменены')})});
+  $('dictCancel').addEventListener('click',function(){init();Promise.all([loadRes(),loadComm()]).then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -247,20 +342,63 @@
         if(isNaN(mo)||mo<0||mo>24){seg='res';rerender();return fail('«Уведомить за» — число месяцев от 0 до 24','[data-f="rmonths"][data-i="'+i+'"]')}
       }
     }
+    if(dirtyC()){
+      for(i=0;i<dC.length;i++){
+        var cc=dC[i];cc.name=cc.name.trim().replace(/\s+/g,' ');
+        if(!cc.id&&!cc.name){seg='rates';rerender();return fail('Заполните название компании','[data-f="cname"][data-i="'+i+'"]')}
+        // пустые строки ставок не сохраняются
+        cc.rates=cc.rates.filter(function(x){return x.product||x.rate!==''});
+        seen={};
+        for(var k=0;k<cc.rates.length;k++){
+          var cx=cc.rates[k],cn=num(cx.rate);
+          if(!cx.product){seg='rates';rerender();return fail('Выберите услугу','[data-f="cprod"][data-i="'+i+'"][data-k="'+k+'"]')}
+          if(seen[cx.product]){seg='rates';rerender();return fail('Услуга у компании указана дважды','[data-f="cprod"][data-i="'+i+'"][data-k="'+k+'"]')}
+          seen[cx.product]=1;
+          if(cx.rate===''||!isFinite(cn)||cn<0){seg='rates';rerender();return fail('Укажите ставку числом','[data-f="crate"][data-i="'+i+'"][data-k="'+k+'"]')}
+          if(cx.type==='pct'&&cn>100){seg='rates';rerender();return fail('Процент не может быть больше 100','[data-f="crate"][data-i="'+i+'"][data-k="'+k+'"]')}
+        }
+      }
+    }
     busy=true;$('dictSave').disabled=true;
     var chain=Promise.resolve();
     if(dirtyS())chain=chain.then(saveServices);
     if(dirtyH())chain=chain.then(saveHolidays);
     var resChanged=dirtyR();
     if(resChanged)chain=chain.then(saveRes);
+    if(dirtyC())chain=chain.then(saveComm);
     chain.then(function(){toast('Справочник сохранён')},function(err){
       toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
-      return Promise.all([APPS.refreshRefs(),loadRes(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
         init();render();
       });
     });
+  }
+  function rateMap(c){var m={};c.rates.forEach(function(x){m[x.product]=x});return m}
+  function saveComm(){
+    var base=JSON.parse(baseC),was0={},chain=Promise.resolve();
+    base.forEach(function(b){was0[b.id]=b});
+    dC.forEach(function(c){
+      chain=chain.then(function(){
+        var b=c.id!=null?was0[c.id]:null,nm=c.name||null,step;
+        if(!b)step=sb.from('commission_companies').insert({number:c.number,name:nm}).select('id').single().then(function(r){chk(r);c.id=r.data.id});
+        else if((b.name||'')!==(nm||''))step=sb.from('commission_companies').update({name:nm}).eq('id',c.id).then(chk);
+        else step=Promise.resolve();
+        return step.then(function(){
+          var was=b?rateMap(b):{},now=rateMap(c),up=[],gone=[],s=Promise.resolve();
+          Object.keys(now).forEach(function(p){
+            var x=now[p],w=was[p];
+            if(!w||w.type!==x.type||num(w.rate)!==num(x.rate))up.push({company_id:c.id,product:p,rate_type:x.type,rate:num(x.rate)});
+          });
+          Object.keys(was).forEach(function(p){if(!now[p])gone.push(p)});
+          if(gone.length)s=s.then(function(){return sb.from('commission_rates').delete().eq('company_id',c.id).in('product',gone).then(chk)});
+          if(up.length)s=s.then(function(){return sb.from('commission_rates').upsert(up).then(chk)});
+          return s;
+        });
+      });
+    });
+    return chain;
   }
   function saveRes(){
     var base=JSON.parse(baseR),keep={},chain=Promise.resolve();
@@ -314,9 +452,10 @@
 
   window.DICT={
     show:function(){
-      return Promise.all([APPS.refreshRefs(),loadRes()]).then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm()]).then(function(){init();render()});
     },
+    goRates:function(){seg='rates'},
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;dR=null;baseS=baseH=baseR='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dS=null;dH=null;dR=null;dC=null;baseS=baseH=baseR=baseC='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();

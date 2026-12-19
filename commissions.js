@@ -5,7 +5,8 @@
      Ставка бывает двух видов:
        pct — наша комиссия = сумма × процент;
        fix — фиксированная сумма в евро (электрокомпании), сумма договора не нужна.
-     Ставки по паре «компания + услуга» лежат в справочнике commission_rates и подставляются в новую строку.
+     Ставки по паре «компания + услуга» лежат в таблице commission_rates; правятся они во вкладке «Справочник» → «Ставки комиссий»
+     (dict.js), здесь только читаются и подставляются в новую строку.
      В самой строке ставка хранится своя: изменение справочника не пересчитывает старые сделки. */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
@@ -19,7 +20,7 @@
   var PROD={};
   GROUPS.forEach(function(g){g.p.forEach(function(p){PROD[p[0]]={g:g.k,l:g.k==='el'?g.l:g.l+': '+p[1].toLowerCase()}})});
 
-  var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false,ratesOpen=false;
+  var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
   var flt={q:'',company:'',group:'',status:''};
 
   /* ---------- вычисления ---------- */
@@ -68,17 +69,15 @@
   function key(r){return r.id!=null?String(r.id):r._k}
   function pick(r){var o={};COLS.forEach(function(k){o[k]=r[k]==null?null:r[k]});return o}
   function snap(){
-    var o={rows:{},comps:{},rates:{}};
+    var o={rows:{}};
     rows.forEach(function(r){o.rows[key(r)]=pick(r)});
-    comps.forEach(function(c){o.comps[c.id]={number:c.number,name:c.name||null}});
-    Object.keys(rates).sort().forEach(function(k){o.rates[k]={rate_type:rates[k].rate_type,rate:rates[k].rate}});
     return JSON.parse(JSON.stringify(o));
   }
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
   function isDirty(){
     if(!orig)return false;
     var s=snap();
-    return !same(s.rows,orig.rows)||!same(s.comps,orig.comps)||!same(s.rates,orig.rates);
+    return !same(s.rows,orig.rows);
   }
   function updateBar(){var b=$('cmBar');if(b)b.hidden=!isDirty()}
   function saveAll(){
@@ -86,18 +85,6 @@
     saving=true;$('cmSave').disabled=true;
     var s=snap(),o=orig,chain=Promise.resolve();
     function then(f){chain=chain.then(f).then(chk)}
-    // названия компаний и ставки
-    Object.keys(s.comps).forEach(function(id){
-      if(!same(s.comps[id],o.comps[id]))then(function(){return sb.from('commission_companies').update(s.comps[id]).eq('id',+id)});
-    });
-    var up=[];
-    Object.keys(s.rates).forEach(function(k){
-      if(!same(s.rates[k],o.rates[k])){var p=k.split(':');up.push({company_id:+p[0],product:p[1],rate_type:s.rates[k].rate_type,rate:s.rates[k].rate})}
-    });
-    if(up.length)then(function(){return sb.from('commission_rates').upsert(up)});
-    Object.keys(o.rates).forEach(function(k){
-      if(!s.rates[k]){var p=k.split(':');then(function(){return sb.from('commission_rates').delete().eq('company_id',+p[0]).eq('product',p[1])})}
-    });
     // строки
     var ins=[],gone=[];
     Object.keys(s.rows).forEach(function(k){
@@ -197,7 +184,7 @@
   }
   function render(){
     renderCompanyFilter();
-    renderTable();renderSummary();renderRates();updateBar();
+    renderTable();renderSummary();updateBar();
   }
   // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
   function refresh(r){
@@ -218,30 +205,6 @@
     renderSummary();updateBar();
   }
 
-  /* ---------- справочник «Компании и ставки» ---------- */
-  function renderRates(){
-    var box=$('cmRates');box.hidden=!ratesOpen;
-    $('cmRatesBtn').setAttribute('aria-expanded',ratesOpen?'true':'false');
-    $('cmRatesBtn').textContent=ratesOpen?'Скрыть ставки ▴':'Показать ставки ▾';
-    if(!ratesOpen)return;
-    var h='<p class="hint">Ставка подставляется в новую строку, когда выбраны компания и услуга. Старые строки не пересчитываются. Чтобы убрать ставку, сотрите число.</p><table class="aptbl cmrtbl"><thead><tr><th>№</th><th>Название компании</th>'
-      +Object.keys(PROD).map(function(p){return '<th>'+esc(PROD[p].l)+'</th>'}).join('')+'</tr></thead><tbody>';
-    comps.forEach(function(c){
-      h+='<tr><td>'+c.number+'</td><td class="cmcl"><input class="ce" type="text" data-comp="'+c.id+'" value="'+esc(c.name||'')+'" placeholder="Название" aria-label="Название компании '+c.number+'"></td>'
-        +Object.keys(PROD).map(function(p){
-          var x=rateOf(c.id,p),fix=x?x.rate_type==='fix':p==='electricity';
-          return '<td><span class="cmrate'+(fix?' fix':'')+'"><input class="ce rt" type="text" inputmode="decimal" data-rc="'+c.id+'" data-rp="'+p+'" value="'+(x?numStr(x.rate):'')+'" aria-label="'+esc(compLabel(c)+', '+PROD[p].l)+'"><span class="cmunit">'+(fix?'€':'%')+'</span></span></td>';
-        }).join('')+'</tr>';
-    });
-    box.innerHTML=h+'</tbody></table><button type="button" class="btn small ghost" id="cmAddComp">+ Новая компания</button>';
-  }
-  function addCompany(){
-    if(isDirty()){toast('Сначала сохраните или отмените изменения');return}
-    var n=comps.reduce(function(m,c){return Math.max(m,c.number)},0)+1;
-    sb.from('commission_companies').insert({number:n}).then(chk).then(load).then(render)
-      .catch(function(e){toast('Не удалось добавить компанию: '+(e&&e.message||e))});
-  }
-
   /* ---------- правки ---------- */
   function row(k){return rows.filter(function(r){return key(r)===k})[0]}
   function applyRate(r){
@@ -257,19 +220,6 @@
     else{r.rate_type=r.product==='electricity'?'fix':'pct';r.rate=null}
   }
   function change(el){
-    if(el.hasAttribute('data-comp')){
-      comp(+el.getAttribute('data-comp')).name=el.value.trim()||null;
-      renderSummary();renderCompanyFilter();renderTable();updateBar();
-      return;
-    }
-    if(el.hasAttribute('data-rc')){
-      var rk=el.getAttribute('data-rc')+':'+el.getAttribute('data-rp'),n=parseNum(el.value);
-      if(n.err||n.v<0){el.classList.add('bad');toast('Введите число');return}
-      el.classList.remove('bad');
-      if(n.v==null)delete rates[rk];
-      else rates[rk]={rate_type:rates[rk]?rates[rk].rate_type:(el.getAttribute('data-rp')==='electricity'?'fix':'pct'),rate:n.v};
-      renderSummary();updateBar();return;
-    }
     var r=row(el.getAttribute('data-k')),f=el.getAttribute('data-f');if(!r||!f)return;
     var v=el.value.trim();
     if(f==='case_no'){
@@ -317,10 +267,9 @@
       +'<select class="inl cmsel" id="cmCompany" aria-label="Компания"></select>'
       +'<select class="inl cmsel" id="cmGroup" aria-label="Вид услуги"><option value="">Все услуги</option>'+GROUPS.map(function(g){return '<option value="'+g.k+'">'+g.l+'</option>'}).join('')+'</select>'
       +'<select class="inl cmsel" id="cmStatus" aria-label="Статус"><option value="">Любой статус</option>'+Object.keys(ST).map(function(k){return '<option value="'+k+'">'+ST[k][0]+'</option>'}).join('')+'</select>'
-      +'<button type="button" class="btn small ghost" id="cmRatesBtn" aria-controls="cmRates" aria-expanded="false">Показать ставки ▾</button>'
+      +'<button type="button" class="btn small ghost" id="cmRatesBtn" title="Компании, услуги и проценты правятся в Справочнике">Ставки — в Справочнике</button>'
       +'<span class="apsum" id="cmSum"></span></div>'
       +'<div class="cmchips" id="cmChips"></div>'
-      +'<div class="cmrates" id="cmRates" hidden></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'
       +'<div class="savebar" id="cmBar" role="region" aria-label="Сохранение комиссий" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
@@ -329,7 +278,11 @@
     [['cmCompany','company'],['cmGroup','group'],['cmStatus','status']].forEach(function(p){
       $(p[0]).addEventListener('change',function(){flt[p[1]]=this.value;render()});
     });
-    $('cmRatesBtn').addEventListener('click',function(){ratesOpen=!ratesOpen;renderRates()});
+    $('cmRatesBtn').addEventListener('click',function(){
+      if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
+      if(window.DICT)DICT.goRates();
+      $('dictBtn').click();
+    });
     $('cmSave').addEventListener('click',saveAll);
     $('cmCancel').addEventListener('click',function(){load().then(function(){render();toast('Изменения отменены')})});
     var p=$('comPane');
@@ -339,13 +292,12 @@
       if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
     p.addEventListener('change',function(e){
-      if(e.target.hasAttribute('data-f')||e.target.hasAttribute('data-comp')||e.target.hasAttribute('data-rc'))change(e.target);
+      if(e.target.hasAttribute('data-f'))change(e.target);
     });
     p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
-      if(b.id==='cmAddComp')addCompany();
-      else if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.company=flt.company===id?'':id;render()}
+      if(b.hasAttribute('data-chip')){var id=b.getAttribute('data-chip');flt.company=flt.company===id?'':id;render()}
       else if(b.hasAttribute('data-unit')){
         var r=row(b.getAttribute('data-unit'));
         r.rate_type=r.rate_type==='fix'?'pct':'fix';r.rate=null;
@@ -363,9 +315,10 @@
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={
-    show:function(){ratesOpen=false;renderRates();return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;ratesOpen=false;flt={q:'',company:'',group:'',status:''};$('cmTbl').innerHTML='';$('cmChips').innerHTML='';$('cmRates').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmGroup').value='';$('cmStatus').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
+    show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
+    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',group:'',status:''};$('cmTbl').innerHTML='';$('cmChips').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmGroup').value='';$('cmStatus').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
+    GROUPS:GROUPS,PROD:PROD,
     _t:{commission:commission,status:status}
   };
 })();
