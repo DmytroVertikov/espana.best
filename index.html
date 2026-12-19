@@ -811,7 +811,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .sl.add .sl-n{display:grid;gap:4px}
 .ntbtn{display:inline-block;padding:3px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);color:var(--accent);font-weight:600;font-size:13px;text-decoration:none}
 .ntbtn:hover{background:var(--accent-soft)}
-.ccard .csec.pays{background:var(--ok-soft)}
+.ccard .csec.pays{background:#f3f8f2}
+@media (prefers-color-scheme: dark){.ccard .csec.pays{background:#1b2419}}
 .ccard .pays .cttl{color:var(--ok);font-weight:700}
 .ccard .refhint{margin-left:10px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
 /* --- улучшенные поля ввода в карточках услуг и оплат --- */
@@ -842,7 +843,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .sl.add,.cards .pl.add{margin-top:10px;padding:10px;border:1.5px dashed var(--line2);border-radius:10px;background:var(--surface)}
 .cards .sl.add:focus-within,.cards .pl.add:focus-within{border-style:solid;border-color:var(--accent)}
 .cards .add .btn{height:34px;padding:0 16px;font-size:13.5px;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.cards .pl.add .btn{background:transparent;color:var(--ok);border:1.5px solid var(--ok);box-shadow:none}
+.cards .pl.add .btn{background:var(--surface);color:var(--ok);border:2px solid var(--ok);font-weight:700;box-shadow:none}
 .cards .pl.add .btn:hover{background:var(--ok-soft)}
 /* заголовки колонок в истории оплат */
 .pl.ph{border-bottom:0;padding:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);opacity:.8}
@@ -948,6 +949,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 /* «Нотариальные переводы» — справочная строка, не похожа на редактируемую услугу */
 .cards .sl.ref{border-bottom:0;opacity:.8}
 .cards .sl.ref .sl-n,.cards .sl.ref .sl-n a{font-style:italic;font-size:14px;color:var(--muted)}
+.cards .sl.ref .sl-s.ro{margin-right:30px;color:var(--muted)}
 .cards .sl.ref .sl-s.ro .rov{font-style:italic;font-weight:500;color:var(--muted);font-size:14px}
 /* чекбокс «Получен результат»: крупнее и жирнее, кликабельна вся зона */
 .ccard .chead>.resck{gap:8px;font-size:13px;font-weight:600;color:var(--ink);padding:0 12px 0 14px}

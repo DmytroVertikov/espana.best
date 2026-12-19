@@ -37,7 +37,8 @@
   function r2(n){return Math.round(n*100)/100}
   function money(v){
     if(v==null||v===''||isNaN(v))return '';
-    return (+v).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:2});
+    var n=r2(+v),d=n%1===0?0:2; // целые без центов, остальные с двумя знаками
+    return n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
   }
   // в полях и на экране десятичный разделитель — запятая
   function numStr(v){return v==null?'':String(+v).replace('.',',')}
