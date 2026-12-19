@@ -197,13 +197,16 @@
   // разбивка по одному переводу: Tarifa правится, остальное считается
   function lineNbk(c,a){
     var k=akey(a),auto=isAuto(a),at=' data-c="'+c.id+'" data-k="'+k+'" ';
-    function inp(cls,f,val,label,title){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'"'+(title?' title="'+title+'"':'')+' value="'+esc(val)+'"> €</span>'}
-    return '<div class="nbk sm"><div class="nin" title="Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент"><span>Тариф без IVA</span>'+inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Тариф без IVA, €')+'</div>'
-      +box('IVA 21%',lnVat(a),'','21% от тарифа')
-      +box('Платим исполнителю',lnToExec(a),'nout','Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
-      +box('Платим в AEAT (15%)',lnRet(a),'nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
-      +box('Стоимость с IVA',lnClient(a),'','Тариф + IVA 21%')
-      +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €')+'</div></div>';
+    function inp(cls,f,val,label){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'" value="'+esc(val)+'"> €</span>'}
+    function cell(cls,label,inner,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span>'+inner+'</span>'}
+    function pv(v){return '<b>'+money(v)+' €</b>'}
+    return '<div class="nbt">'
+      +cell('t-n','Тариф<br>без IVA:',inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
+      +cell('t-n','IVA<br>21%:',pv(lnVat(a)),'21% от тарифа')
+      +cell('t-out','Платим<br>исполнителю:',pv(lnToExec(a)),'Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
+      +cell('t-out','Платим<br>в AEAT (15%):',pv(lnRet(a)),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +cell('t-n','Стоимость<br>с IVA:',pv(lnClient(a)),'Тариф + IVA 21%')
+      +cell('t-get','Клиент<br>платит нам:',inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')+'</div>';
   }
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
@@ -247,14 +250,16 @@
   }
   function addNbk(c){
     var d=drf(c.id),x=draftVals(d),at=' data-c="'+c.id+'" ';
-    function b(l,g,cls,tip){return '<div'+(cls?' class="'+cls+'"':'')+(tip?' title="'+tip+'"':'')+'><span>'+l+'</span><b data-g="'+g+'">'+dm(x[g])+'</b></div>'}
+    function cell(cls,label,inner,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span>'+inner+'</span>'}
+    function b(g){return '<b data-g="'+g+'">'+dm(x[g])+'</b>'}
     function inp(k,val,ph,label){return '<span class="nbi"><input class="ce mn" type="text" inputmode="decimal" autocomplete="off"'+at+'data-d="'+k+'" aria-label="'+label+'" placeholder="'+esc(ph)+'" value="'+esc(val)+'"> €</span>'}
-    return '<div class="nbk sm"><div class="nin" title="Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент"><span>Тариф без IVA</span>'+inp('tarifa',d.tarifa,x.n==null?'':numStr(x.n),'Тариф без IVA, €')+'</div>'
-      +b('IVA 21%','vat','','21% от тарифа')
-      +b('Платим исполнителю','exec','nout','Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
-      +b('Платим в AEAT (15%)','ret','nout','Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
-      +b('Стоимость с IVA','cli','','Тариф + IVA 21%')
-      +'<div class="nin nget" title="Сумма с IVA, которую клиент платит нам"><span>Клиент платит нам</span>'+inp('amount',d.amount,x.g==null?'сумма':numStr(x.g),'Сколько клиент платит нам, €')+'</div></div>';
+    return '<div class="nbt">'
+      +cell('t-n','Тариф<br>без IVA:',inp('tarifa',d.tarifa,x.n==null?'':numStr(x.n),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
+      +cell('t-n','IVA<br>21%:',b('vat'),'21% от тарифа')
+      +cell('t-out','Платим<br>исполнителю:',b('exec'),'Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
+      +cell('t-out','Платим<br>в AEAT (15%):',b('ret'),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +cell('t-n','Стоимость<br>с IVA:',b('cli'),'Тариф + IVA 21%')
+      +cell('t-get','Клиент<br>платит нам:',inp('amount',d.amount,x.g==null?'сумма':numStr(x.g),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')+'</div>';
   }
   // пересчёт расчётных полей формы без перерисовки (курсор остаётся в поле)
   function updateAddStrip(cid){

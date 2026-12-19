@@ -924,20 +924,23 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards textarea.ce{height:auto;min-height:34px;padding:6px 10px;resize:vertical;line-height:1.35}
 @media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .ctot>.t-svc{grid-row:1 / span 2}}
 @media (max-width:760px){.ccard .ctot{grid-template-columns:minmax(0,1fr)}.ccard .chead{grid-template-columns:none}}
-/* переводы: итого в заголовке карточки (стиль вкладки «Услуги»), сетка совпадает со строками переводов */
+/* переводы: итоги в заголовке и ячейки строк — один дизайн и одна сетка колонок */
 .ccard .chead.nh{grid-template-columns:14px 52px minmax(120px,1fr) minmax(0,78%) 28px;column-gap:10px}
+.ccard .nbt{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.08fr) minmax(0,1.08fr) minmax(0,1.04fr) minmax(0,.95fr);padding:0;min-width:0}
 .ccard .ctot.nbt{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.08fr) minmax(0,1.08fr) minmax(0,1.04fr) minmax(0,.95fr);padding:0}
-.ccard .ctot.nbt>span{padding:8px 8px;gap:4px}
-.ccard .ctot.nbt>span:first-child{border-left:0}
-.ccard .ctot.nbt>span>span{white-space:nowrap;line-height:1.15;font-size:12px;min-width:0;flex:1 1 auto}
-.ccard .ctot.nbt>span>b{white-space:nowrap;background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;font-size:13.5px;flex:none}
-.ccard .ctot.nbt>.t-out>b{background:color-mix(in srgb,var(--accent) 22%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,var(--surface))}
-.ccard .ctot.nbt>.t-get>b{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
-@media (max-width:1300px){.ccard .ctot.nbt{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .ctot.nbt>span:nth-child(3n+1){border-left:0}.ccard .ctot.nbt>span:nth-child(n+4){border-top:1px solid var(--line2)}}
+.ccard .nbt>span{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px 8px;border-left:1px solid var(--line2);min-width:0;font-variant-numeric:tabular-nums}
+.ccard .nbt>span:first-child{border-left:0}
+.ccard .nbt>span>span:first-child{white-space:nowrap;line-height:1.15;font-size:12px;min-width:0;flex:1 1 auto}
+.ccard .nbt>span>b{white-space:nowrap;background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;font-size:13.5px;flex:none}
+.ccard .nbt>.t-out>b{background:color-mix(in srgb,var(--accent) 22%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+.ccard .nbt>.t-get>b{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.ccard .nbt .nbi{display:flex;align-items:center;gap:3px;flex:none;font-size:13px;font-weight:600;color:var(--muted)}
+.ccard .nbt .nbi .ce{width:82px;height:26px;padding:0 6px;font-size:13.5px;min-width:0}
+.ccard .nbt>.t-get .ce{border-color:var(--ok);background:var(--surface);color:var(--ink)}
+.sl.nl{padding:0}
+@media (max-width:1300px){.ccard .nbt,.ccard .ctot.nbt{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .nbt>span:nth-child(3n+1){border-left:0}.ccard .nbt>span:nth-child(n+4){border-top:1px solid var(--line2)}}
 @media (max-width:1100px){.ccard .chead.nh{grid-template-columns:14px 52px minmax(0,1fr)}.ccard .ctot.nbt{grid-column:1/-1}}
-@media (max-width:760px){.ccard .chead.nh{display:flex}.ccard .ctot.nbt{width:100%;grid-template-columns:minmax(0,1fr)}.ccard .ctot.nbt>span{border-left:0;border-top:0}}
-/* ячейки строк — в тех же колонках, что итоги в заголовке: поля идут одно под другим */
-@media (min-width:1301px){.nbk.sm{grid-template-columns:minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.08fr) minmax(0,1.08fr) minmax(0,1.04fr) minmax(0,.95fr);gap:4px 0}.nbk.sm>div{margin:0 2px}}
+@media (max-width:760px){.ccard .chead.nh{display:flex}.ccard .ctot.nbt{width:100%;grid-template-columns:minmax(0,1fr)}.ccard .ctot.nbt>span{border-left:0;border-top:0}.ccard .nbl .nbt{grid-template-columns:repeat(2,minmax(0,1fr))}.ccard .nbl .nbt>span{border-left:0}}
 .price{display:grid;gap:4px;max-width:980px}
 .pr{display:grid;grid-template-columns:52px minmax(0,1fr) 80px 90px 190px 28px;gap:6px;align-items:start}
 .pr .mv{display:flex;gap:2px}.pr .mv .lnx{width:25px;padding:0}
