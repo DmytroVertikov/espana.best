@@ -931,9 +931,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ccard .nbt>span{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px 8px;border-left:1px solid var(--line2);min-width:0;font-variant-numeric:tabular-nums}
 .ccard .nbt>span:first-child{border-left:0}
 .ccard .nbt>span>span:first-child{white-space:nowrap;line-height:1.15;font-size:12px;min-width:0;flex:1 1 auto}
-.ccard .nbt>span>b{white-space:nowrap;background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:2px 6px;font-size:13.5px;flex:none}
-.ccard .nbt>.t-out>b{background:color-mix(in srgb,var(--accent) 22%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+/* промежуточные суммы — просто текст; плашка только у итога «Клиент платит нам» */
+.ccard .nbt>span>b{white-space:nowrap;border:1px solid transparent;border-radius:6px;padding:2px 6px;font-size:13.5px;flex:none}
 .ccard .nbt>.t-get>b{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.ccard .ctot.nbt.cl{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ccard .csec.nsec{background:var(--surface)}
 .ccard .nbt .nbi{display:flex;align-items:center;gap:3px;flex:none;font-size:13px;font-weight:600;color:var(--muted)}
 .ccard .nbt .nbi .ce{width:82px;height:26px;padding:0 6px;font-size:13.5px;min-width:0}
 .ccard .nbt>.t-get .ce{border-color:var(--ok);background:var(--surface);color:var(--ink)}

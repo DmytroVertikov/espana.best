@@ -210,12 +210,12 @@
   }
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
-    var id=c.id;
+    var id=c.id,on=isOpen(c);
     function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
     return cell('t-n','Тариф<br>без IVA:',notaryNet(id),'Сумма тарифов всех переводов')
-      +cell('t-n','IVA<br>21%:',notaryVat(id),'21% от тарифа')
+      +(on?cell('t-n','IVA<br>21%:',notaryVat(id),'21% от тарифа')
       +cell('t-out','Платим<br>исполнителю:',notaryToExec(id),'Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
-      +cell('t-out','Платим<br>в AEAT (15%):',notaryRet(id),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
+      +cell('t-out','Платим<br>в AEAT (15%):',notaryRet(id),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы'):'')
       +cell('t-n','Стоимость<br>с IVA:',r2(notaryNet(id)+notaryVat(id)),'Тариф + IVA 21%')
       +cell('t-get','Клиент<br>платит нам:',notaryGross(id),'Сумма с IVA, которую клиент платит нам');
   }
@@ -314,14 +314,14 @@
   function cardInner(c){
     var notary=cur==='notary',lines=svcLines(c.id,cur),nt=notaryTotal(c.id),on=isOpen(c);
     var h='<div class="chead'+(notary?' nh':'')+'" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'
-      +(notary?'<span class="ctot nbt">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат'))+'</div>';
+      +(notary?'<span class="ctot nbt'+(on?'':' cl')+'">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат'))+'</div>';
     if(!on)return h;
     if(notary){
-      return h+'<div class="csec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
+      return h+'<div class="csec nsec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
         +nbNote(c)
         +'</div>'
-        +'<div class="csec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
+        +'<div class="csec nsec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
         +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
     }
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
