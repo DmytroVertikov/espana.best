@@ -925,8 +925,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (min-width:761px) and (max-width:1300px){.ccard .ctot{grid-template-columns:repeat(3,minmax(0,1fr))}.ccard .ctot>.t-svc{grid-row:1 / span 2}}
 @media (max-width:760px){.ccard .ctot{grid-template-columns:minmax(0,1fr)}.ccard .chead{grid-template-columns:none}}
 /* переводы: итого в заголовке карточки (стиль вкладки «Услуги»), сетка совпадает со строками переводов */
-.ccard .chead.nh{grid-template-columns:14px 52px minmax(120px,1fr) minmax(0,74%) 28px;column-gap:10px}
-.ccard .ctot.nbt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0}
+.ccard .chead.nh{grid-template-columns:14px 52px minmax(120px,1fr) minmax(0,80%);column-gap:10px}
+.ccard .ctot.nbt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.62fr) minmax(0,1.12fr) minmax(0,1.12fr) minmax(0,1fr) minmax(0,1.12fr);padding:0}
 .ccard .ctot.nbt>span{padding:8px 8px;gap:4px}
 .ccard .ctot.nbt>span:first-child{border-left:0}
 .ccard .ctot.nbt>span>span{white-space:normal;line-height:1.15;font-size:12px;min-width:0;flex:1 1 auto}
