@@ -1,4 +1,4 @@
-// Edge Function «staff-admin»: администратор CRM создаёт вход сотрудника и меняет ему пароль.
+// Edge Function «staff-admin»: администратор CRM создаёт вход сотрудника, меняет ему пароль и удаляет сотрудника полностью.
 // Вызывается из вкладки «Доступ» (access.js) с токеном вошедшего пользователя; всё остальное
 // (группы, права, отключение) делается функциями базы role_save / staff_update.
 // Деплой: supabase functions deploy staff-admin  (проверка JWT включена)
@@ -53,6 +53,16 @@ Deno.serve(async (req) => {
       const { data: t } = await admin.from("staff").select("user_id").eq("user_id", String(b.user_id || "")).maybeSingle();
       if (!t) return json({ error: "Сотрудник не найден" }, 404);
       const { error } = await admin.auth.admin.updateUserById(t.user_id, { password });
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+    if (b.action === "delete") {
+      const uid = String(b.user_id || "");
+      if (uid === me.user.id) return json({ error: "Нельзя удалить самого себя" }, 400);
+      const { data: t } = await admin.from("staff").select("user_id").eq("user_id", uid).maybeSingle();
+      if (!t) return json({ error: "Сотрудник не найден" }, 404);
+      // удаляется вход целиком; строка staff и выданные ему доступы удаляются каскадом, его запросы и записи в истории остаются
+      const { error } = await admin.auth.admin.deleteUser(uid);
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }

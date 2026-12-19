@@ -105,11 +105,14 @@
     $('grWho').textContent=label+'. Доступ действует на всю семью этого дела.';
     $('grUser').innerHTML='<option value="">Загрузка…</option>';$('grList').innerHTML='';$('grWarn').hidden=true;
     paintDur();$('grModal').hidden=false;
-    Promise.all([sb.rpc('staff_list').then(chk),sb.from('roles').select('id,name,is_admin,perms').then(chk)]).then(function(rs){
+    Promise.all([sb.rpc('staff_list').then(chk),sb.from('roles').select('id,name,is_admin,perms,sort_order').order('sort_order').order('id').then(chk)]).then(function(rs){
       roles=rs[1]||[];
       var adm={};roles.forEach(function(r){if(r.is_admin)adm[r.id]=1});
-      staff=(rs[0]||[]).filter(function(s){return s.active&&!adm[s.role_id]});
-      $('grUser').innerHTML=staff.length?staff.map(function(s){return '<option value="'+s.user_id+'">'+esc(s.name||s.email||'')+'</option>'}).join('')
+      var ord={},rname={};roles.forEach(function(r,i){ord[r.id]=i;rname[r.id]=r.name});
+      // сначала группа «Сотрудник», затем «Только просмотр» (порядок групп), внутри группы по дате создания
+      staff=(rs[0]||[]).filter(function(s){return s.active&&!adm[s.role_id]}).map(function(s,i){return {s:s,i:i}})
+        .sort(function(a,b){return (ord[a.s.role_id]-ord[b.s.role_id])||a.i-b.i}).map(function(o){return o.s});
+      $('grUser').innerHTML=staff.length?staff.map(function(s){return '<option value="'+s.user_id+'">'+esc(s.name||s.email||'')+' · '+esc(rname[s.role_id]||'')+'</option>'}).join('')
         :'<option value="">Нет сотрудников — создайте их во вкладке «Доступ»</option>';
       warn();return loadList();
     }).then(null,err);

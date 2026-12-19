@@ -6,7 +6,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
+  var myId=null,seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
   var KIND={delete:'Удалить',fix:'Исправить'},STATUS={open:'Ждёт',done:'Выполнено',rejected:'Отклонено'};
 
   function chk(r){if(r.error)throw r.error;return r.data}
@@ -16,6 +16,7 @@
   function load(){
     var jobs=[sb.rpc('requests_list').then(chk)];
     if(admin())jobs.push(sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk));
+    if(admin()&&!myId)jobs.push(sb.auth.getSession().then(function(r){myId=r.data&&r.data.session?r.data.session.user.id:null;return null}));
     return Promise.all(jobs).then(function(rs){
       reqs=rs[0]||[];
       if(admin()){roles=rs[1]||[];staff=rs[2]||[];grants=rs[3]||[]}
@@ -59,7 +60,8 @@
         +'<td class="c"><input type="checkbox" data-sf="active"'+(s.active?' checked':'')+' aria-label="Вход разрешён"></td>'
         +'<td class="mut">'+(s.last_sign_in?fmt(s.last_sign_in):'ещё не входил')+'</td>'
         +'<td><div class="acts"><button class="btn small" type="button" data-ssave="'+s.user_id+'" hidden>Сохранить</button>'
-        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button></div></td></tr>';
+        +'<button class="btn small ghost" type="button" data-spass="'+s.user_id+'">Новый пароль</button>'
+        +(s.user_id===myId?'':'<button class="btn small danger" type="button" data-sdel="'+s.user_id+'">Удалить</button>')+'</div></td></tr>';
     });
     h+='</tbody></table></div>';
     h+='<h3 class="ach">Новый сотрудник</h3><div class="acnew">'
@@ -130,7 +132,7 @@
     h+='<div class="acwrap"><table class="actbl"><thead><tr><th>Дата</th>'+(admin()?'<th>Кто</th>':'')+'<th>Что сделать</th><th>Запись</th><th>Описание</th><th>Статус</th></tr></thead><tbody>';
     list.forEach(function(r){
       var link=r.section==='clients'&&r.record_id?'<button class="lnkb" type="button" data-qopen="'+r.record_id+'">'+esc(r.record_label||'открыть')+'</button>':esc(r.record_label||'');
-      h+='<tr class="'+(r.status==='open'?'':'acdone')+'"><td class="mut">'+fmt(r.created_at)+'</td>'+(admin()?'<td>'+esc(r.author||'')+'</td>':'')
+      h+='<tr class="'+(r.status==='open'?'':'acdone')+'"><td class="mut">'+fmt(r.created_at)+'</td>'+(admin()?'<td>'+esc(r.author||'удалённый сотрудник')+'</td>':'')
         +'<td><span class="ackind '+r.kind+'">'+KIND[r.kind]+'</span></td><td><span class="mut">'+esc(ACL.SEC_NAME[r.section]||r.section)+'</span><br>'+link+'</td>'
         +'<td class="acnote">'+esc(r.note||'')+(r.admin_note?'<div class="mut">Ответ: '+esc(r.admin_note)+'</div>':'')+'</td><td>';
       if(r.status==='open'&&admin())h+='<input class="inl acans" data-qn="'+r.id+'" placeholder="Ответ (необязательно)"><div class="acqb"><button class="btn small" type="button" data-qdone="'+r.id+'">Выполнено</button><button class="btn small ghost" type="button" data-qrej="'+r.id+'">Отклонить</button></div>';
@@ -254,6 +256,13 @@
         .then(function(){toast('Сохранено');return load()}).then(render,function(e){err(e);return load().then(render)}).then(function(){busy=false});
       return;
     }
+    if(b.hasAttribute('data-sdel')){
+      var du=b.getAttribute('data-sdel'),ds=staff.filter(function(x){return x.user_id===du})[0];if(!ds)return;
+      if(!window.confirm('Удалить сотрудника «'+(ds.name||ds.email)+'» полностью?\n\nВход будет удалён без восстановления, выданные ему доступы пропадут. Его запросы администратору останутся в списке.\n\nЕсли нужно только закрыть вход на время, снимите галочку «Вход разрешён».'))return;
+      busy=true;b.disabled=true;
+      callFn({action:'delete',user_id:du}).then(function(){toast('Сотрудник удалён');return load()}).then(render,function(e){err(e);b.disabled=false}).then(function(){busy=false});
+      return;
+    }
     if(b.hasAttribute('data-spass')){
       var su=b.getAttribute('data-spass');
       openPass(staff.filter(function(x){return x.user_id===su})[0],b);
@@ -307,6 +316,6 @@
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    reset:function(){myId=null;roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();

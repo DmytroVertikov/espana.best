@@ -159,3 +159,15 @@ revoke all on function public.scoped(), public.can_case(integer), public.can_cli
 grant execute on function public.scoped(), public.can_case(integer), public.can_client(bigint), public.can_app(bigint), public.can_comm(bigint),
   public.my_grants(), public.grant_clients(uuid,integer[],timestamptz,text), public.grant_revoke(bigint), public.grants_list(integer)
   to authenticated;
+
+-- 6. Полное удаление сотрудника (миграция staff_delete_fks, Edge Function staff-admin, action "delete") --------------
+-- Запросы администратору и записи о том, кто выдал или отозвал доступ, остаются, автор становится пустым.
+alter table public.change_requests alter column created_by drop not null;
+alter table public.change_requests drop constraint change_requests_created_by_fkey,
+  add constraint change_requests_created_by_fkey foreign key (created_by) references auth.users(id) on delete set null;
+alter table public.change_requests drop constraint change_requests_resolved_by_fkey,
+  add constraint change_requests_resolved_by_fkey foreign key (resolved_by) references auth.users(id) on delete set null;
+alter table public.client_grants drop constraint client_grants_revoked_by_fkey,
+  add constraint client_grants_revoked_by_fkey foreign key (revoked_by) references auth.users(id) on delete set null;
+alter table public.client_grants drop constraint client_grants_granted_by_fkey,
+  add constraint client_grants_granted_by_fkey foreign key (granted_by) references auth.users(id) on delete set null;
