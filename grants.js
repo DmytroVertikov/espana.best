@@ -34,7 +34,7 @@
       +'<p class="hint grwarn" id="grWarn" hidden></p>'
       +'<div class="reql">До какого времени<div class="grdur" id="grDur" role="radiogroup" aria-label="Срок доступа"></div></div>'
       +'<label class="reql" id="grCustW" hidden>Дата и время окончания<input class="inl" id="grCust" type="datetime-local"></label>'
-      +'<label class="reql">Комментарий (необязательно)<input class="inl" id="grNote" placeholder="Например: заменяет Марию на сегодня" autocomplete="off"></label>'
+      +'<label class="reql">Комментарий (необязательно)<textarea class="inl" id="grNote" rows="2"></textarea></label>'
       +'<div class="mbtns"><button class="btn ghost" type="button" id="grClose">Закрыть</button><button class="btn" type="button" id="grGo">Выдать доступ</button></div></div>';
     document.body.appendChild(d);
     $('grClose').addEventListener('click',close);
@@ -52,8 +52,7 @@
   function durOpts(){
     var now=new Date(),t=new Date(now),tm=new Date(now);
     t.setHours(23,59,59,0);tm.setDate(tm.getDate()+1);tm.setHours(23,59,59,0);
-    var h1=new Date(now.getTime()+3600e3),h3=new Date(now.getTime()+3*3600e3);
-    var o=[['today','Сегодня до 23:59',t],['h1','1 час (до '+hm(h1)+')',h1],['h3','3 часа (до '+hm(h3)+')',h3],['tom','Завтра до 23:59',tm],['custom','Свой срок…',null]];
+    var o=[['today','Сегодня до 23:59',t],['tom','Завтра до 23:59',tm],['custom','Свой срок…',null]];
     // если до 23:59 осталось меньше пяти минут, «сегодня» не предлагаем
     if(t.getTime()-now.getTime()<5*60e3)o.shift();
     return o;
