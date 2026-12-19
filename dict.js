@@ -78,7 +78,7 @@
     dC.forEach(function(c,i){
       h+='<div class="drow cn"><span class="du">'+esc(c.number)+'</span><input class="inl" data-f="cname" data-i="'+i+'" value="'+esc(c.name)+'" placeholder="Название компании" aria-label="Название компании '+esc(c.number)+'" autocomplete="off"'+ro+'></div>';
     });
-    h+='<h4 class="dgh">Ставки по услугам</h4><div class="drow dhead rt"><span>Название</span><span>Услуга</span><span>Ставка</span><span></span></div>';
+    h+='<h4 class="dgh">Ставки по услугам</h4><div class="drow dhead rt"><span>Название</span><span>Ставка</span><span></span></div>';
     I.GROUPS.forEach(function(g){g.p.forEach(function(pr){
       var prod=pr[0],rows=[];
       dC.forEach(function(c,i){c.rates.forEach(function(x,k){if(x.product===prod)rows.push({c:c,i:i,x:x,k:k})})});
@@ -90,7 +90,6 @@
             var busyC=j!==r.i&&c.rates.some(function(y){return y.product===prod});
             return '<option value="'+j+'"'+(j===r.i?' selected':'')+(busyC?' disabled':'')+'>'+esc(compLabel(c))+'</option>';
           }).join('')+'</select>'
-          +'<span class="du">'+esc(I.PROD[prod].l)+'</span>'
           +'<span class="cmrate'+(fix?' fix':'')+'"><input class="inl rt" type="text" inputmode="decimal" data-f="crate" data-i="'+r.i+'" data-k="'+r.k+'" value="'+esc(r.x.rate)+'" aria-label="Ставка" placeholder="0"'+ro+'>'
           +(editC?'<button type="button" class="cmunit" data-cunit="'+r.i+':'+r.k+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button>':'<span class="cmunit">'+(fix?'€ фикс.':'%')+'</span>')+'</span>'
           +'<button type="button" class="ib del" data-cdel="'+r.i+':'+r.k+'" aria-label="Удалить ставку"'+ro+'>×</button></div>';
