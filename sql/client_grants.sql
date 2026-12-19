@@ -171,3 +171,7 @@ alter table public.client_grants drop constraint client_grants_revoked_by_fkey,
   add constraint client_grants_revoked_by_fkey foreign key (revoked_by) references auth.users(id) on delete set null;
 alter table public.client_grants drop constraint client_grants_granted_by_fkey,
   add constraint client_grants_granted_by_fkey foreign key (granted_by) references auth.users(id) on delete set null;
+
+-- 7. Категория данных «Страховки и уведомления» отдельно от «Резиденция» (миграция cat_notices, 2026-12-19)
+-- cat.notices управляет блоком страховок (client_insurances, case_insurances) и показом уведомлений; у группы «Сотрудник»:
+-- residence = true (вид и срок резиденции видны), notices = false. У остальных групп notices = прежнее значение residence.

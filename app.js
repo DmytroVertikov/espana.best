@@ -60,6 +60,8 @@
   };
   Object.keys(CAT_KEYS).forEach(function(c){CAT_KEYS[c].forEach(function(k){F[k].cat=c})});
   function fOk(f){return !f.cat||!window.ACL||ACL.cat(f.cat)}
+  // «Страховки и уведомления»: блок страховок, тексты про уведомления в Telegram и ссылка на Справочник (отдельное право от вида и срока резиденции)
+  function nOk(){return !window.ACL||ACL.cat('notices')}
   function canC(a){return !window.ACL||ACL.can('clients',a)}
   // Можно ли менять открытую карточку (у новой, ещё не сохранённой формы члена семьи — право «Добавление»)
   function editable(m){return saved[m]?canC('edit'):canC('add')}
@@ -71,7 +73,7 @@
   var TOP_KEYS=['residence_type','residence_until'];
   function topFieldsHtml(){
     var d=drafts[0];if(!d||!fOk(F.residence_type))return '';
-    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('')+'<div class="insbox full" data-ins="0">'+insHtml(0)+'</div>';
+    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('')+(nOk()?'<div class="insbox full" data-ins="0">'+insHtml(0)+'</div>':'');
   }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
   var resTypes=[],INS_MONTHS=2;
@@ -239,7 +241,7 @@
     return t?t.notify_months:null;
   }
   function notifyHint(f,m){
-    var d=drafts[m];if(!d)return '&nbsp;';
+    var d=drafts[m];if(!d||!nOk())return '&nbsp;';
     var v=norm(d[f.k]);
     if(!validIso(v))return '&nbsp;';
     var n=resMonths(norm(d.residence_type));
@@ -250,7 +252,7 @@
     if(f.kind==='nie')return 'Формат: X1234567L';
     if(f.kind==='cp')return 'Провинция подставится по индексу';
     if(f.kind==='tax')return 'Страны проживания или гражданства, необязательно';
-    if(f.kind==='residence')return 'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
+    if(f.kind==='residence')return !nOk()?'&nbsp;':'Варианты и сроки уведомлений редактируются в <button class="hlnk" type="button" data-opendict="1">Справочнике</button>';
     return f.notify?notifyHint(f,m):(f.k==='last_name'?'':'&nbsp;'); // у «Фамилии» пустая подсказка не занимает место: под полем стоит ссылка «Вторая фамилия»
   }
   function refreshHint(m,k){
@@ -478,7 +480,7 @@
       if(f.kind==='accounts'){h+=accHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
-    h+='</div>'+(isMain||!fOk(F.residence_type)?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
+    h+='</div>'+(isMain||!fOk(F.residence_type)||!nOk()?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
@@ -511,7 +513,7 @@
   }
   function loadIns(cn){
     insFor=null;insList=[];insBase={};insDraft={};
-    if(cn==null||!fOk(F.residence_type))return Promise.resolve();
+    if(cn==null||!fOk(F.residence_type)||!nOk())return Promise.resolve();
     return sb.rpc('case_insurances',{p_case:cn}).then(function(r){
       if(selCase!==cn)return;
       if(r.error){toast('Не удалось загрузить страховки: '+r.error.message);return}
