@@ -22,7 +22,7 @@ insert into public.roles(name,is_admin,perms,sort_order) values
    "commissions":{"view":false,"add":false,"edit":false,"del":false},
    "mediators":{"view":false,"add":false,"edit":false,"del":false},
    "dict":{"view":true,"add":false,"edit":false,"del":false},
-   "cat":{"contacts":true,"personal":true,"bank":true,"residence":true,"docs":true}}',1),
+   "cat":{"contacts":true,"personal":true,"bank":true,"residence":false,"docs":true}}',1),
  ('Только просмотр',false,'{
    "clients":{"view":true,"add":false,"edit":false,"del":false},
    "apps":{"view":false,"add":false,"edit":false,"del":false},
