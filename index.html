@@ -1038,3 +1038,59 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<datalist id="bankList"></datalist>
+<datalist id="viaList"><option value="CALLE"><option value="AVENIDA"><option value="PLAZA"><option value="PASEO"><option value="CAMINO"><option value="CARRETERA"><option value="PARTIDA"><option value="URBANIZACIÓN"><option value="RONDA"><option value="TRAVESÍA"><option value="GLORIETA"><option value="PASAJE"><option value="BULEVAR"><option value="POLÍGONO"><option value="LUGAR"><option value="BARRIO"></datalist>
+<input type="file" id="scanFile" accept="image/*,application/pdf,.pdf" hidden>
+<input type="file" id="docFile" multiple hidden>
+<div id="zoom" hidden><img id="zoomImg" alt=""></div>
+<div class="modal" id="confirm" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfText" hidden>
+  <div class="mbox">
+    <h3 id="cfTitle"></h3>
+    <p id="cfText"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="cfNo">Отмена</button>
+      <button class="btn dangerfill" type="button" id="cfYes">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="docAsk" role="alertdialog" aria-modal="true" aria-labelledby="daT" aria-describedby="daX" hidden>
+  <div class="mbox">
+    <h3 id="daT"></h3>
+    <p id="daX"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="daNo">Не сейчас</button>
+      <button class="btn" type="button" id="daYes">Создать папку</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="apConfirm" role="alertdialog" aria-modal="true" aria-labelledby="apCfT" aria-describedby="apCfX" hidden>
+  <div class="mbox">
+    <h3 id="apCfT"></h3>
+    <p id="apCfX"></p>
+    <div class="mbtns">
+      <button class="btn ghost" type="button" id="apCfNo">Отмена</button>
+      <button class="btn dangerfill" type="button" id="apCfYes">Удалить</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="layout.js?v=lk1"></script>
+<script src="mrz.js?v=es1"></script>
+<script src="mrzscan.js?v=addr1"></script>
+<script src="tieaddr.js?v=addr1"></script>
+<script src="acl.js?v=marital1"></script>
+<script src="scanpdf.js?v=pdf1"></script>
+<script src="app.js?v=acc1"></script>
+<script src="apps.js?v=sort1"></script>
+<script src="dict.js?v=docs2"></script>
+<script src="docs.js?v=acl1"></script>
+<script src="bill.js?v=cards12"></script>
+<script src="history.js?v=h1"></script>
+<script src="clientpick.js?v=pick2"></script>
+<script src="commissions.js?v=acl1"></script>
+<script src="mediators.js?v=acl1"></script>
+<script src="access.js?v=acl2"></script>
+</body>
+</html>
