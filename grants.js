@@ -136,11 +136,20 @@
       var firstTime=mine===null,before=mine||[];
       var removed=before.some(function(g){return list.every(function(n){return n.case_no!==g.case_no})});
       var added=list.some(function(n){return before.every(function(g){return g.case_no!==n.case_no})});
-      mine=list;paintHead(list);schedule();
+      mine=list;paintHead(list);paintBanner();schedule();
       if(firstTime)return;
       if(removed){toast('Срок доступа к клиенту истёк или доступ отозван. Страница обновится.');setTimeout(function(){location.reload()},1500)}
       else if(added){toast('Вам выдан доступ к клиенту');if(C.reloadClients)C.reloadClients()}
     },function(){});
+  }
+  // Плашка над карточкой клиента: до когда доступ и что просил сделать администратор
+  function paintBanner(){
+    var el=$('grBanner');if(!el)return;
+    var cs=C.getCase(),g=ACL.scoped()&&mine&&cs?mine.filter(function(x){return x.case_no===cs.cn})[0]:null;
+    if(!g){el.innerHTML='';el.className='';return}
+    el.className='grbanner';
+    el.innerHTML='<div class="grbt">Временный доступ к этому клиенту до '+esc(fmt(g.expires_at))+' ('+esc(left(g.expires_at))+')</div>'
+      +(g.note?'<div class="grbn"><b>Задание:</b> '+esc(g.note)+'</div>':'');
   }
   function schedule(){
     clearTimeout(timer);
@@ -149,7 +158,7 @@
     timer=setTimeout(check,Math.max(1000,Math.min(next,2147483000)));
   }
   window.GRANTS={
-    open:open,
+    open:open,paintBanner:paintBanner,
     start:function(){
       if(!ACL.scoped())return;
       mine=null;check();clearInterval(poll);poll=setInterval(check,30000);

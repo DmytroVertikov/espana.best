@@ -535,6 +535,7 @@
       +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
       +(histOk?'<div class="histbox" id="histBox"></div>':'')+'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
       +'<div class="tail">'+tail+'</div>';
+    if(window.GRANTS)GRANTS.paintBanner();
     renderMembers();
     refreshAllWa();
     if(billOk&&window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
