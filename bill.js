@@ -321,9 +321,9 @@
       return h+'<div class="csec nsec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
         +nbNote(c)
-        +'</div>'
-        +'<div class="csec nsec"><div class="cttl">Примечание</div><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
-        +'<div class="none">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></div></div>';
+        +'<div class="nfoot"><span class="cttl">Примечание</span><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
+        +'<span class="nlink">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></span></div>'
+        +'</div>';
     }
     h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
     if(nt)h+='<div class="sl ref"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro"><span class="rov">'+money(nt)+'</span> €</span></div>';
