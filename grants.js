@@ -130,8 +130,8 @@
     var map={},arr=[];
     (C.getClients()||[]).forEach(function(c){
       var m=map[c.case_no];
-      if(!m){m=map[c.case_no]={cn:c.case_no,names:[]};arr.push(m)}
-      m.names.push(C.nameOf(c)||'');
+      if(!m){m=map[c.case_no]={cn:c.case_no,names:[],rows:[]};arr.push(m)}
+      m.names.push(C.nameOf(c)||'');m.rows.push({no:c.member_no,nm:C.nameOf(c)||''});
     });
     arr.forEach(function(m){m.label='№'+m.cn+' '+(m.names[0]||'');m.hay=(m.cn+' '+m.names.join(' ')).toLowerCase()});
     return arr;
@@ -156,7 +156,7 @@
       +'<label class="reql">Комментарий (необязательно, виден сотруднику в карточке каждого клиента)<textarea class="inl" id="gfNote" rows="2">'+esc(F.note)+'</textarea></label>'
       +'<div class="reql">Клиенты<div class="gfbar"><input class="inl" id="gfQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(F.q)+'">'
       +'<button class="btn small ghost" type="button" id="gfAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="gfNone">Снять выбор</button></div>'
-      +'<div class="gflist" id="gfList"></div></div>'
+      +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="gfList"></div></div>'
       +'<div class="gfgo"><span class="mut" id="gfCnt"></span><button class="btn" type="button" id="gfGo">Дать доступ к выбранным клиентам</button></div></div>';
     function warn2(){
       var s=st.filter(function(x){return x.user_id===F.user})[0],r=s&&rr[s.role_id],w=el.querySelector('#gfWarn');
@@ -166,7 +166,8 @@
     function paintList(){
       var f=fMatch(all);
       el.querySelector('#gfList').innerHTML=f.length?f.map(function(m){
-        return '<label class="gfi"><input type="checkbox" data-gc="'+m.cn+'"'+(F.sel[m.cn]?' checked':'')+'> <span>'+esc(m.label)+(m.names.length>1?'<span class="mut gfm2">'+m.names.slice(1).map(function(n){return esc(n)}).join('<br>')+'</span>':'')+'</span></label>'}).join(''):'<p class="hint">Никого не найдено.</p>';
+        return m.rows.map(function(r,k){return '<label class="gfi'+(k?' gfs':'')+'"><input type="checkbox" data-gc="'+m.cn+'"'+(F.sel[m.cn]?' checked':'')+'> <span class="gfn">'+m.cn+'.'+r.no+'</span> '+esc(r.nm)+'</label>'}).join('')
+      }).join(''):'<p class="hint">Никого не найдено.</p>';
       cnt();
     }
     function cnt(){var n=Object.keys(F.sel).length;el.querySelector('#gfCnt').textContent='Выбрано клиентов: '+n}
@@ -178,7 +179,7 @@
     el.querySelector('#gfQ').addEventListener('input',function(e){F.q=e.target.value;paintList()});
     el.querySelector('#gfList').addEventListener('change',function(e){
       var c=e.target.getAttribute&&e.target.getAttribute('data-gc');if(c==null)return;
-      if(e.target.checked)F.sel[c]=1;else delete F.sel[c];cnt();
+      if(e.target.checked)F.sel[c]=1;else delete F.sel[c];Array.prototype.forEach.call(el.querySelectorAll('#gfList [data-gc="'+c+'"]'),function(x){x.checked=e.target.checked});cnt();
     });
     el.querySelector('#gfAll').addEventListener('click',function(){fMatch(all).forEach(function(m){F.sel[m.cn]=1});paintList()});
     el.querySelector('#gfNone').addEventListener('click',function(){F.sel={};paintList()});
