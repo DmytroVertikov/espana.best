@@ -116,7 +116,7 @@
       +(t.case_no&&t.client_name?'<span>Клиент: <button class="lnkb" type="button" data-gopen="'+t.case_no+'">'+esc(t.client_name)+'</button></span>':'')
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
     if(t.description)h+='<p class="tkd">'+esc(t.description)+'</p>';
-    if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно доработать:</b> '+esc(t.admin_note)+'</p>';
+    if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
     var btn='';
     if(mine&&t.status==='open')btn+='<button class="btn small" type="button" data-ta="start">Взять в работу</button>';
@@ -126,7 +126,7 @@
     if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button><button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
     if(act||adm)btn+='<button class="btn small ghost" type="button" data-ta="comment">Комментарий</button>';
     if(btn){
-      h+='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
+      h+='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
         +'<div class="tkbtn">'+btn+'</div></div>';
     }
     var ev=t.events||[];
@@ -159,11 +159,12 @@
   function act(id,a,b){
     var ta=box.querySelector('[data-draft="'+id+'"]'),text=ta?ta.value.trim():'';
     if(a==='return'&&!text){toast('Напишите, что нужно доделать');ta&&ta.focus();return}
+    if(a==='reopen'&&!text){toast('Напишите сотруднику, что нужно сделать заново');ta&&ta.focus();return}
     if(a==='comment'&&!text){toast('Напишите комментарий');ta&&ta.focus();return}
     if(a==='cancel'&&!window.confirm('Отменить задачу?'))return;
     busy=true;b.disabled=true;
     sb.rpc('task_action',{p_id:id,p_action:a,p_text:text||null}).then(chk).then(function(){
-      delete drafts[id];if(a==='comment'||a==='return'||a==='submit')openHist[id]=true;
+      delete drafts[id];if(a==='comment'||a==='return'||a==='submit'||a==='reopen')openHist[id]=true;
       toast({start:'Задача в работе',submit:admin()?'Задача выполнена':'Сдано на проверку',accept:'Задача принята',return:'Возвращено сотруднику',cancel:'Задача отменена',reopen:'Задача открыта заново',comment:'Комментарий добавлен'}[a]);
       return load();
     }).then(function(){draw();refresh()},function(e){err(e);b.disabled=false}).then(function(){busy=false});

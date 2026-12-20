@@ -150,7 +150,8 @@ begin
   elsif p_action = 'reopen' then
     if not adm then raise exception 'Возвращает в работу только администратор'; end if;
     if t.status not in ('done','cancelled') then raise exception 'Задача и так открыта'; end if;
-    update staff_tasks set status='open', closed_at=null, submitted_at=null, notified_at=null where id=p_id;
+    if coalesce(trim(p_text),'')='' then raise exception 'Напишите, что нужно сделать заново'; end if;
+    update staff_tasks set status='open', closed_at=null, submitted_at=null, notified_at=null, result=null, admin_note=trim(p_text) where id=p_id;
     perform _task_ev(p_id,'reopened',p_text);
   else
     raise exception 'Неизвестное действие';
