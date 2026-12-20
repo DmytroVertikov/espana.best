@@ -114,12 +114,6 @@ Deno.serve(async (req) => {
     supabase.from("commission_companies").select("id, name, number"),
     supabase.from("client_insurances").select("commission_id, until, notify_stop"),
   ]);
-  // Задачи сотрудникам (вкладка «Список дел»): просроченные, на сегодня и завтра, сданные на проверку
-  const { data: tk } = await supabase.from("staff_tasks")
-    .select("title, due_at, status, priority, assignee")
-    .in("status", ["open", "in_progress", "review"]);
-  const { data: stf } = await supabase.from("staff").select("user_id, name, email");
-  const stName = new Map((stf ?? []).map((x: any) => [x.user_id, x.name || x.email]));
   const dbErr = e1 || e2 || e3 || e4 || e5 || e6 || e7;
   if (dbErr) return new Response(dbErr.message, { status: 500 });
 
@@ -187,20 +181,6 @@ Deno.serve(async (req) => {
   resList.sort((a, b) => a.days - b.days);
   insList.sort((a, b) => a.days - b.days);
 
-  const dayOf = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(ts));
-  const tkWho = (t: any) => esc(stName.get(t.assignee) || "—");
-  const tkLine = (t: any) => {
-    const d = dayNo(dayOf(t.due_at)) - dayNo(todayStr);
-    const when = d < 0 ? `просрочено на ${-d} дн.` : d === 0 ? "сегодня" : "завтра";
-    return `• ${t.priority === "high" ? "❗ " : ""}${esc(t.title)} — ${tkWho(t)}, до ${ru(dayOf(t.due_at))} (${when})`;
-  };
-  const nowMs = Date.now();
-  const tkOver = (tk ?? []).filter((t: any) => t.status !== "review" && t.due_at && Date.parse(t.due_at) < nowMs)
-    .sort((a: any, b: any) => Date.parse(a.due_at) - Date.parse(b.due_at));
-  const tkSoon = (tk ?? []).filter((t: any) => t.status !== "review" && t.due_at && Date.parse(t.due_at) >= nowMs && dayNo(dayOf(t.due_at)) - dayNo(todayStr) <= 1)
-    .sort((a: any, b: any) => Date.parse(a.due_at) - Date.parse(b.due_at));
-  const tkReview = (tk ?? []).filter((t: any) => t.status === "review");
-
   const fmt = (r: Row) =>
     `• ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)} (${
       r.days < 0 ? `просрочено на ${-r.days} дн.` : `осталось ${r.days} дн.`
@@ -210,14 +190,11 @@ Deno.serve(async (req) => {
   const soon = rows.filter((r) => r.days >= 0);
 
   let text = `📋 <b>Сроки на ${ru(todayStr)}</b>\n`;
-  if (!rows.length && !resList.length && !insList.length && !tkOver.length && !tkSoon.length && !tkReview.length) text += "\nВсё спокойно, срочных нет ✅";
+  if (!rows.length && !resList.length && !insList.length) text += "\nВсё спокойно, срочных нет ✅";
   if (overdue.length) text += `\n🔴 <b>Просрочено:</b>\n${overdue.map(fmt).join("\n")}\n`;
   if (soon.length) text += `\n🟡 <b>Скоро:</b>\n${soon.map(fmt).join("\n")}\n`;
   if (resList.length) text += `\n🪪 <b>Резиденции:</b>\n${resList.map((e) => e.line).join("\n")}\n`;
-  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}\n`;
-  if (tkOver.length) text += `\n⏰ <b>Задачи просрочены:</b>\n${tkOver.map(tkLine).join("\n")}\n`;
-  if (tkSoon.length) text += `\n🗓 <b>Задачи на сегодня и завтра:</b>\n${tkSoon.map(tkLine).join("\n")}\n`;
-  if (tkReview.length) text += `\n🔎 <b>Ждут вашей проверки:</b>\n${tkReview.map((t: any) => `• ${esc(t.title)} — ${tkWho(t)}`).join("\n")}`;
+  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}`;
 
   const chatIds = (Deno.env.get("TELEGRAM_CHAT_IDS") ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
