@@ -485,8 +485,7 @@
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
-      +(saved[m]?'<div class="mdel">'+(canC('del')?'<button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button>'
-        :'<button class="btn small ghost" type="button" data-reqdel="'+m+'" title="Удалить может только администратор">Запросить удаление</button>')+'</div>':'')+'</div>';
+      +(saved[m]&&canC('del')?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')+'</div>';
   }
   /* ---------- страховки из «Комиссий» ---------- */
   function insHtml(m){
@@ -529,10 +528,8 @@
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
     var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),histOk=!!window.HIST&&(!A||A.cat('history')),top=topFieldsHtml();
-    var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>'
-      :'<button class="btn small ghost" type="button" data-reqdel="0" title="Удалить может только администратор">Запросить удаление</button>';
+    var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>':'';
     if(A&&A.isAdmin()&&saved[0])tail+='<button class="btn small ghost" type="button" data-grant="1" title="Дать сотруднику доступ к этому клиенту на время">Доступ сотрудникам</button>';
-    if(A&&!A.isAdmin())tail+='<button class="btn small ghost" type="button" data-reqfix="1" title="Сообщить администратору, что нужно исправить">Запрос на исправление</button>';
     if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
     m.innerHTML='<div id="grBanner"></div><h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
       +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
@@ -683,16 +680,6 @@
     }
     if(b.hasAttribute('data-sclose')){dropPrev(Number(b.getAttribute('data-sclose')));updateBar();return}
     if(b.hasAttribute('data-scan')){scanM=Number(b.getAttribute('data-scan'));if(!scanBusy)$('scanFile').click();return}
-    if(b.hasAttribute('data-reqdel')){
-      var qm=Number(b.getAttribute('data-reqdel')),qr=rows[qm];if(!qr)return;
-      var fam=qm===0&&Object.keys(rows).length>1;
-      ACL.request({section:'clients',id:qr.id,kind:'delete',label:selCase+'.'+qm+' '+nameOf(qr)+(fam?' (основной клиент, в деле '+Object.keys(rows).length+' чел.)':'')});return;
-    }
-    if(b.hasAttribute('data-reqfix')){
-      if(!rows[0])return;
-      var fm=focusM&&rows[focusM]?focusM:0;
-      ACL.request({section:'clients',id:rows[fm].id,kind:'fix',label:selCase+'.'+fm+' '+nameOf(rows[fm])});return;
-    }
     if(!(b.id==='delBtn'||b.hasAttribute('data-del')))return;
     askDelete(b.id==='delBtn'?0:Number(b.getAttribute('data-del')));
   });

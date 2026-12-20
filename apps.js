@@ -923,8 +923,7 @@
     var A=window.ACL;
     menuEl.innerHTML=(!A||A.can('clients','view')?'<button type=\"button\" role=\"menuitem\" data-act=\"card\">Карточка клиента</button>':'')
       +(!A||(A.can('clients','view')&&A.can('services','view'))?'<button type=\"button\" role=\"menuitem\" data-act=\"svc\">Услуги клиента</button>':'')
-      +(!window.ACL||ACL.can('apps','del')?'<button type=\"button\" role=\"menuitem\" class=\"danger\" data-act=\"del\">Удалить подачу</button>'
-        :'<button type=\"button\" role=\"menuitem\" data-act=\"reqdel\">Запросить удаление</button><button type=\"button\" role=\"menuitem\" data-act=\"reqfix\">Запрос на исправление</button>');
+      +(!window.ACL||ACL.can('apps','del')?'<button type=\"button\" role=\"menuitem\" class=\"danger\" data-act=\"del\">Удалить подачу</button>':'');
     document.body.appendChild(menuEl);
     var r=btn.getBoundingClientRect(),w=menuEl.offsetWidth,h=menuEl.offsetHeight;
     var left=Math.max(8,Math.min(r.left,window.innerWidth-w-8));
@@ -945,10 +944,6 @@
     var act=b.getAttribute('data-act'),a=findApp(menuId);hideMenu();
     if(!a||!a.clients)return;
     var cl=a.clients;
-    if(act==='reqdel'||act==='reqfix'){
-      ACL.request({section:'apps',id:a.id,kind:act==='reqdel'?'delete':'fix',label:cl.case_no+'.'+cl.member_no+' '+nameOf(cl)+(a.service?', '+a.service:'')+(a.expediente?', exp. '+a.expediente:'')});
-      return;
-    }
     if(act==='del'){
       ask('Удалить подачу?','Подача '+nameOf(cl)+' будет удалена вместе с дозапросами. Это действие нельзя будет отменить.','Удалить подачу',function(){
         sb.from('applications').delete().eq('id',a.id).then(function(r){
