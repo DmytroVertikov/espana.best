@@ -5,7 +5,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var seg='staff',rvCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
+  var mode='acc',SEGS={acc:['staff','roles'],todo:['grants','review']},seg='staff',rvCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
   
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
@@ -29,15 +29,17 @@
 
   /* ---------- отрисовка ---------- */
   function render(){
-    var p=$('accPane');
+    var p=$(mode==='acc'?'accPane':'todoPane');
     if(!admin()){p.innerHTML='';return}
-    var h='<h2 class="dh">Доступ</h2><p class="dsub">Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.</p>'
-      +'<div class="dseg" role="tablist">'
-      +'<button type="button" class="dsb" role="tab" data-seg="staff" aria-selected="'+(seg==='staff')+'">Сотрудники <span class="dn">'+staff.length+'</span></button>'
-      +'<button type="button" class="dsb" role="tab" data-seg="roles" aria-selected="'+(seg==='roles')+'">Группы и права <span class="dn">'+roles.length+'</span></button>'
-      +'<button type="button" class="dsb" role="tab" data-seg="grants" aria-selected="'+(seg==='grants')+'">Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>'
-      +'<button type="button" class="dsb" role="tab" data-seg="review" aria-selected="'+(seg==='review')+'">Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')+'</button>'
-      +'</div>';
+    var h=mode==='acc'?'<h2 class="dh">Доступ сотрудников</h2><p class="dsub">Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.</p>'
+      :'<h2 class="dh">Список дел</h2><p class="dsub">Доступ сотрудников к клиентам на время и проверка изменений, которые они внесли.</p>';
+    var B={
+      staff:'Сотрудники <span class="dn">'+staff.length+'</span>',
+      roles:'Группы и права <span class="dn">'+roles.length+'</span>',
+      grants:'Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span>',
+      review:'Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')
+    };
+    h+='<div class="dseg" role="tablist">'+SEGS[mode].map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
     h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
@@ -110,7 +112,7 @@
   }
   function grantsHtml(){
     var list=grants.filter(function(g){return showOldGr||g.active});
-    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» (вкладка «Группы и права»). Выдать доступ можно здесь сразу нескольким клиентам или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» («Доступ сотрудников → Группы и права»). Выдать доступ можно здесь сразу нескольким клиентам или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
       +'<div class="gfwrap"><div id="grForm"></div><div class="gfright"><h4 class="grh">Кому выдан доступ</h4>'
       +'<div class="acbar"><label class="chk2"><input type="checkbox" id="grOld"'+(showOldGr?' checked':'')+'> Показать и закончившиеся (за 30 дней)</label></div>';
     if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p></div></div>';
@@ -127,9 +129,11 @@
   /* ---------- действия ---------- */
   function dirty(){return Object.keys(edits).length>0||!!document.querySelector('#accPane [data-ssave]:not([hidden])')}
   function err(e){toast('Ошибка: '+(e&&e.message||e))}
-  function show(){
-    $('accPane').innerHTML='<p class="empty">Загрузка…</p>';
-    load().then(render,function(e){$('accPane').innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
+  function show(m){
+    mode=m||'acc';if(SEGS[mode].indexOf(seg)<0)seg=SEGS[mode][0];
+    var pn=$(mode==='acc'?'accPane':'todoPane');
+    pn.innerHTML='<p class="empty">Загрузка…</p>';
+    load().then(render,function(e){pn.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
   }
   function editRole(id){
     if(edits[id])return edits[id];
@@ -195,8 +199,9 @@
     passUser=null;if(passBack&&document.body.contains(passBack))passBack.focus();passBack=null;
   }
 
-  var pane=$('accPane');
-  pane.addEventListener('click',function(e){
+  var pane=$('accPane'),pane2=$('todoPane');
+  function cur(){return mode==='acc'?pane:pane2}
+  [pane,pane2].forEach(function(pn){pn.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     var sg=b.getAttribute('data-seg');
     if(sg){if(dirty()&&sg!==seg){toast('Сначала сохраните или отмените изменения');return}seg=sg;render();return}
@@ -235,7 +240,7 @@
       openPass(staff.filter(function(x){return x.user_id===su})[0],b);
       return;
     }
-    if(b.id==='rAdd'){editRole('new');render();var n=pane.querySelector('[data-rn="new"]');if(n){n.focus();n.select()}return}
+    if(b.id==='rAdd'){editRole('new');render();var n=cur().querySelector('[data-rn="new"]');if(n){n.focus();n.select()}return}
     if(b.hasAttribute('data-rundo')){delete edits[b.getAttribute('data-rundo')];render();return}
     if(b.hasAttribute('data-rsave')){
       var rid=b.getAttribute('data-rsave'),ed=edits[rid];if(!ed)return;
@@ -252,8 +257,8 @@
       busy=true;
       sb.rpc('role_delete',{p_id:+did}).then(chk).then(function(){delete edits[did];toast('Группа удалена');return load()}).then(render,err).then(function(){busy=false});
     }
-  });
-  pane.addEventListener('change',function(e){
+  })});
+  [pane,pane2].forEach(function(pn){pn.addEventListener('change',function(e){
     var el=e.target;
     if(el.id==='grOld'){showOldGr=el.checked;render();return}
     var tr=el.closest&&el.closest('tr[data-u]');
@@ -270,20 +275,20 @@
       if(act==='view'&&!el.checked)p[sec]={view:false,add:false,edit:false,del:false}; // без просмотра ничего
     }
     render();
-  });
-  pane.addEventListener('input',function(e){
+  })});
+  [pane,pane2].forEach(function(pn){pn.addEventListener('input',function(e){
     var el=e.target;
     var tr=el.closest&&el.closest('tr[data-u]');
     if(tr&&el.hasAttribute('data-sf')){var s2=tr.querySelector('[data-ssave]');if(s2)s2.hidden=false;return}
     var rid=el.getAttribute('data-rn');if(!rid)return;
     editRole(rid).name=el.value;
-    var sv=pane.querySelector('[data-rsave="'+rid+'"]');if(sv)sv.hidden=false;
-  });
+    var sv=cur().querySelector('[data-rsave="'+rid+'"]');if(sv)sv.hidden=false;
+  })});
 
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     setReviewCount:function(n){rvCount=n;countOpen();if(seg==='review')return;var s=document.querySelector('[data-seg="review"]');if(s){var bd=s.querySelector('.acbadge');if(n){if(!bd){bd=document.createElement('span');bd.className='acbadge';s.appendChild(document.createTextNode(' '));s.appendChild(bd)}bd.textContent=n}else if(bd)bd.remove()}},
-    refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){rvCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    refreshGrants:function(){if(!admin()||mode!=='todo')return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
+    reset:function(){rvCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';$('todoPane').innerHTML='';mode='acc';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();

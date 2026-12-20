@@ -1129,7 +1129,7 @@
 
   /* ---------- вкладки: «Данные клиентов» и «Подачи в процессе» ---------- */
   var tab='data';
-  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',med:'medPane',dict:'dictPane',acc:'accPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',med:'tabMed',dict:'tabDict',acc:'tabAcc'};
+  var TABPANE={data:'main',apps:'appsPane',svc:'svcPane',not:'notPane',com:'comPane',med:'medPane',dict:'dictPane',acc:'accPane',todo:'todoPane'},TABBTN={data:'tabData',apps:'tabApps',svc:'tabSvc',not:'tabNot',com:'tabCom',med:'tabMed',dict:'tabDict',acc:'tabAcc',todo:'tabTodo'};
   function tabBusy(t){
     if(t==='data'&&isDirty())return 'Сначала сохраните или отмените изменения';
     if(t==='apps'&&window.APPS&&APPS.isDirty())return 'Сначала сохраните или закройте изменения подачи';
@@ -1137,7 +1137,7 @@
     if(t==='com'&&window.COMM&&COMM.isDirty())return 'Сначала сохраните или отмените изменения комиссий';
     if(t==='med'&&window.MED&&MED.isDirty())return 'Сначала сохраните или отмените изменения выплат';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
-    if(t==='acc'&&window.ACCESS&&ACCESS.isDirty())return 'Сначала сохраните или отмените изменения на вкладке «Доступ»';
+    if(t==='acc'&&window.ACCESS&&ACCESS.isDirty())return 'Сначала сохраните или отмените изменения на вкладке «Доступ сотрудников»';
     return '';
   }
   function setTab(t){
@@ -1150,6 +1150,7 @@
       $(TABPANE[k]).hidden=k!==t;
       $(TABBTN[k]).setAttribute('aria-selected',k===t?'true':'false');
     });
+    $('tabAcc').hidden=t!=='acc'; // «Доступ сотрудников» открывается кнопкой справа от «Справочника»
     $('tabDict').hidden=t!=='dict'; // вкладка «Справочник» видна, только пока открыта (как в прототипе)
     if(t==='data'){if(!clients.length&&canC('view'))startData();updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
     else{
@@ -1160,7 +1161,8 @@
       if(t==='not'&&window.BILL)BILL.show('notary');
       if(t==='com'&&window.COMM)COMM.show();
       if(t==='med'&&window.MED)MED.show();
-      if(t==='acc'&&window.ACCESS)ACCESS.show();
+      if(t==='acc'&&window.ACCESS)ACCESS.show('acc');
+      if(t==='todo'&&window.ACCESS)ACCESS.show('todo');
     }
     return true;
   }
@@ -1179,7 +1181,7 @@
       $(TABPANE[k]).hidden=k!=='data';
       $(TABBTN[k]).setAttribute('aria-selected',k==='data'?'true':'false');
     });
-    $('tabDict').hidden=true;
+    $('tabDict').hidden=true;$('tabAcc').hidden=true;
   }
   $('tabData').addEventListener('click',function(){setTab('data')});
   $('tabApps').addEventListener('click',function(){setTab('apps')});
@@ -1189,6 +1191,8 @@
   $('tabMed').addEventListener('click',function(){setTab('med')});
   $('tabDict').addEventListener('click',function(){setTab('dict')});
   $('tabAcc').addEventListener('click',function(){setTab('acc')});
+  $('tabTodo').addEventListener('click',function(){setTab('todo')});
+  $('accBtn').addEventListener('click',function(){setTab('acc')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={

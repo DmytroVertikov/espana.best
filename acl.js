@@ -53,7 +53,8 @@
   function applyTabs(){
     Object.keys(TAB_SEC).forEach(function(id){var b=$(id);if(b)b.hidden=!can(TAB_SEC[id],'view')});
     var d=$('dictBtn');if(d)d.hidden=!can('dict','view');
-    var a=$('tabAcc');if(a){a.hidden=!(me&&me.admin);a.firstChild.nodeValue='Доступ'}
+    var a=$('tabTodo');if(a)a.hidden=!(me&&me.admin);
+    var ab=$('accBtn');if(ab)ab.hidden=!(me&&me.admin);
     paintWho();
     document.body.classList.toggle('no-clients',!can('clients','view'));
   }
