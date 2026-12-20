@@ -41,6 +41,7 @@
     h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
+    if(seg==='grants'&&window.GRANTS&&$('grForm'))GRANTS.mountForm($('grForm'),staff,roles,function(){ACCESS.refreshGrants()});
   }
   function roleOpts(sel){return roles.map(function(r){return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>'}).join('')}
   function staffHtml(){
@@ -109,7 +110,8 @@
   }
   function grantsHtml(){
     var list=grants.filter(function(g){return showOldGr||g.active});
-    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» (вкладка «Группы и права»). Новый доступ выдаётся в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» (вкладка «Группы и права»). Выдать доступ можно здесь сразу нескольким клиентам или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+      +'<div id="grForm"></div>'
       +'<div class="acbar"><label class="chk2"><input type="checkbox" id="grOld"'+(showOldGr?' checked':'')+'> Показать и закончившиеся (за 30 дней)</label></div>';
     if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p>';
     h+='<div class="acwrap"><table class="actbl"><thead><tr><th>Сотрудник</th><th>Клиент</th><th>Действует до</th><th>Статус</th><th></th></tr></thead><tbody>';

@@ -123,6 +123,81 @@
     open(cn,C.nameOf(cs.rows[0])||('Дело №'+cn));
   });
 
+
+  /* ---------- форма во вкладке «Доступ → Доступ к клиентам»: несколько клиентов сразу ---------- */
+  var F={sel:{},q:'',user:'',dur:'',cust:'',note:'',busy:false};
+  function fCases(){
+    var map={},arr=[];
+    (C.getClients()||[]).forEach(function(c){
+      var m=map[c.case_no];
+      if(!m){m=map[c.case_no]={cn:c.case_no,names:[]};arr.push(m)}
+      m.names.push(C.nameOf(c)||'');
+    });
+    arr.forEach(function(m){m.label='№'+m.cn+' '+(m.names[0]||'')+(m.names.length>1?' (+'+(m.names.length-1)+')':'');m.hay=(m.cn+' '+m.names.join(' ')).toLowerCase()});
+    return arr;
+  }
+  function fMatch(arr){var q=F.q.trim().toLowerCase();return q?arr.filter(function(m){return m.hay.indexOf(q)>=0}):arr}
+  function mountForm(el,staffArr,rolesArr,onDone){
+    if(!el)return;
+    var ord={},rname={},rr={};
+    rolesArr.forEach(function(r,i){ord[r.id]=i;rname[r.id]=r.name;rr[r.id]=r});
+    var st=staffArr.filter(function(s){return s.active&&!(rr[s.role_id]&&rr[s.role_id].is_admin)}).map(function(s,i){return {s:s,i:i}})
+      .sort(function(a,b){return (ord[a.s.role_id]-ord[b.s.role_id])||a.i-b.i}).map(function(o){return o.s});
+    if(!st.some(function(s){return s.user_id===F.user}))F.user=st.length?st[0].user_id:'';
+    var all=fCases();
+    var o=durOpts();
+    if(!o.some(function(x){return x[0]===F.dur}))F.dur=o[0][0];
+    if(!F.cust)F.cust=localInput(new Date(Date.now()+86400e3));
+    el.innerHTML='<div class="gfm"><h4 class="grh">Выдать доступ нескольким клиентам</h4>'
+      +'<div class="gfg"><label class="reql">Сотрудник<select class="inl" id="gfUser">'+(st.length?st.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===F.user?' selected':'')+'>'+esc(s.name||s.email||'')+' · '+esc(rname[s.role_id]||'')+'</option>'}).join(''):'<option value="">Нет сотрудников</option>')+'</select></label>'
+      +'<div class="reql">До какого времени<div class="grdur" id="gfDur">'+o.map(function(x){return '<label class="grd"><input type="radio" name="gfDur" value="'+x[0]+'"'+(x[0]===F.dur?' checked':'')+'> '+esc(x[1])+'</label>'}).join('')+'</div></div></div>'
+      +'<p class="hint grwarn" id="gfWarn" hidden></p>'
+      +'<label class="reql" id="gfCustW"'+(F.dur==='custom'?'':' hidden')+'>Дата и время окончания<input class="inl" id="gfCust" type="datetime-local" value="'+esc(F.cust)+'"></label>'
+      +'<label class="reql">Комментарий (необязательно, виден сотруднику в карточке каждого клиента)<textarea class="inl" id="gfNote" rows="2">'+esc(F.note)+'</textarea></label>'
+      +'<div class="reql">Клиенты<div class="gfbar"><input class="inl" id="gfQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(F.q)+'">'
+      +'<button class="btn small ghost" type="button" id="gfAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="gfNone">Снять выбор</button></div>'
+      +'<div class="gflist" id="gfList"></div></div>'
+      +'<div class="gfgo"><span class="mut" id="gfCnt"></span><button class="btn" type="button" id="gfGo">Выдать доступ выбранным</button></div></div>';
+    function warn2(){
+      var s=st.filter(function(x){return x.user_id===F.user})[0],r=s&&rr[s.role_id],w=el.querySelector('#gfWarn');
+      var sc=r&&r.perms&&r.perms.scope==='granted';w.hidden=!s||sc;
+      if(s&&!sc)w.textContent='Группа «'+r.name+'» и так видит всех клиентов, поэтому доступ ничего не ограничит. Чтобы сотрудник видел только выданных клиентов, включите флаг «Только клиенты с выданным доступом» в «Группы и права».';
+    }
+    function paintList(){
+      var f=fMatch(all);
+      el.querySelector('#gfList').innerHTML=f.length?f.map(function(m){
+        return '<label class="gfi"><input type="checkbox" data-gc="'+m.cn+'"'+(F.sel[m.cn]?' checked':'')+'> '+esc(m.label)+'</label>'}).join(''):'<p class="hint">Никого не найдено.</p>';
+      cnt();
+    }
+    function cnt(){var n=Object.keys(F.sel).length;el.querySelector('#gfCnt').textContent='Выбрано клиентов: '+n}
+    paintList();warn2();
+    el.querySelector('#gfUser').addEventListener('change',function(e){F.user=e.target.value;warn2()});
+    el.querySelector('#gfDur').addEventListener('change',function(){var r=el.querySelector('#gfDur input:checked');F.dur=r?r.value:'';el.querySelector('#gfCustW').hidden=F.dur!=='custom'});
+    el.querySelector('#gfCust').addEventListener('input',function(e){F.cust=e.target.value});
+    el.querySelector('#gfNote').addEventListener('input',function(e){F.note=e.target.value});
+    el.querySelector('#gfQ').addEventListener('input',function(e){F.q=e.target.value;paintList()});
+    el.querySelector('#gfList').addEventListener('change',function(e){
+      var c=e.target.getAttribute&&e.target.getAttribute('data-gc');if(c==null)return;
+      if(e.target.checked)F.sel[c]=1;else delete F.sel[c];cnt();
+    });
+    el.querySelector('#gfAll').addEventListener('click',function(){fMatch(all).forEach(function(m){F.sel[m.cn]=1});paintList()});
+    el.querySelector('#gfNone').addEventListener('click',function(){F.sel={};paintList()});
+    el.querySelector('#gfGo').addEventListener('click',function(){
+      if(F.busy)return;
+      var cases=Object.keys(F.sel).map(Number),e;
+      if(!F.user){toast('Выберите сотрудника');return}
+      if(!cases.length){toast('Выберите хотя бы одного клиента');return}
+      if(F.dur==='custom')e=F.cust?new Date(F.cust):null;else{var x=durOpts().filter(function(z){return z[0]===F.dur})[0];e=x?x[2]:null}
+      if(!e||isNaN(e.getTime())||e.getTime()<=Date.now()){toast('Срок доступа должен быть в будущем');return}
+      F.busy=true;this.disabled=true;
+      sb.rpc('grant_clients',{p_user:F.user,p_cases:cases,p_expires:e.toISOString(),p_note:F.note}).then(chk).then(function(){
+        toast('Доступ выдан: клиентов '+cases.length+', до '+fmt(e));
+        F.sel={};F.note='';
+        if(onDone)onDone();
+      }).then(null,err).then(function(){F.busy=false;var b=el.querySelector('#gfGo');if(b)b.disabled=false});
+    });
+  }
+
   /* ---------- сотрудник с ограничением по клиентам ---------- */
   var mine=null,timer=null,poll=null;
   function key(list){return list.map(function(g){return g.case_no}).sort().join(',')}
@@ -160,7 +235,7 @@
     timer=setTimeout(check,Math.max(1000,Math.min(next,2147483000)));
   }
   window.GRANTS={
-    open:open,paintBanner:paintBanner,
+    open:open,paintBanner:paintBanner,mountForm:mountForm,
     start:function(){
       if(!ACL.scoped())return;
       mine=null;check();clearInterval(poll);poll=setInterval(check,30000);

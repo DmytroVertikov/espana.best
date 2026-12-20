@@ -690,6 +690,8 @@ body[data-tab="svc"] .aptbl td.exl .ce.dt{width:92px}
 .svcac>div.on,.svcac>div:hover{background:var(--sel)}
 
 /* Вкладка «Комиссии компаниям» */
+body[data-tab="acc"] .body{grid-template-columns:minmax(0,1fr)}
+body[data-tab="acc"] .left,body[data-tab="acc"] .mnav{display:none}
 body[data-tab="com"] .body{grid-template-columns:minmax(0,1fr)}
 body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmsel{width:auto}
@@ -765,6 +767,14 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .grbox{width:min(520px,100%);max-height:92vh;overflow:auto}
 .grh{margin:14px 0 6px;font-size:14px}
 .grdur{display:flex;flex-wrap:wrap;gap:6px 16px;font-weight:400}
+.gfm{border:1px solid var(--line,#ddd);border-radius:10px;padding:12px 14px;margin:10px 0 16px;max-width:760px}
+.gfg{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-start}
+.gfg select.inl{width:auto;min-width:220px;max-width:100%}
+.gfbar{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+.gfbar input.inl{width:auto;flex:1 1 200px}
+.gflist{max-height:260px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:4px 8px}
+.gfi{display:flex;gap:8px;align-items:center;padding:3px 0;font-weight:400;cursor:pointer}
+.gfgo{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-top:10px}
 .grd{display:flex;gap:6px;align-items:center;font-weight:400;cursor:pointer}
 #grNote{resize:vertical;min-height:3.2em}
 .grbanner{margin:0 0 12px;padding:10px 14px;border:1px solid var(--accent);border-left-width:4px;border-radius:10px;background:var(--surface)}
@@ -1174,8 +1184,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=name1"></script>
 <script src="mediators.js?v=flt3"></script>
-<script src="access.js?v=rq2"></script>
-<script src="grants.js?v=rev1"></script>
+<script src="access.js?v=gf1"></script>
+<script src="grants.js?v=gf1"></script>
 <script src="review.js?v=rev2"></script>
 </body>
 </html>
