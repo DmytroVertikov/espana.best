@@ -127,11 +127,10 @@
   var mine=null,timer=null,poll=null;
   function key(list){return list.map(function(g){return g.case_no}).sort().join(',')}
   function paintHead(list){
-    var el=$('whoAmI');if(!el||!ACL.scoped())return;
-    var base=el.getAttribute('data-base');if(base==null){base=el.textContent;el.setAttribute('data-base',base)}
-    if(!list.length){el.textContent=base+' · нет доступа к клиентам';return}
+    if(!ACL.scoped())return;
+    if(!list.length){ACL.setExtra('grants','нет доступа к клиентам');return}
     var first=list.reduce(function(a,g){return !a||new Date(g.expires_at)<new Date(a)?g.expires_at:a},null);
-    el.textContent=base+' · клиентов с доступом: '+list.length+', ближайший срок до '+hm(first);
+    ACL.setExtra('grants','клиентов с доступом: '+list.length+', ближайший срок до '+hm(first));
   }
   function check(){
     return sb.rpc('my_grants').then(chk).then(function(list){

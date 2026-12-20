@@ -286,6 +286,7 @@
       $('addBtn').hidden=!canC('add');
       if(window.ACCESS)ACCESS.refreshBadge();
       if(window.GRANTS)GRANTS.start();
+      if(window.REVIEW)REVIEW.start();
       if(!canC('view')){setTab(ACL.firstTab());return}
       startData();
     },function(e){showLogin('Не удалось проверить права: '+(e&&e.message||e))});

@@ -37,6 +37,16 @@
     });
   }
 
+  // Строка в шапке: имя · группа и пометки от других модулей (доступы к клиентам, изменения на проверке)
+  var extras={};
+  function paintWho(){
+    var who=$('whoAmI');if(!who)return;
+    var t=me?((me.name||'')+(me.role?' · '+me.role:'')):'';
+    if(me)Object.keys(extras).forEach(function(k){if(extras[k])t+=' · '+extras[k]});
+    who.textContent=t;
+  }
+  function setExtra(k,text){extras[k]=text||'';paintWho()}
+
   /* ---------- вкладки ---------- */
   var TAB_SEC={tabData:'clients',tabApps:'apps',tabSvc:'services',tabNot:'notary',tabCom:'commissions',tabMed:'mediators'};
   var TAB_KEY={clients:'data',apps:'apps',services:'svc',notary:'not',commissions:'com',mediators:'med'};
@@ -44,7 +54,7 @@
     Object.keys(TAB_SEC).forEach(function(id){var b=$(id);if(b)b.hidden=!can(TAB_SEC[id],'view')});
     var d=$('dictBtn');if(d)d.hidden=!can('dict','view');
     var a=$('tabAcc');if(a){a.hidden=!me;a.firstChild.nodeValue=me&&me.admin?'Доступ':'Мои запросы'}
-    var who=$('whoAmI');if(who)who.textContent=me?((me.name||'')+(me.role?' · '+me.role:'')):'';
+    paintWho();
     document.body.classList.toggle('no-clients',!can('clients','view'));
   }
   // Первая вкладка, которую можно открыть (если «Данные клиентов» закрыты)
@@ -127,9 +137,9 @@
 
   window.ACL={
     SECS:SECS,ACTS:ACTS,CATS:CATS,SEC_NAME:SEC_NAME,
-    load:load,can:can,cat:cat,scoped:scoped,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
+    load:load,can:can,cat:cat,scoped:scoped,review:function(){return !!(me&&me.review)},setExtra:setExtra,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
     me:function(){return me},isAdmin:function(){return !!(me&&me.admin)},
     request:openReq,
-    reset:function(){me=null;if(window.GRANTS)GRANTS.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
+    reset:function(){me=null;extras={};if(window.GRANTS)GRANTS.stop();if(window.REVIEW)REVIEW.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
   };
 })();

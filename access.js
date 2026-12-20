@@ -6,7 +6,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var seg='staff',roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
+  var seg='staff',rvCount=0,roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
   var KIND={delete:'Удалить',fix:'Исправить'},STATUS={open:'Ждёт',done:'Выполнено',rejected:'Отклонено'};
 
   function chk(r){if(r.error)throw r.error;return r.data}
@@ -24,7 +24,7 @@
   }
   function countOpen(){
     openCnt=reqs.filter(function(r){return r.status==='open'&&(admin()||r.mine)}).length;
-    var b=$('accBadge');if(b){b.textContent=openCnt?String(openCnt):'';b.hidden=!openCnt}
+    var b=$('accBadge'),tot=openCnt+(admin()?rvCount:0);if(b){b.textContent=tot?String(tot):'';b.hidden=!tot}
   }
   function refreshBadge(){
     if(!ACL.me())return;
@@ -40,9 +40,11 @@
       +'<button type="button" class="dsb" role="tab" data-seg="staff" aria-selected="'+(seg==='staff')+'">Сотрудники <span class="dn">'+staff.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="roles" aria-selected="'+(seg==='roles')+'">Группы и права <span class="dn">'+roles.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="grants" aria-selected="'+(seg==='grants')+'">Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>'
+      +'<button type="button" class="dsb" role="tab" data-seg="review" aria-selected="'+(seg==='review')+'">Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')+'</button>'
       +'<button type="button" class="dsb" role="tab" data-seg="reqs" aria-selected="'+(seg==='reqs')+'">Запросы'+(openCnt?' <span class="acbadge">'+openCnt+'</span>':'')+'</button></div>';
-    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():reqsHtml();
+    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():seg==='review'?'<div id="rvBox"></div>':reqsHtml();
     p.innerHTML=h;
+    if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
   }
   function roleOpts(sel){return roles.map(function(r){return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>'}).join('')}
   function staffHtml(){
@@ -87,7 +89,8 @@
         return '<td class="c"><input type="checkbox" data-pr="'+id+'" data-ps="'+s[0]+'" data-pa="'+a[0]+'"'+(on?' checked':'')+dis+' aria-label="'+esc(s[1]+': '+a[1])+'"></td>';
       }).join('')+'</tr>';
     });
-    h+='</tbody></table><label class="accat acscope"><input type="checkbox" data-pr="'+id+'" data-pscope="1"'+(ro||p.scope!=='granted'?'':' checked')+dis+'> <span><b>Только клиенты с выданным доступом</b><span class="mut">Сотрудник видит и меняет во всех вкладках только тех клиентов, к которым администратор выдал доступ на время (кнопка «Доступ сотрудникам» в карточке клиента). Когда срок истёк, клиент пропадает.</span></span></label>'
+    h+='</tbody></table><label class="accat acscope"><input type="checkbox" data-pr="'+id+'" data-preview="1"'+(ro||p.review!=='required'?'':' checked')+dis+'> <span><b>Изменения требуют согласования администратора</b><span class="mut">Правки сотрудника сохраняются сразу, но попадают в «Согласование»: администратор видит, что изменено (было → стало), и подтверждает или отклоняет. При отклонении данные возвращаются.</span></span></label>'
+      +'<label class="accat acscope"><input type="checkbox" data-pr="'+id+'" data-pscope="1"'+(ro||p.scope!=='granted'?'':' checked')+dis+'> <span><b>Только клиенты с выданным доступом</b><span class="mut">Сотрудник видит и меняет во всех вкладках только тех клиентов, к которым администратор выдал доступ на время (кнопка «Доступ сотрудникам» в карточке клиента). Когда срок истёк, клиент пропадает.</span></span></label>'
       +'<div class="accats"><b>Данные клиента, которые видит группа</b> <span class="mut">(имя, фамилия и номер дела видны всем, кому открыты «Данные клиентов»)</span>';
     ACL.CATS.forEach(function(c){
       var on=ro||!!(p.cat&&p.cat[c[0]]);
@@ -291,6 +294,7 @@
     var ed=editRole(rid),p=ed.perms;
     var sec=el.getAttribute('data-ps'),act=el.getAttribute('data-pa'),c=el.getAttribute('data-pc');
     if(el.hasAttribute('data-pscope')){if(el.checked)p.scope='granted';else delete p.scope}
+    else if(el.hasAttribute('data-preview')){if(el.checked)p.review='required';else delete p.review}
     else if(c){p.cat=p.cat||{};p.cat[c]=el.checked}
     else{
       p[sec]=p[sec]||{};p[sec][act]=el.checked;
@@ -310,7 +314,8 @@
 
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
+    setReviewCount:function(n){rvCount=n;countOpen();if(seg==='review')return;var s=document.querySelector('[data-seg="review"]');if(s){var bd=s.querySelector('.acbadge');if(n){if(!bd){bd=document.createElement('span');bd.className='acbadge';s.appendChild(document.createTextNode(' '));s.appendChild(bd)}bd.textContent=n}else if(bd)bd.remove()}},
     refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    reset:function(){rvCount=0;roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();
