@@ -166,7 +166,7 @@
     function paintList(){
       var f=fMatch(all);
       el.querySelector('#gfList').innerHTML=f.length?f.map(function(m){
-        return '<label class="gfi"><input type="checkbox" data-gc="'+m.cn+'"'+(F.sel[m.cn]?' checked':'')+'> '+esc(m.label)+'</label>'}).join(''):'<p class="hint">Никого не найдено.</p>';
+        return '<label class="gfi"><input type="checkbox" data-gc="'+m.cn+'"'+(F.sel[m.cn]?' checked':'')+'> <span>'+esc(m.label)+(m.names.length>1?'<span class="mut gfm2">'+m.names.slice(1).map(function(n){return esc(n)}).join('<br>')+'</span>':'')+'</span></label>'}).join(''):'<p class="hint">Никого не найдено.</p>';
       cnt();
     }
     function cnt(){var n=Object.keys(F.sel).length;el.querySelector('#gfCnt').textContent='Выбрано клиентов: '+n}
