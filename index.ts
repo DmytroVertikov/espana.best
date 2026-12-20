@@ -1,5 +1,7 @@
 // Ежедневный отчёт о сроках дозапросов, резиденций и страховок -> Telegram
-// Запускается из pg_cron в 08:00 и 09:00 UTC, а отправляет только когда в Мадриде 10:00.
+// Запускается из pg_cron в :00, :15, :30 часов 08 и 09 UTC, а отправляет только когда в Мадриде 10:xx.
+// Повторные запуски нужны на случай сбоя платформы (503): после успешной отправки в таблицу
+// daily_report_log пишется отметка за сегодняшнюю дату, и последующие запуски в этот день ничего не шлют.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabase = createClient(
@@ -65,10 +67,10 @@ function nameOf(first: string, last: string) {
 }
 
 Deno.serve(async (req) => {
-  // force: отправить сразу, не дожидаясь 10:00
+  // force: отправить сразу, не дожидаясь 10:00 (и независимо от отметки «уже отправлено»)
   const { force } = await req.json().catch(() => ({}));
 
-  // Отправляем только когда в Мадриде 10:00 (учёт зимнего/летнего времени)
+  // Отправляем только когда в Мадриде 10:xx (учёт зимнего/летнего времени)
   const hour = Number(
     new Intl.DateTimeFormat("en-GB", {
       hour: "numeric", hour12: false, timeZone: "Europe/Madrid",
@@ -79,6 +81,14 @@ Deno.serve(async (req) => {
   const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" })
     .format(new Date()); // YYYY-MM-DD
   const today = new Date(todayStr + "T00:00:00Z");
+
+  // Уже отправляли сегодня (повторный запуск после успешной отправки) -> ничего не делаем
+  if (!force) {
+    const { data: sent, error: es } = await supabase
+      .from("daily_report_log").select("sent_on").eq("sent_on", todayStr).maybeSingle();
+    if (es) return new Response(es.message, { status: 500 });
+    if (sent) return new Response("already sent");
+  }
 
   const [
     { data: reqs, error: e1 },
@@ -104,6 +114,12 @@ Deno.serve(async (req) => {
     supabase.from("commission_companies").select("id, name, number"),
     supabase.from("client_insurances").select("commission_id, until, notify_stop"),
   ]);
+  // Задачи сотрудникам (вкладка «Список дел»): просроченные, на сегодня и завтра, сданные на проверку
+  const { data: tk } = await supabase.from("staff_tasks")
+    .select("title, due_at, status, priority, assignee")
+    .in("status", ["open", "in_progress", "review"]);
+  const { data: stf } = await supabase.from("staff").select("user_id, name, email");
+  const stName = new Map((stf ?? []).map((x: any) => [x.user_id, x.name || x.email]));
   const dbErr = e1 || e2 || e3 || e4 || e5 || e6 || e7;
   if (dbErr) return new Response(dbErr.message, { status: 500 });
 
@@ -171,6 +187,20 @@ Deno.serve(async (req) => {
   resList.sort((a, b) => a.days - b.days);
   insList.sort((a, b) => a.days - b.days);
 
+  const dayOf = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(ts));
+  const tkWho = (t: any) => esc(stName.get(t.assignee) || "—");
+  const tkLine = (t: any) => {
+    const d = dayNo(dayOf(t.due_at)) - dayNo(todayStr);
+    const when = d < 0 ? `просрочено на ${-d} дн.` : d === 0 ? "сегодня" : "завтра";
+    return `• ${t.priority === "high" ? "❗ " : ""}${esc(t.title)} — ${tkWho(t)}, до ${ru(dayOf(t.due_at))} (${when})`;
+  };
+  const nowMs = Date.now();
+  const tkOver = (tk ?? []).filter((t: any) => t.status !== "review" && t.due_at && Date.parse(t.due_at) < nowMs)
+    .sort((a: any, b: any) => Date.parse(a.due_at) - Date.parse(b.due_at));
+  const tkSoon = (tk ?? []).filter((t: any) => t.status !== "review" && t.due_at && Date.parse(t.due_at) >= nowMs && dayNo(dayOf(t.due_at)) - dayNo(todayStr) <= 1)
+    .sort((a: any, b: any) => Date.parse(a.due_at) - Date.parse(b.due_at));
+  const tkReview = (tk ?? []).filter((t: any) => t.status === "review");
+
   const fmt = (r: Row) =>
     `• ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)} (${
       r.days < 0 ? `просрочено на ${-r.days} дн.` : `осталось ${r.days} дн.`
@@ -180,11 +210,14 @@ Deno.serve(async (req) => {
   const soon = rows.filter((r) => r.days >= 0);
 
   let text = `📋 <b>Сроки на ${ru(todayStr)}</b>\n`;
-  if (!rows.length && !resList.length && !insList.length) text += "\nВсё спокойно, срочных нет ✅";
+  if (!rows.length && !resList.length && !insList.length && !tkOver.length && !tkSoon.length && !tkReview.length) text += "\nВсё спокойно, срочных нет ✅";
   if (overdue.length) text += `\n🔴 <b>Просрочено:</b>\n${overdue.map(fmt).join("\n")}\n`;
   if (soon.length) text += `\n🟡 <b>Скоро:</b>\n${soon.map(fmt).join("\n")}\n`;
   if (resList.length) text += `\n🪪 <b>Резиденции:</b>\n${resList.map((e) => e.line).join("\n")}\n`;
-  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}`;
+  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}\n`;
+  if (tkOver.length) text += `\n⏰ <b>Задачи просрочены:</b>\n${tkOver.map(tkLine).join("\n")}\n`;
+  if (tkSoon.length) text += `\n🗓 <b>Задачи на сегодня и завтра:</b>\n${tkSoon.map(tkLine).join("\n")}\n`;
+  if (tkReview.length) text += `\n🔎 <b>Ждут вашей проверки:</b>\n${tkReview.map((t: any) => `• ${esc(t.title)} — ${tkWho(t)}`).join("\n")}`;
 
   const chatIds = (Deno.env.get("TELEGRAM_CHAT_IDS") ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
@@ -199,9 +232,16 @@ Deno.serve(async (req) => {
           text: text.slice(0, 4000), // лимит Telegram 4096 символов
           parse_mode: "HTML",
         }),
-      }).then((r) => r.status)
+      }).then((r) => r.status).catch(() => 0)
     ),
   );
 
-  return new Response(JSON.stringify(results));
+  // Отметка «отправлено» — только если все чаты получили сообщение; иначе следующий запуск повторит
+  const ok = results.length > 0 && results.every((s) => s === 200);
+  if (ok && !force) {
+    await supabase.from("daily_report_log").upsert({ sent_on: todayStr });
+  }
+
+  return new Response(JSON.stringify(results), { status: ok || force ? 200 : 502 });
 });
+

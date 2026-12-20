@@ -285,6 +285,7 @@
       showApp();ACL.applyTabs();ACL.watch();
       $('addBtn').hidden=!canC('add');
       if(window.ACCESS)ACCESS.refreshBadge();
+      if(window.TASKS)TASKS.start();
       if(window.GRANTS)GRANTS.start();
       if(window.REVIEW)REVIEW.start();
       if(!canC('view')){setTab(ACL.firstTab());return}

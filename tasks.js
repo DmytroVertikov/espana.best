@@ -1,0 +1,244 @@
+/* Задачи сотрудникам («Список дел → Задачи»): срок, исполнитель, приоритет, необязательно клиент, контроль исполнения.
+   Администратор ставит задачу и видит все; сотрудник видит только свои: берёт в работу и сдаёт на проверку с отчётом;
+   администратор принимает или возвращает с замечанием. Просрочка считается по сроку. Вся логика и права в базе
+   (sql/tasks.sql: tasks_list, task_save, task_action, task_delete, tasks_counts), здесь только интерфейс.
+   Значок на вкладке: у сотрудника просрочено и новые, у администратора на проверке и просрочено. */
+(function(){
+  'use strict';
+  var C=window.CRM;if(!C)return;
+  var sb=C.sb,esc=C.esc,toast=C.toast;
+  var $=function(id){return document.getElementById(id)};
+  function chk(r){if(r.error)throw r.error;return r.data}
+  function err(e){toast('Ошибка: '+(e&&e.message||e))}
+  function p2(n){return n<10?'0'+n:''+n}
+  function fmt(ts){var d=new Date(ts);return p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes())}
+  function localInput(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())}
+  function plural(n,a,b,c){var m=n%100,k=n%10;return (m>10&&m<20)?c:k===1?a:(k>=2&&k<=4)?b:c}
+  function span(ms){
+    var m=Math.floor(ms/60000),h=Math.floor(m/60),d=Math.floor(h/24);
+    if(d>=1)return d+' '+plural(d,'день','дня','дней');
+    if(h>=1)return h+' ч';
+    return Math.max(m,1)+' мин';
+  }
+  function admin(){return !!(window.ACL&&ACL.isAdmin())}
+
+  var ST={open:'Новая',in_progress:'В работе',review:'На проверке',done:'Выполнена',cancelled:'Отменена'};
+  var EV={created:'Задача поставлена',edited:'Изменена',started:'Взята в работу',submitted:'Сдана на проверку',accepted:'Принята',
+    returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
+  var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
+
+  var tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,busy=false,timer=null,lastFresh=null;
+  var openHist={},drafts={},form={};
+
+  function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
+  function isOver(t){return (t.status==='open'||t.status==='in_progress')&&t.due_at&&new Date(t.due_at).getTime()<Date.now()}
+  function match(t,f){
+    if(f==='active')return isActive(t);
+    if(f==='review')return t.status==='review';
+    if(f==='over')return isOver(t);
+    return !isActive(t);
+  }
+
+  /* ---------- загрузка ---------- */
+  function load(){
+    var ps=[sb.rpc('tasks_list').then(chk)];
+    if(admin()){
+      ps.push(sb.rpc('staff_list').then(chk));
+      ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
+    }
+    ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
+    return Promise.all(ps).then(function(rs){
+      tasks=rs[0]||[];
+      if(admin()){staff=(rs[1]||[]).filter(function(s){return s.active});people=rs[2]||[];uid=rs[3]}else uid=rs[1];
+    });
+  }
+  function reload(){return load().then(function(){draw();refresh()})}
+
+  /* ---------- форма (администратор) ---------- */
+  function clientLabel(c){return '№'+c.case_no+' · '+((c.first_name||'')+' '+(c.last_name||'')).trim()}
+  function clientOpts(){
+    var seen={},h='';
+    people.forEach(function(c){if(seen[c.case_no])return;seen[c.case_no]=1;h+='<option value="'+esc(clientLabel(c))+'"></option>'});
+    return h;
+  }
+  function caseOf(v){var m=/^\s*№?\s*(\d+)/.exec(v||'');return m?+m[1]:null}
+  function emptyForm(){return {title:'',desc:'',assignee:'',client:'',priority:false,due:''}}
+  function formFor(t){
+    var c=t.case_no&&people.filter(function(x){return x.case_no===t.case_no})[0];
+    return {title:t.title,desc:t.description||'',assignee:t.assignee||'',client:t.case_no?(c?clientLabel(c):'№'+t.case_no):'',priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
+  }
+  function formHtml(){
+    var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
+      +'<div class="tkgrid">'
+      +'<label class="tkw">Что нужно сделать<input class="inl" id="tkTitle" value="'+esc(f.title)+'" placeholder="Например: позвонить клиенту и уточнить документы" autocomplete="off"></label>'
+      +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
+      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
+      +'<label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
+      +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div>'
+      +'<label>Клиент (необязательно)<input class="inl" id="tkClient" list="tkClients" value="'+esc(f.client)+'" placeholder="номер дела или имя" autocomplete="off"><datalist id="tkClients">'+clientOpts()+'</datalist></label>'
+      +'<label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label>'
+      +'<label class="tkw">Подробности<textarea class="inl" id="tkDesc" rows="2" placeholder="Что именно, где взять данные, что считать результатом">'+esc(f.desc)+'</textarea></label>'
+      +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
+      +(editId?'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>':'')+'</div></section>';
+    return h;
+  }
+  function readForm(){
+    form={title:$('tkTitle').value,desc:$('tkDesc').value,assignee:$('tkWho').value,client:$('tkClient').value,priority:$('tkPri').checked,due:$('tkDue').value};
+  }
+  function save(){
+    readForm();
+    if(!form.title.trim()){toast('Напишите, что нужно сделать');$('tkTitle').focus();return}
+    if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
+    var cn=caseOf(form.client);
+    if(form.client.trim()&&cn==null){toast('Клиента выберите из списка или укажите номер дела');$('tkClient').focus();return}
+    busy=true;
+    sb.rpc('task_save',{p_id:editId,p_title:form.title,p_desc:form.desc,p_assignee:form.assignee,p_case:cn,p_priority:form.priority?'high':'normal',
+      p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
+      .then(function(){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load()})
+      .then(function(){draw();refresh()},err).then(function(){busy=false});
+  }
+
+  /* ---------- список ---------- */
+  function dueHtml(t){
+    if(!t.due_at)return '<span class="mut">без срока</span>';
+    var ms=new Date(t.due_at).getTime()-Date.now(),h='до '+fmt(t.due_at);
+    if(!isActive(t)||t.status==='review')return h;
+    return h+' <span class="tkrel'+(ms<0?' over':ms<864e5?' soon':'')+'">'+(ms<0?'просрочено на '+span(-ms):'осталось '+span(ms))+'</span>';
+  }
+  function cardHtml(t){
+    var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
+    var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
+      +'<div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
+      +(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')
+      +'<b class="tkt">'+esc(t.title)+'</b></div>'
+      +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
+      +'<span>Срок: '+dueHtml(t)+'</span>'
+      +(t.case_no&&t.client_name?'<span>Клиент: <button class="lnkb" type="button" data-gopen="'+t.case_no+'">'+esc(t.client_name)+'</button></span>':'')
+      +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
+    if(t.description)h+='<p class="tkd">'+esc(t.description)+'</p>';
+    if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно доработать:</b> '+esc(t.admin_note)+'</p>';
+    if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
+    var btn='';
+    if(mine&&t.status==='open')btn+='<button class="btn small" type="button" data-ta="start">Взять в работу</button>';
+    if(mine&&(t.status==='open'||t.status==='in_progress'))btn+='<button class="btn small'+(t.status==='open'?' ghost':'')+'" type="button" data-ta="submit">'+(adm?'Выполнена':'Сдать на проверку')+'</button>';
+    if(adm&&t.status==='review')btn+='<button class="btn small" type="button" data-ta="accept">Принять</button><button class="btn small ghost" type="button" data-ta="return">Вернуть на доработку</button>';
+    if(adm&&act)btn+='<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить</button>';
+    if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button><button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
+    if(act||adm)btn+='<button class="btn small ghost" type="button" data-ta="comment">Комментарий</button>';
+    if(btn){
+      h+='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
+        +'<div class="tkbtn">'+btn+'</div></div>';
+    }
+    var ev=t.events||[];
+    if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
+      +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
+    return h+'</article>';
+  }
+  function draw(){
+    if(!box)return;
+    var adm=admin(),h='';
+    if(adm){if(!form.title&&!form.assignee&&!editId&&!form.desc&&!form.due)form=emptyForm();h+=formHtml()}
+    var base=tasks.filter(function(t){return !who||t.assignee===who});
+    h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
+      var n=base.filter(function(t){return match(t,f[0])}).length;
+      return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
+    }).join('')+'</div>';
+    if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
+      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+    h+='</div>';
+    var list=base.filter(function(t){return match(t,flt)});
+    if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
+    h+=list.length?'<div class="tklist">'+list.map(cardHtml).join('')+'</div>'
+      :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
+    var sy=window.scrollY;
+    box.innerHTML=h;
+    window.scrollTo(0,sy);
+  }
+
+  /* ---------- действия ---------- */
+  function act(id,a,b){
+    var ta=box.querySelector('[data-draft="'+id+'"]'),text=ta?ta.value.trim():'';
+    if(a==='return'&&!text){toast('Напишите, что нужно доделать');ta&&ta.focus();return}
+    if(a==='comment'&&!text){toast('Напишите комментарий');ta&&ta.focus();return}
+    if(a==='cancel'&&!window.confirm('Отменить задачу?'))return;
+    busy=true;b.disabled=true;
+    sb.rpc('task_action',{p_id:id,p_action:a,p_text:text||null}).then(chk).then(function(){
+      delete drafts[id];if(a==='comment'||a==='return'||a==='submit')openHist[id]=true;
+      toast({start:'Задача в работе',submit:admin()?'Задача выполнена':'Сдано на проверку',accept:'Задача принята',return:'Возвращено сотруднику',cancel:'Задача отменена',reopen:'Задача открыта заново',comment:'Комментарий добавлен'}[a]);
+      return load();
+    }).then(function(){draw();refresh()},function(e){err(e);b.disabled=false}).then(function(){busy=false});
+  }
+  function onClick(e){
+    var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
+    if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
+    if(b.hasAttribute('data-gopen')){
+      var gc=+b.getAttribute('data-gopen');
+      if(!(C.getClients()||[]).some(function(x){return x.case_no===gc})){toast('Клиент недоступен или не найден');return}
+      C.openClient(gc,0);return;
+    }
+    if(b.hasAttribute('data-dp')){
+      var v=b.getAttribute('data-dp'),inp=$('tkDue');
+      if(v==='-'){inp.value='';return}
+      var cur=inp.value&&inp.value.length>=16?inp.value.slice(11,16):'18:00',d=new Date();
+      d.setDate(d.getDate()+(+v));
+      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;return;
+    }
+    if(b.id==='tkSave'){save();return}
+    if(b.id==='tkCancelEdit'){editId=null;form=emptyForm();draw();return}
+    if(b.hasAttribute('data-tedit')){
+      var id=+b.getAttribute('data-tedit'),t=tasks.filter(function(x){return x.id===id})[0];if(!t)return;
+      editId=id;form=formFor(t);draw();window.scrollTo(0,0);return;
+    }
+    if(b.hasAttribute('data-tdel')){
+      if(!window.confirm('Удалить задачу вместе с историей? Это нельзя отменить.'))return;
+      busy=true;
+      sb.rpc('task_delete',{p_id:+b.getAttribute('data-tdel')}).then(chk).then(function(){toast('Задача удалена');return load()}).then(function(){draw();refresh()},err).then(function(){busy=false});
+      return;
+    }
+    if(b.hasAttribute('data-ta')){act(+b.closest('[data-t]').getAttribute('data-t'),b.getAttribute('data-ta'),b)}
+  }
+  function onInput(e){
+    var el=e.target;
+    if(el.hasAttribute&&el.hasAttribute('data-draft'))drafts[el.getAttribute('data-draft')]=el.value;
+  }
+  function onChange(e){
+    if(e.target.id==='tkFilter'){who=e.target.value;draw()}
+  }
+
+  /* ---------- вкладка и значок ---------- */
+  function mount(el){
+    if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange)}
+    box=el;
+    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);
+    el.addEventListener('toggle',function(e){var d=e.target;if(d&&d.hasAttribute&&d.hasAttribute('data-h'))openHist[d.getAttribute('data-h')]=d.open},true);
+    el.innerHTML='<p class="empty">Загрузка…</p>';
+    return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
+  }
+  function refresh(){
+    if(!window.ACL||!ACL.me())return Promise.resolve();
+    return sb.rpc('tasks_counts').then(function(r){
+      if(r.error||!r.data)return;
+      var c=r.data,adm=admin(),n=adm?(c.review||0)+(c.overdue||0):(c.overdue||0)+(c.fresh||0);
+      if(window.ACCESS)ACCESS.setTaskCount(n);
+      if(!adm){
+        ACL.setExtra('tasks',c.overdue?'просрочено задач: '+c.overdue:c.fresh?'новых задач: '+c.fresh:'');
+        if(lastFresh!=null&&c.fresh>lastFresh)toast('Вам поставили новую задачу');
+        lastFresh=c.fresh;
+      }
+    });
+  }
+  function start(){
+    stop();refresh();
+    timer=setInterval(function(){
+      if(document.hidden)return;
+      refresh();
+      // открытый список обновляем, если в нём ничего не вводят
+      var typing=document.activeElement&&box&&box.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if(box&&box.offsetParent!==null&&!busy&&!typing)load().then(draw,function(){});
+    },300000);
+  }
+  function stop(){if(timer)clearInterval(timer);timer=null}
+  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;form={};drafts={};openHist={};lastFresh=null}
+
+  window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
+})();

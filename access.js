@@ -5,7 +5,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var mode='acc',SEGS={acc:['staff','roles'],todo:['grants','review']},seg='staff',rvCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
+  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants','review']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
   
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
@@ -20,7 +20,7 @@
   }
   // Цифра на вкладке «Доступ»: изменения сотрудников, ждущие согласования
   function countOpen(){
-    var b=$('accBadge'),tot=admin()?rvCount:0;if(b){b.textContent=tot?String(tot):'';b.hidden=!tot}
+    var b=$('accBadge'),tot=(admin()?rvCount:0)+tkCount;if(b){b.textContent=tot?String(tot):'';b.hidden=!tot}
   }
   function refreshBadge(){
     if(!ACL.me()||!admin()||!window.REVIEW)return;
@@ -30,18 +30,21 @@
   /* ---------- отрисовка ---------- */
   function render(){
     var p=$(mode==='acc'?'accPane':'todoPane');
-    if(!admin()){p.innerHTML='';return}
+    if(!admin()&&mode==='acc'){p.innerHTML='';return}
+    var segs=admin()?SEGS[mode]:['tasks'];
     var h=mode==='acc'?'<h2 class="dh">Доступ сотрудников</h2><p class="dsub">Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.</p>'
-      :'<h2 class="dh">Список дел</h2><p class="dsub">Доступ сотрудников к клиентам на время и проверка изменений, которые они внесли.</p>';
+      :'<h2 class="dh">Список дел</h2><p class="dsub">'+(admin()?'Задачи сотрудникам со сроками и проверкой исполнения, доступ сотрудников к клиентам на время и проверка изменений, которые они внесли.':'Ваши задачи со сроками: возьмите в работу и сдайте на проверку с отчётом.')+'</p>';
     var B={
+      tasks:'Задачи',
       staff:'Сотрудники <span class="dn">'+staff.length+'</span>',
       roles:'Группы и права <span class="dn">'+roles.length+'</span>',
       grants:'Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span>',
       review:'Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')
     };
-    h+='<div class="dseg" role="tablist">'+SEGS[mode].map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
-    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
+    if(segs.length>1)h+='<div class="dseg" role="tablist">'+segs.map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
+    h+=seg==='tasks'?'<div id="tkBox"></div>':seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
+    if(seg==='tasks'&&window.TASKS)TASKS.mount($('tkBox'));
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
     if(seg==='grants'&&window.GRANTS&&$('grForm'))GRANTS.mountForm($('grForm'),staff,roles,function(){ACCESS.refreshGrants()});
   }
@@ -130,7 +133,7 @@
   function dirty(){return Object.keys(edits).length>0||!!document.querySelector('#accPane [data-ssave]:not([hidden])')}
   function err(e){toast('Ошибка: '+(e&&e.message||e))}
   function show(m){
-    mode=m||'acc';if(SEGS[mode].indexOf(seg)<0)seg=SEGS[mode][0];
+    mode=m||'acc';if(SEGS[mode].indexOf(seg)<0||(!admin()&&mode==='todo'))seg=SEGS[mode][0];
     var pn=$(mode==='acc'?'accPane':'todoPane');
     pn.innerHTML='<p class="empty">Загрузка…</p>';
     load().then(render,function(e){pn.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
@@ -288,7 +291,8 @@
   window.ACCESS={
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     setReviewCount:function(n){rvCount=n;countOpen();if(seg==='review')return;var s=document.querySelector('[data-seg="review"]');if(s){var bd=s.querySelector('.acbadge');if(n){if(!bd){bd=document.createElement('span');bd.className='acbadge';s.appendChild(document.createTextNode(' '));s.appendChild(bd)}bd.textContent=n}else if(bd)bd.remove()}},
+    setTaskCount:function(n){tkCount=n||0;countOpen()},
     refreshGrants:function(){if(!admin()||mode!=='todo')return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){rvCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';$('todoPane').innerHTML='';mode='acc';var b=$('accBadge');if(b)b.hidden=true}
+    reset:function(){rvCount=0;tkCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';$('todoPane').innerHTML='';mode='acc';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();

@@ -53,7 +53,7 @@
   function applyTabs(){
     Object.keys(TAB_SEC).forEach(function(id){var b=$(id);if(b)b.hidden=!can(TAB_SEC[id],'view')});
     var d=$('dictBtn');if(d)d.hidden=!can('dict','view');
-    var a=$('tabTodo');if(a)a.hidden=!(me&&me.admin);
+    var a=$('tabTodo');if(a)a.hidden=!me;
     var ab=$('accBtn');if(ab)ab.hidden=!(me&&me.admin);
     paintWho();
     document.body.classList.toggle('no-clients',!can('clients','view'));
@@ -103,6 +103,6 @@
     SECS:SECS,ACTS:ACTS,CATS:CATS,SEC_NAME:SEC_NAME,
     load:load,can:can,cat:cat,scoped:scoped,review:function(){return !!(me&&me.review)},setExtra:setExtra,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
     me:function(){return me},isAdmin:function(){return !!(me&&me.admin)},
-    reset:function(){me=null;extras={};if(window.GRANTS)GRANTS.stop();if(window.REVIEW)REVIEW.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
+    reset:function(){me=null;extras={};if(window.TASKS)TASKS.reset();if(window.GRANTS)GRANTS.stop();if(window.REVIEW)REVIEW.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
   };
 })();
