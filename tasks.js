@@ -62,10 +62,27 @@
     return h;
   }
   function caseOf(v){var m=/^\s*№?\s*(\d+)/.exec(v||'');return m?+m[1]:null}
-  function emptyForm(){return {title:'',desc:'',assignee:'',client:'',priority:false,due:''}}
+  // Клиент по тексту: «№5 · Имя», номер дела или часть имени (если подходит ровно один)
+  function findCase(v){
+    var n=caseOf(v);
+    if(n!=null)return people.some(function(c){return c.case_no===n})?n:null;
+    var q=String(v||'').trim().toLowerCase();if(!q)return null;
+    var hit={};people.forEach(function(c){if(((c.first_name||'')+' '+(c.last_name||'')).toLowerCase().indexOf(q)>=0)hit[c.case_no]=1});
+    var ks=Object.keys(hit);return ks.length===1?+ks[0]:null;
+  }
+  function caseName(n){
+    var m=people.filter(function(c){return c.case_no===n});
+    return m.length?m.map(function(c){return((c.first_name||'')+' '+(c.last_name||'')).trim()}).join(', '):'';
+  }
+  function emptyForm(){return {title:'',desc:'',assignee:'',cases:[],priority:false,due:''}}
   function formFor(t){
-    var c=t.case_no&&people.filter(function(x){return x.case_no===t.case_no})[0];
-    return {title:t.title,desc:t.description||'',assignee:t.assignee||'',client:t.case_no?(c?clientLabel(c):'№'+t.case_no):'',priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
+    return {title:t.title,desc:t.description||'',assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
+  }
+  function chipsHtml(){
+    return form.cases.map(function(n){
+      return '<span class="tkchip"><button type="button" class="lnkb" data-gopen="'+n+'" title="Открыть карточку клиента">№'+n+' '+esc(caseName(n))+'</button>'
+        +'<button type="button" class="tkx" data-cdel="'+n+'" aria-label="Убрать клиента">×</button></span>';
+    }).join('');
   }
   function formHtml(){
     var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
@@ -75,7 +92,8 @@
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
       +'<label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div>'
-      +'<label>Клиент (необязательно)<input class="inl" id="tkClient" list="tkClients" value="'+esc(f.client)+'" placeholder="номер дела или имя" autocomplete="off"><datalist id="tkClients">'+clientOpts()+'</datalist></label>'
+      +'<div class="tkcl"><label>Клиенты (необязательно, можно несколько)<span class="tkadd"><input class="inl" id="tkClient" list="tkClients" placeholder="номер дела или имя, затем Enter или «Добавить»" autocomplete="off"><button class="btn small ghost" type="button" id="tkAddCl">Добавить</button></span><datalist id="tkClients">'+clientOpts()+'</datalist></label>'
+      +'<div class="tkchips" id="tkChips">'+chipsHtml()+'</div></div>'
       +'<label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label>'
       +'<label class="tkw">Подробности<textarea class="inl" id="tkDesc" rows="2" placeholder="Что именно, где взять данные, что считать результатом">'+esc(f.desc)+'</textarea></label>'
       +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
@@ -83,16 +101,27 @@
     return h;
   }
   function readForm(){
-    form={title:$('tkTitle').value,desc:$('tkDesc').value,assignee:$('tkWho').value,client:$('tkClient').value,priority:$('tkPri').checked,due:$('tkDue').value};
+    form={title:$('tkTitle').value,desc:$('tkDesc').value,assignee:$('tkWho').value,cases:form.cases||[],priority:$('tkPri').checked,due:$('tkDue').value};
+  }
+  // Добавить клиента из поля; true, если поле пустое или клиент добавлен
+  function addClient(){
+    var inp=$('tkClient'),v=inp.value.trim();
+    if(!v)return true;
+    var n=findCase(v);
+    if(n==null){toast('Клиент не найден или подходит несколько: выберите из списка или укажите номер дела');inp.focus();return false}
+    if(form.cases.indexOf(n)<0)form.cases.push(n);
+    inp.value='';
+    $('tkChips').innerHTML=chipsHtml();
+    inp.focus();
+    return true;
   }
   function save(){
     readForm();
     if(!form.title.trim()){toast('Напишите, что нужно сделать');$('tkTitle').focus();return}
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
-    var cn=caseOf(form.client);
-    if(form.client.trim()&&cn==null){toast('Клиента выберите из списка или укажите номер дела');$('tkClient').focus();return}
+    if(!addClient())return;
     busy=true;
-    sb.rpc('task_save',{p_id:editId,p_title:form.title,p_desc:form.desc,p_assignee:form.assignee,p_case:cn,p_priority:form.priority?'high':'normal',
+    sb.rpc('task_save',{p_id:editId,p_title:form.title,p_desc:form.desc,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
       .then(function(){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load()})
       .then(function(){draw();refresh()},err).then(function(){busy=false});
@@ -105,6 +134,13 @@
     if(!isActive(t)||t.status==='review')return h;
     return h+' <span class="tkrel'+(ms<0?' over':ms<864e5?' soon':'')+'">'+(ms<0?'просрочено на '+span(-ms):'осталось '+span(ms))+'</span>';
   }
+  function clientsHtml(t){
+    var cl=t.clients||[];if(!cl.length)return '';
+    return '<span class="tkcls">'+(cl.length>1?'Клиенты: ':'Клиент: ')+cl.map(function(c){
+      return c.case_no!=null?'<button class="lnkb tkcl1" type="button" data-gopen="'+c.case_no+'" title="Открыть карточку клиента">'+esc(c.name||('Дело №'+c.case_no))+'</button>'
+        :'<span class="mut" title="У вас нет доступа к этому клиенту">клиент недоступен</span>';
+    }).join(', ')+'</span>';
+  }
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
@@ -113,7 +149,7 @@
       +'<b class="tkt">'+esc(t.title)+'</b></div>'
       +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
       +'<span>Срок: '+dueHtml(t)+'</span>'
-      +(t.case_no&&t.client_name?'<span>Клиент: <button class="lnkb" type="button" data-gopen="'+t.case_no+'">'+esc(t.client_name)+'</button></span>':'')
+      +clientsHtml(t)
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
     if(t.description)h+='<p class="tkd">'+esc(t.description)+'</p>';
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
@@ -137,7 +173,7 @@
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
-    if(adm){if(!form.title&&!form.assignee&&!editId&&!form.desc&&!form.due)form=emptyForm();h+=formHtml()}
+    if(adm){if(!form.cases||(!form.title&&!form.assignee&&!editId&&!form.desc&&!form.due&&!form.cases.length))form=emptyForm();h+=formHtml()}
     var base=tasks.filter(function(t){return !who||t.assignee===who});
     h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
       var n=base.filter(function(t){return match(t,f[0])}).length;
@@ -185,6 +221,11 @@
       inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;return;
     }
     if(b.id==='tkSave'){save();return}
+    if(b.id==='tkAddCl'){readForm();addClient();return}
+    if(b.hasAttribute('data-cdel')){
+      readForm();var dn=+b.getAttribute('data-cdel');form.cases=form.cases.filter(function(x){return x!==dn});
+      $('tkChips').innerHTML=chipsHtml();return;
+    }
     if(b.id==='tkCancelEdit'){editId=null;form=emptyForm();draw();return}
     if(b.hasAttribute('data-tedit')){
       var id=+b.getAttribute('data-tedit'),t=tasks.filter(function(x){return x.id===id})[0];if(!t)return;
@@ -204,13 +245,18 @@
   }
   function onChange(e){
     if(e.target.id==='tkFilter'){who=e.target.value;draw()}
+    // выбор клиента из подсказки сразу добавляет его
+    if(e.target.id==='tkClient'&&e.target.value&&caseOf(e.target.value)!=null&&/^№/.test(e.target.value.trim())){readForm();addClient()}
+  }
+  function onKey(e){
+    if(e.key==='Enter'&&e.target.id==='tkClient'){e.preventDefault();readForm();addClient()}
   }
 
   /* ---------- вкладка и значок ---------- */
   function mount(el){
-    if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange)}
+    if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange);box.removeEventListener('keydown',onKey)}
     box=el;
-    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);
+    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);el.addEventListener('keydown',onKey);
     el.addEventListener('toggle',function(e){var d=e.target;if(d&&d.hasAttribute&&d.hasAttribute('data-h'))openHist[d.getAttribute('data-h')]=d.open},true);
     el.innerHTML='<p class="empty">Загрузка…</p>';
     return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
