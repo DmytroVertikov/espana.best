@@ -56,33 +56,33 @@
 
   /* ---------- форма (администратор) ---------- */
   function clientLabel(c){return '№'+c.case_no+' · '+((c.first_name||'')+' '+(c.last_name||'')).trim()}
-  function clientOpts(){
-    var seen={},h='';
-    people.forEach(function(c){if(seen[c.case_no])return;seen[c.case_no]=1;h+='<option value="'+esc(clientLabel(c))+'"></option>'});
-    return h;
+  function pname(c){return (C.nameOf&&C.nameOf(c))||((c.first_name||'')+' '+(c.last_name||'')).trim()}
+  // Клиенты по делам: одно дело = семья, выбор одного члена выбирает всех
+  function famList(){
+    var map={},arr=[];
+    people.forEach(function(c){
+      var m=map[c.case_no];
+      if(!m){m=map[c.case_no]={cn:c.case_no,names:[],rows:[]};arr.push(m)}
+      m.names.push(pname(c));m.rows.push({no:c.member_no,nm:pname(c)});
+    });
+    arr.forEach(function(m){m.hay=(m.cn+' '+m.names.join(' ')).toLowerCase()});
+    return arr;
   }
-  function caseOf(v){var m=/^\s*№?\s*(\d+)/.exec(v||'');return m?+m[1]:null}
-  // Клиент по тексту: «№5 · Имя», номер дела или часть имени (если подходит ровно один)
-  function findCase(v){
-    var n=caseOf(v);
-    if(n!=null)return people.some(function(c){return c.case_no===n})?n:null;
-    var q=String(v||'').trim().toLowerCase();if(!q)return null;
-    var hit={};people.forEach(function(c){if(((c.first_name||'')+' '+(c.last_name||'')).toLowerCase().indexOf(q)>=0)hit[c.case_no]=1});
-    var ks=Object.keys(hit);return ks.length===1?+ks[0]:null;
+  function famMatch(){var q=(form.cq||'').trim().toLowerCase(),a=famList();return q?a.filter(function(m){return m.hay.indexOf(q)>=0}):a}
+  function famHtml(){
+    var f=famMatch(),sel={};form.cases.forEach(function(n){sel[n]=1});
+    return f.length?f.map(function(m){
+      return m.rows.map(function(r,k){return '<label class="gfi'+(k?' gfs':'')+'"><input type="checkbox" data-tc="'+m.cn+'"'+(sel[m.cn]?' checked':'')+'> <span class="gfn">'+m.cn+'.'+r.no+'</span> '+esc(r.nm)
+        +(k===0&&sel[m.cn]?' <button type="button" class="lnkb tkjump" data-gopen="'+m.cn+'" title="Открыть карточку клиента">карточка</button>':'')+'</label>'}).join('');
+    }).join(''):'<p class="hint">Никого не найдено.</p>';
   }
-  function caseName(n){
-    var m=people.filter(function(c){return c.case_no===n});
-    return m.length?m.map(function(c){return((c.first_name||'')+' '+(c.last_name||'')).trim()}).join(', '):'';
+  function paintFam(){
+    var l=$('tkFam');if(l)l.innerHTML=famHtml();
+    var c=$('tkClCnt');if(c)c.textContent='Выбрано клиентов: '+form.cases.length;
   }
-  function emptyForm(){return {title:'',desc:'',assignee:'',cases:[],priority:false,due:''}}
+  function emptyForm(){return {title:'',desc:'',assignee:'',cases:[],cq:'',priority:false,due:''}}
   function formFor(t){
     return {title:t.title,desc:t.description||'',assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
-  }
-  function chipsHtml(){
-    return form.cases.map(function(n){
-      return '<span class="tkchip"><button type="button" class="lnkb" data-gopen="'+n+'" title="Открыть карточку клиента">№'+n+' '+esc(caseName(n))+'</button>'
-        +'<button type="button" class="tkx" data-cdel="'+n+'" aria-label="Убрать клиента">×</button></span>';
-    }).join('');
   }
   function formHtml(){
     var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
@@ -92,8 +92,9 @@
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
       +'<label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div>'
-      +'<div class="tkcl"><label>Клиенты (необязательно, можно несколько)<span class="tkadd"><input class="inl" id="tkClient" list="tkClients" placeholder="номер дела или имя, затем Enter или «Добавить»" autocomplete="off"><button class="btn small ghost" type="button" id="tkAddCl">Добавить</button></span><datalist id="tkClients">'+clientOpts()+'</datalist></label>'
-      +'<div class="tkchips" id="tkChips">'+chipsHtml()+'</div></div>'
+      +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
+      +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
+      +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div><div class="mut" id="tkClCnt">Выбрано клиентов: '+f.cases.length+'</div></div>'
       +'<label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label>'
       +'<label class="tkw">Подробности<textarea class="inl" id="tkDesc" rows="2" placeholder="Что именно, где взять данные, что считать результатом">'+esc(f.desc)+'</textarea></label>'
       +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
@@ -101,25 +102,12 @@
     return h;
   }
   function readForm(){
-    form={title:$('tkTitle').value,desc:$('tkDesc').value,assignee:$('tkWho').value,cases:form.cases||[],priority:$('tkPri').checked,due:$('tkDue').value};
-  }
-  // Добавить клиента из поля; true, если поле пустое или клиент добавлен
-  function addClient(){
-    var inp=$('tkClient'),v=inp.value.trim();
-    if(!v)return true;
-    var n=findCase(v);
-    if(n==null){toast('Клиент не найден или подходит несколько: выберите из списка или укажите номер дела');inp.focus();return false}
-    if(form.cases.indexOf(n)<0)form.cases.push(n);
-    inp.value='';
-    $('tkChips').innerHTML=chipsHtml();
-    inp.focus();
-    return true;
+    form={title:$('tkTitle').value,desc:$('tkDesc').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value};
   }
   function save(){
     readForm();
     if(!form.title.trim()){toast('Напишите, что нужно сделать');$('tkTitle').focus();return}
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
-    if(!addClient())return;
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:form.title,p_desc:form.desc,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
@@ -202,7 +190,7 @@
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
-    if(adm){if(!form.cases||(!form.title&&!form.assignee&&!editId&&!form.desc&&!form.due&&!form.cases.length))form=emptyForm();h+=formHtml()}
+    if(adm){if(!form.cases||(!form.title&&!form.assignee&&!editId&&!form.desc&&!form.due&&!form.cases.length&&!form.cq))form=emptyForm();h+=formHtml()}
     var base=tasks.filter(function(t){return !who||t.assignee===who});
     h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
       var n=base.filter(function(t){return match(t,f[0])}).length;
@@ -254,12 +242,8 @@
       giveAccess(tasks.filter(function(x){return x.id===gid})[0],b.getAttribute('data-gr'),b);return;
     }
     if(b.id==='tkSave'){save();return}
-    if(b.id==='tkAddCl'){readForm();addClient();return}
-    if(b.hasAttribute('data-cdel')){
-      readForm();var dn=+b.getAttribute('data-cdel');form.cases=form.cases.filter(function(x){return x!==dn});
-      $('tkChips').innerHTML=chipsHtml();return;
-    }
-    if(b.id==='tkCancelEdit'){editId=null;form=emptyForm();draw();return}
+    if(b.id==='tkClAll'){famMatch().forEach(function(m){if(form.cases.indexOf(m.cn)<0)form.cases.push(m.cn)});paintFam();return}
+    if(b.id==='tkClNone'){form.cases=[];paintFam();return}
     if(b.hasAttribute('data-tedit')){
       var id=+b.getAttribute('data-tedit'),t=tasks.filter(function(x){return x.id===id})[0];if(!t)return;
       editId=id;form=formFor(t);draw();window.scrollTo(0,0);return;
@@ -275,21 +259,24 @@
   function onInput(e){
     var el=e.target;
     if(el.hasAttribute&&el.hasAttribute('data-draft'))drafts[el.getAttribute('data-draft')]=el.value;
+    if(el.id==='tkClQ'){form.cq=el.value;paintFam()}
   }
   function onChange(e){
-    if(e.target.id==='tkFilter'){who=e.target.value;draw()}
-    // выбор клиента из подсказки сразу добавляет его
-    if(e.target.id==='tkClient'&&e.target.value&&caseOf(e.target.value)!=null&&/^№/.test(e.target.value.trim())){readForm();addClient()}
-  }
-  function onKey(e){
-    if(e.key==='Enter'&&e.target.id==='tkClient'){e.preventDefault();readForm();addClient()}
+    var el=e.target;
+    if(el.id==='tkFilter'){who=el.value;draw();return}
+    var c=el.getAttribute&&el.getAttribute('data-tc');
+    if(c!=null){
+      var n=+c;form.cases=form.cases.filter(function(x){return x!==n});
+      if(el.checked)form.cases.push(n);
+      paintFam();
+    }
   }
 
   /* ---------- вкладка и значок ---------- */
   function mount(el){
-    if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange);box.removeEventListener('keydown',onKey)}
+    if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange)}
     box=el;
-    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);el.addEventListener('keydown',onKey);
+    el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);
     el.addEventListener('toggle',function(e){var d=e.target;if(d&&d.hasAttribute&&d.hasAttribute('data-h'))openHist[d.getAttribute('data-h')]=d.open},true);
     el.innerHTML='<p class="empty">Загрузка…</p>';
     return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
