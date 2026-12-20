@@ -1150,8 +1150,8 @@
       $(TABPANE[k]).hidden=k!==t;
       $(TABBTN[k]).setAttribute('aria-selected',k===t?'true':'false');
     });
-    $('tabAcc').hidden=t!=='acc'; // «Доступ сотрудников» открывается кнопкой справа от «Справочника»
-    $('tabDict').hidden=t!=='dict'; // вкладка «Справочник» видна, только пока открыта (как в прототипе)
+    // «Справочник» и «Доступ сотрудников» открываются кнопками в шапке, в ряду вкладок не показываются
+    $('dictBtn').classList.toggle('on',t==='dict');$('accBtn').classList.toggle('on',t==='acc');
     if(t==='data'){if(!clients.length&&canC('view'))startData();updateBar();document.body.setAttribute('data-mv',rows[0]?'card':'list')}
     else{
       $('savebar').hidden=true;document.body.setAttribute('data-mv','card');
@@ -1181,7 +1181,7 @@
       $(TABPANE[k]).hidden=k!=='data';
       $(TABBTN[k]).setAttribute('aria-selected',k==='data'?'true':'false');
     });
-    $('tabDict').hidden=true;$('tabAcc').hidden=true;
+    $('dictBtn').classList.remove('on');$('accBtn').classList.remove('on');
   }
   $('tabData').addEventListener('click',function(){setTab('data')});
   $('tabApps').addEventListener('click',function(){setTab('apps')});
