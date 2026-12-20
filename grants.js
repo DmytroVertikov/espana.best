@@ -148,7 +148,7 @@
     var o=durOpts();
     if(!o.some(function(x){return x[0]===F.dur}))F.dur=o[0][0];
     if(!F.cust)F.cust=localInput(new Date(Date.now()+86400e3));
-    el.innerHTML='<div class="gfm"><h4 class="grh">Выдать доступ нескольким клиентам</h4>'
+    el.innerHTML='<div class="gfm"><h4 class="grh">Дать сотруднику доступ к клиентам</h4>'
       +'<div class="gfg"><label class="reql">Сотрудник<select class="inl" id="gfUser">'+(st.length?st.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===F.user?' selected':'')+'>'+esc(s.name||s.email||'')+' · '+esc(rname[s.role_id]||'')+'</option>'}).join(''):'<option value="">Нет сотрудников</option>')+'</select></label>'
       +'<div class="reql">До какого времени<div class="grdur" id="gfDur">'+o.map(function(x){return '<label class="grd"><input type="radio" name="gfDur" value="'+x[0]+'"'+(x[0]===F.dur?' checked':'')+'> '+esc(x[1])+'</label>'}).join('')+'</div></div></div>'
       +'<p class="hint grwarn" id="gfWarn" hidden></p>'
@@ -157,7 +157,7 @@
       +'<div class="reql">Клиенты<div class="gfbar"><input class="inl" id="gfQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(F.q)+'">'
       +'<button class="btn small ghost" type="button" id="gfAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="gfNone">Снять выбор</button></div>'
       +'<div class="gflist" id="gfList"></div></div>'
-      +'<div class="gfgo"><span class="mut" id="gfCnt"></span><button class="btn" type="button" id="gfGo">Выдать доступ выбранным</button></div></div>';
+      +'<div class="gfgo"><span class="mut" id="gfCnt"></span><button class="btn" type="button" id="gfGo">Дать доступ к выбранным клиентам</button></div></div>';
     function warn2(){
       var s=st.filter(function(x){return x.user_id===F.user})[0],r=s&&rr[s.role_id],w=el.querySelector('#gfWarn');
       var sc=r&&r.perms&&r.perms.scope==='granted';w.hidden=!s||sc;
