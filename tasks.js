@@ -123,7 +123,10 @@
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:form.title,p_desc:form.desc,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
-      .then(function(){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load()})
+      .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load().then(function(){
+        var t=tasks.filter(function(x){return x.id===id})[0];
+        if(t&&noAccess(t).length)setTimeout(function(){toast('У сотрудника нет доступа к клиентам задачи: выдайте его в карточке задачи')},1800);
+      })})
       .then(function(){draw();refresh()},err).then(function(){busy=false});
   }
 
@@ -141,6 +144,31 @@
         :'<span class="mut" title="У вас нет доступа к этому клиенту">клиент недоступен</span>';
     }).join(', ')+'</span>';
   }
+  // Клиенты задачи, к которым у исполнителя нет доступа (видит только администратор)
+  function noAccess(t){return admin()?(t.clients||[]).filter(function(c){return c.access===false&&c.case_no!=null}):[]}
+  function endOfDay(d){var x=new Date(d);x.setHours(23,59,59,0);return x}
+  function grantHtml(t){
+    var m=noAccess(t);if(!m.length||!isActive(t))return '';
+    var now=Date.now(),b='';
+    if(t.due_at&&new Date(t.due_at).getTime()>now&&endOfDay(t.due_at).getTime()-now>5*60e3)b+='<button class="btn small" type="button" data-gr="due">Выдать до срока ('+fmt(endOfDay(t.due_at)).slice(0,10)+' 23:59)</button>';
+    if(endOfDay(new Date()).getTime()-now>5*60e3)b+='<button class="btn small'+(b?' ghost':'')+'" type="button" data-gr="today">Сегодня до 23:59</button>';
+    b+='<button class="btn small ghost" type="button" data-gr="tom">Завтра до 23:59</button><button class="btn small ghost" type="button" data-gr="custom">Другой срок…</button>';
+    return '<div class="tkgrant"><span>У сотрудника <b>'+esc(t.assignee_name||'')+'</b> нет доступа к '+(m.length>1?'клиентам':'клиенту')+': '
+      +m.map(function(c){return esc(c.name||('№'+c.case_no))}).join(', ')+'. Выдать доступ?</span><span class="tkbtn">'+b+'</span></div>';
+  }
+  function giveAccess(t,how,btn){
+    var m=noAccess(t);if(!m.length)return;
+    var cases=m.map(function(c){return c.case_no});
+    if(how==='custom'){
+      if(window.GRANTS)GRANTS.open(cases[0],m[0].name||('Дело №'+cases[0]));
+      return;
+    }
+    var d=how==='due'?endOfDay(t.due_at):how==='tom'?endOfDay(new Date(Date.now()+864e5)):endOfDay(new Date());
+    busy=true;btn.disabled=true;
+    sb.rpc('grant_clients',{p_user:t.assignee,p_cases:cases,p_expires:d.toISOString(),p_note:'Задача: '+t.title}).then(chk)
+      .then(function(){toast('Доступ выдан '+(t.assignee_name||'сотруднику')+' до '+fmt(d));if(window.ACCESS)ACCESS.refreshGrants();return load()})
+      .then(function(){draw()},function(e){err(e);btn.disabled=false}).then(function(){busy=false});
+  }
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
@@ -152,6 +180,7 @@
       +clientsHtml(t)
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
     if(t.description)h+='<p class="tkd">'+esc(t.description)+'</p>';
+    h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
     var btn='';
@@ -219,6 +248,10 @@
       var cur=inp.value&&inp.value.length>=16?inp.value.slice(11,16):'18:00',d=new Date();
       d.setDate(d.getDate()+(+v));
       inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;return;
+    }
+    if(b.hasAttribute('data-gr')){
+      var gid=+b.closest('[data-t]').getAttribute('data-t');
+      giveAccess(tasks.filter(function(x){return x.id===gid})[0],b.getAttribute('data-gr'),b);return;
     }
     if(b.id==='tkSave'){save();return}
     if(b.id==='tkAddCl'){readForm();addClient();return}

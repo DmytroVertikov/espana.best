@@ -59,6 +59,12 @@ language sql stable security definer set search_path=public as $$
                      case when is_admin() or (can('clients','view') and can_case(cn))
                           then jsonb_build_object('case_no', cn, 'name',
                                  (select string_agg(trim(coalesce(cl.first_name,'')||' '||coalesce(cl.last_name,'')), ', ' order by cl.member_no) from clients cl where cl.case_no=cn))
+                               -- администратору: есть ли у исполнителя доступ к этому клиенту (иначе интерфейс предлагает выдать)
+                               || case when is_admin() then jsonb_build_object('access', coalesce(
+                                    (select r.is_admin or (coalesce((r.perms->'clients'->>'view')::boolean,false)
+                                        and (coalesce(r.perms->>'scope','')<>'granted'
+                                             or exists (select 1 from client_grants g where g.user_id=t.assignee and g.case_no=cn and g.revoked_at is null and g.expires_at>now())))
+                                     from staff s2 join roles r on r.id=s2.role_id where s2.user_id=t.assignee), false)) else '{}'::jsonb end
                           else jsonb_build_object('case_no', null, 'name', null) end
                      order by ord)
                    from unnest(t.case_nos) with ordinality as u(cn, ord)), '[]'::jsonb),
