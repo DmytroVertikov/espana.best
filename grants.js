@@ -133,7 +133,7 @@
       if(!m){m=map[c.case_no]={cn:c.case_no,names:[]};arr.push(m)}
       m.names.push(C.nameOf(c)||'');
     });
-    arr.forEach(function(m){m.label='№'+m.cn+' '+(m.names[0]||'')+(m.names.length>1?' (+'+(m.names.length-1)+')':'');m.hay=(m.cn+' '+m.names.join(' ')).toLowerCase()});
+    arr.forEach(function(m){m.label='№'+m.cn+' '+(m.names[0]||'');m.hay=(m.cn+' '+m.names.join(' ')).toLowerCase()});
     return arr;
   }
   function fMatch(arr){var q=F.q.trim().toLowerCase();return q?arr.filter(function(m){return m.hay.indexOf(q)>=0}):arr}
