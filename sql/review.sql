@@ -203,3 +203,8 @@ $$;
 
 -- Включить согласование для группы «Сотрудник»
 update public.roles set perms = jsonb_set(perms, '{review}', '"required"'::jsonb, true) where name='Сотрудник' and not is_admin;
+
+-- Запросы сотрудников администратору убраны, их заменило согласование (миграция drop_change_requests, 2026-12-20)
+drop function if exists public.request_resolve(bigint, text, text);
+drop function if exists public.requests_list();
+drop table if exists public.change_requests;

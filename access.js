@@ -1,48 +1,44 @@
-/* Вкладка «Доступ» (администратор): сотрудники, группы и права, запросы сотрудников.
-   У остальных та же вкладка называется «Мои запросы» и показывает только их запросы.
+/* Вкладка «Доступ» (только администратор): сотрудники, группы и права, доступ к клиентам, согласование изменений.
    Сотрудник создаётся Edge Function staff-admin (вход по e-mail и паролю), всё остальное — функции базы
-   role_save, role_delete, staff_update, staff_list, requests_list, request_resolve. */
+   role_save, role_delete, staff_update, staff_list, grants_list, review_list. */
 (function(){
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var seg='staff',rvCount=0,roles=[],staff=[],reqs=[],grants=[],showOldGr=false,showAll=false,openCnt=0,edits={},busy=false;
-  var KIND={delete:'Удалить',fix:'Исправить'},STATUS={open:'Ждёт',done:'Выполнено',rejected:'Отклонено'};
-
+  var seg='staff',rvCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
+  
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
   function admin(){return ACL.isAdmin()}
 
   function load(){
-    var jobs=[sb.rpc('requests_list').then(chk)];
-    if(admin())jobs.push(sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk));
-    return Promise.all(jobs).then(function(rs){
-      reqs=rs[0]||[];
-      if(admin()){roles=rs[1]||[];staff=rs[2]||[];grants=rs[3]||[]}
+    if(!admin())return Promise.resolve();
+    return Promise.all([sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk)]).then(function(rs){
+      roles=rs[0]||[];staff=rs[1]||[];grants=rs[2]||[];
       countOpen();
     });
   }
+  // Цифра на вкладке «Доступ»: изменения сотрудников, ждущие согласования
   function countOpen(){
-    openCnt=reqs.filter(function(r){return r.status==='open'&&(admin()||r.mine)}).length;
-    var b=$('accBadge'),tot=openCnt+(admin()?rvCount:0);if(b){b.textContent=tot?String(tot):'';b.hidden=!tot}
+    var b=$('accBadge'),tot=admin()?rvCount:0;if(b){b.textContent=tot?String(tot):'';b.hidden=!tot}
   }
   function refreshBadge(){
-    if(!ACL.me())return;
-    sb.rpc('requests_list').then(function(r){if(!r.error){reqs=r.data||[];countOpen()}});
+    if(!ACL.me()||!admin()||!window.REVIEW)return;
+    REVIEW.refresh();
   }
 
   /* ---------- отрисовка ---------- */
   function render(){
     var p=$('accPane');
-    if(!admin()){p.innerHTML='<h2 class="dh">Мои запросы</h2><p class="dsub">Запросы администратору на удаление или исправление. Новый запрос отправляется кнопкой «Запросить удаление» или «Запрос на исправление» в карточке клиента или в меню подачи.</p>'+reqsHtml();return}
+    if(!admin()){p.innerHTML='';return}
     var h='<h2 class="dh">Доступ</h2><p class="dsub">Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.</p>'
       +'<div class="dseg" role="tablist">'
       +'<button type="button" class="dsb" role="tab" data-seg="staff" aria-selected="'+(seg==='staff')+'">Сотрудники <span class="dn">'+staff.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="roles" aria-selected="'+(seg==='roles')+'">Группы и права <span class="dn">'+roles.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="grants" aria-selected="'+(seg==='grants')+'">Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="review" aria-selected="'+(seg==='review')+'">Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')+'</button>'
-      +'<button type="button" class="dsb" role="tab" data-seg="reqs" aria-selected="'+(seg==='reqs')+'">Запросы'+(openCnt?' <span class="acbadge">'+openCnt+'</span>':'')+'</button></div>';
-    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():seg==='review'?'<div id="rvBox"></div>':reqsHtml();
+      +'</div>';
+    h+=seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
   }
@@ -126,23 +122,6 @@
     });
     return h+'</tbody></table></div>';
   }
-  function reqsHtml(){
-    var list=reqs.filter(function(r){return showAll||r.status==='open'});
-    var h='<div class="acbar"><label class="chk2"><input type="checkbox" id="rqAll"'+(showAll?' checked':'')+'> Показать и закрытые</label></div>';
-    if(!list.length)return h+'<p class="empty">'+(showAll?'Запросов пока нет.':'Открытых запросов нет.')+'</p>';
-    h+='<div class="acwrap"><table class="actbl"><thead><tr><th>Дата</th>'+(admin()?'<th>Кто</th>':'')+'<th>Что сделать</th><th>Запись</th><th>Описание</th><th>Статус</th></tr></thead><tbody>';
-    list.forEach(function(r){
-      var link=r.section==='clients'&&r.record_id?'<button class="lnkb" type="button" data-qopen="'+r.record_id+'">'+esc(r.record_label||'открыть')+'</button>':esc(r.record_label||'');
-      h+='<tr class="'+(r.status==='open'?'':'acdone')+'"><td class="mut">'+fmt(r.created_at)+'</td>'+(admin()?'<td>'+esc(r.author||'удалённый сотрудник')+'</td>':'')
-        +'<td><span class="ackind '+r.kind+'">'+KIND[r.kind]+'</span></td><td><span class="mut">'+esc(ACL.SEC_NAME[r.section]||r.section)+'</span><br>'+link+'</td>'
-        +'<td class="acnote">'+esc(r.note||'')+(r.admin_note?'<div class="mut">Ответ: '+esc(r.admin_note)+'</div>':'')+'</td><td>';
-      if(r.status==='open'&&admin())h+='<input class="inl acans" data-qn="'+r.id+'" placeholder="Ответ (необязательно)"><div class="acqb"><button class="btn small" type="button" data-qdone="'+r.id+'">Выполнено</button><button class="btn small ghost" type="button" data-qrej="'+r.id+'">Отклонить</button></div>';
-      else h+=STATUS[r.status]+(r.resolved_at?'<div class="mut">'+fmt(r.resolved_at)+'</div>':'');
-      h+='</td></tr>';
-    });
-    return h+'</tbody></table></div>';
-  }
-
   /* ---------- действия ---------- */
   function dirty(){return Object.keys(edits).length>0||!!document.querySelector('#accPane [data-ssave]:not([hidden])')}
   function err(e){toast('Ошибка: '+(e&&e.message||e))}
@@ -219,18 +198,6 @@
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     var sg=b.getAttribute('data-seg');
     if(sg){if(dirty()&&sg!==seg){toast('Сначала сохраните или отмените изменения');return}seg=sg;render();return}
-    if(b.hasAttribute('data-qopen')){
-      var cid=+b.getAttribute('data-qopen'),c=(C.getClients()||[]).filter(function(x){return x.id===cid})[0];
-      if(!c){toast('Запись не найдена (возможно, уже удалена)');return}
-      C.openClient(c.case_no,c.member_no);return;
-    }
-    if(b.hasAttribute('data-qdone')||b.hasAttribute('data-qrej')){
-      var qid=+(b.getAttribute('data-qdone')||b.getAttribute('data-qrej')),qn=pane.querySelector('[data-qn="'+qid+'"]');
-      busy=true;
-      sb.rpc('request_resolve',{p_id:qid,p_status:b.hasAttribute('data-qdone')?'done':'rejected',p_note:qn?qn.value:''}).then(chk)
-        .then(load).then(render,err).then(function(){busy=false});
-      return;
-    }
     if(b.hasAttribute('data-gopen')){
       var gc=+b.getAttribute('data-gopen'),gcl=(C.getClients()||[]).filter(function(x){return x.case_no===gc})[0];
       if(!gcl){toast('Клиент не найден (возможно, удалён)');return}
@@ -286,7 +253,6 @@
   });
   pane.addEventListener('change',function(e){
     var el=e.target;
-    if(el.id==='rqAll'){showAll=el.checked;render();return}
     if(el.id==='grOld'){showOldGr=el.checked;render();return}
     var tr=el.closest&&el.closest('tr[data-u]');
     if(tr&&el.hasAttribute('data-sf')){var sb2=tr.querySelector('[data-ssave]');if(sb2)sb2.hidden=false;return}
@@ -316,6 +282,6 @@
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     setReviewCount:function(n){rvCount=n;countOpen();if(seg==='review')return;var s=document.querySelector('[data-seg="review"]');if(s){var bd=s.querySelector('.acbadge');if(n){if(!bd){bd=document.createElement('span');bd.className='acbadge';s.appendChild(document.createTextNode(' '));s.appendChild(bd)}bd.textContent=n}else if(bd)bd.remove()}},
     refreshGrants:function(){if(!admin())return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){rvCount=0;roles=[];staff=[];reqs=[];grants=[];showOldGr=false;edits={};seg='staff';showAll=false;openCnt=0;$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
+    reset:function(){rvCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();

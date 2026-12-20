@@ -53,7 +53,7 @@
   function applyTabs(){
     Object.keys(TAB_SEC).forEach(function(id){var b=$(id);if(b)b.hidden=!can(TAB_SEC[id],'view')});
     var d=$('dictBtn');if(d)d.hidden=!can('dict','view');
-    var a=$('tabAcc');if(a){a.hidden=!me;a.firstChild.nodeValue=me&&me.admin?'Доступ':'Мои запросы'}
+    var a=$('tabAcc');if(a){a.hidden=!(me&&me.admin);a.firstChild.nodeValue='Доступ'}
     paintWho();
     document.body.classList.toggle('no-clients',!can('clients','view'));
   }
@@ -98,48 +98,10 @@
     });
   }
 
-  /* ---------- запрос администратору ---------- */
-  var reqCtx=null;
-  function ensureModal(){
-    if($('reqModal'))return;
-    var d=document.createElement('div');
-    d.className='modal';d.id='reqModal';d.hidden=true;d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','reqT');
-    d.innerHTML='<div class="mbox"><h3 id="reqT">Запрос администратору</h3><p class="hint" id="reqWhat"></p>'
-      +'<div class="reqk" role="radiogroup" aria-label="Что нужно сделать"><label><input type="radio" name="reqKind" value="fix" checked> Исправить</label><label><input type="radio" name="reqKind" value="delete"> Удалить</label></div>'
-      +'<label class="reql">Что именно и почему<textarea class="inl" id="reqNote" rows="4" placeholder="Например: дата рождения указана неверно, правильно 12.03.1985"></textarea></label>'
-      +'<div class="mbtns"><button class="btn ghost" type="button" id="reqNo">Отмена</button><button class="btn" type="button" id="reqYes">Отправить</button></div></div>';
-    document.body.appendChild(d);
-    $('reqNo').addEventListener('click',closeReq);
-    d.addEventListener('click',function(e){if(e.target===d)closeReq()});
-    d.addEventListener('keydown',function(e){if(e.key==='Escape')closeReq()});
-    $('reqYes').addEventListener('click',sendReq);
-  }
-  function openReq(o){
-    ensureModal();reqCtx=o;
-    $('reqWhat').textContent=(SEC_NAME[o.section]||o.section)+': '+(o.label||'');
-    var k=o.kind||'fix';Array.prototype.forEach.call(document.getElementsByName('reqKind'),function(r){r.checked=r.value===k});
-    $('reqNote').value='';$('reqYes').disabled=false;$('reqModal').hidden=false;$('reqNote').focus();
-  }
-  function closeReq(){var m=$('reqModal');if(m)m.hidden=true;reqCtx=null}
-  function sendReq(){
-    if(!reqCtx)return;
-    var note=$('reqNote').value.trim(),kind='fix';
-    Array.prototype.forEach.call(document.getElementsByName('reqKind'),function(r){if(r.checked)kind=r.value});
-    if(!note){toast('Опишите, что нужно сделать');$('reqNote').focus();return}
-    $('reqYes').disabled=true;
-    sb.from('change_requests').insert({kind:kind,section:reqCtx.section,record_id:reqCtx.id||null,record_label:reqCtx.label||null,note:note}).then(function(r){
-      $('reqYes').disabled=false;
-      if(r.error){toast('Не удалось отправить: '+r.error.message);return}
-      closeReq();toast('Запрос отправлен администратору');
-      if(window.ACCESS)ACCESS.refreshBadge();
-    });
-  }
-
   window.ACL={
     SECS:SECS,ACTS:ACTS,CATS:CATS,SEC_NAME:SEC_NAME,
     load:load,can:can,cat:cat,scoped:scoped,review:function(){return !!(me&&me.review)},setExtra:setExtra,applyTabs:applyTabs,firstTab:firstTab,watch:watch,guard:guard,
     me:function(){return me},isAdmin:function(){return !!(me&&me.admin)},
-    request:openReq,
     reset:function(){me=null;extras={};if(window.GRANTS)GRANTS.stop();if(window.REVIEW)REVIEW.stop();observers.forEach(function(o){o.disconnect()});observers=[];document.body.classList.remove('is-admin','no-clients')}
   };
 })();
