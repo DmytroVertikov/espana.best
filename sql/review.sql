@@ -169,6 +169,56 @@ begin
   return jsonb_build_object('done', done, 'failed', fails);
 end $$;
 
+-- Отклонённое можно вернуть: заново применить изменения сотрудника и либо подтвердить их (p_to='approved'),
+-- либо вернуть «на проверку» (p_to='pending'). Обратное к review_reject; конфликты (строку уже изменили или удалили) возвращаются в failed.
+create or replace function public.review_reapply(p_ids bigint[], p_to text) returns jsonb language plpgsql security definer set search_path=public as $$
+declare l change_log; cols text; sets text; rel regclass; done integer := 0; pass integer; prog boolean; rest bigint[]; errs jsonb := '{}'::jsonb; fails jsonb := '[]'::jsonb; k bigint;
+begin
+  if not is_admin() then raise exception 'Только администратор'; end if;
+  if p_to not in ('approved','pending') then raise exception 'Неверный статус'; end if;
+  select array_agg(id) into rest from change_log where id = any(p_ids) and status='rejected';
+  for pass in 1..6 loop
+    exit when rest is null or cardinality(rest) = 0;
+    prog := false;
+    for l in select * from change_log where id = any(rest) order by case op when 'I' then 0 when 'U' then 1 else 2 end,
+                                                                  case when op='I' then id else -id end loop
+      begin
+        rel := ('public.' || quote_ident(l.tbl))::regclass;
+        select string_agg(quote_ident(a.attname), ',' order by a.attnum) into cols from pg_attribute a
+          where a.attrelid=rel and a.attnum>0 and not a.attisdropped and a.attgenerated='';
+        if l.op = 'I' then
+          execute format('insert into public.%I (%s) overriding system value select %s from jsonb_populate_record(null::public.%I, $1)', l.tbl, cols, cols, l.tbl) using l.new;
+        elsif l.op = 'U' then
+          select string_agg(format('%I = r.%I', a.attname, a.attname), ', ') into sets from pg_attribute a
+            where a.attrelid=rel and a.attnum>0 and not a.attisdropped and a.attgenerated='' and l.new ? a.attname;
+          if sets is not null then
+            execute format('update public.%I t set %s from jsonb_populate_record(null::public.%I, $1) r where %s', l.tbl, sets, l.tbl, log_where('t', l.pk)) using l.new;
+          end if;
+        else
+          execute format('delete from public.%I where %s', l.tbl, log_where(l.tbl, l.pk));
+        end if;
+        if p_to = 'approved' then
+          update change_log set status='approved', reviewed_by=auth.uid(), reviewed_at=now(), note=null where id=l.id;
+        else
+          update change_log set status='pending', reviewed_by=null, reviewed_at=null, note=null, updated_at=now() where id=l.id;
+        end if;
+        rest := array_remove(rest, l.id); done := done + 1; prog := true;
+      exception when others then
+        errs := errs || jsonb_build_object(l.id::text, sqlerrm);
+      end;
+    end loop;
+    exit when not prog;
+  end loop;
+  if rest is not null and cardinality(rest) > 0 then
+    foreach k in array rest loop
+      fails := fails || jsonb_build_array(jsonb_build_object('id', k, 'error', errs->>(k::text)));
+    end loop;
+  end if;
+  return jsonb_build_object('done', done, 'failed', fails);
+end $$;
+revoke all on function public.review_reapply(bigint[],text) from public, anon;
+grant execute on function public.review_reapply(bigint[],text) to authenticated;
+
 -- Список для администратора (за последние p_days дней; «на проверке» без ограничения по дням)
 create or replace function public.review_list(p_status text default 'pending', p_days integer default 30)
 returns table(id bigint, at timestamptz, updated_at timestamptz, user_id uuid, user_name text, tbl text, pk jsonb, op text, case_no integer,

@@ -27,7 +27,7 @@
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
-  var changes=[],grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
+  var changes=[],rejected=[],grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -50,8 +50,9 @@
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
-    return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
-      var rs=all[0];grants=all[1]||[];changes=all[2]||[];
+    var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
+    return Promise.all([Promise.all(ps),pg,pr,pj]).then(function(all){
+      var rs=all[0];grants=all[1]||[];changes=all[2]||[];rejected=all[3]||[];
       tasks=rs[0]||[];
       if(admin()){
         // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
@@ -245,6 +246,15 @@
     return '<div class="tkchg tkloose"><b>Изменения вне задач: '+l.length+'</b>'
       +l.map(function(g){return '<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
   }
+  // Отклонённые изменения (30 дней): можно подтвердить или вернуть на проверку (в данных снова будут значения сотрудника)
+  function rejectedHtml(){
+    var l=rejected.filter(function(g){return !who||g.user_id===who});
+    if(!l.length)return '';
+    return '<div class="tkchg tkrej"><div class="tkrejh"><b>Отклонённые изменения за 30 дней: '+l.length+'</b>'
+      +'<span class="tkbtn"><button class="btn small" type="button" data-rv="re-ok" data-ids="'+ids(l).join(',')+'">Подтвердить все</button>'
+      +'<button class="btn small ghost" type="button" data-rv="re-pend" data-ids="'+ids(l).join(',')+'">Вернуть все на проверку</button></span></div>'
+      +l.map(function(g){return '<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
+  }
   function ids(list){return list.map(function(g){return g.id})}
   function changesHtml(t){
     var l=taskChanges(t);if(!l.length)return '';
@@ -252,6 +262,19 @@
       +l.map(function(g){return '<div class="tkchgc">'+esc(g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
   }
   function decide(kind,list,btn){
+    if(kind==='re-ok'||kind==='re-pend'){
+      var nn=list.length,w=nn+' '+plural(nn,'изменение','изменения','изменений');
+      if(!window.confirm(kind==='re-ok'?'Подтвердить '+w+', ранее отклонённых?\n\nИзменения сотрудника снова применятся в данных и сразу станут подтверждёнными.'
+        :'Вернуть на проверку: '+w+'?\n\nИзменения сотрудника снова применятся в данных и будут ждать вашего решения.'))return;
+      busy=true;btn.disabled=true;
+      sb.rpc('review_reapply',{p_ids:list,p_to:kind==='re-ok'?'approved':'pending'}).then(chk).then(function(r){
+        toast((kind==='re-ok'?'Подтверждено, данные применены: ':'Возвращено на проверку, данные применены: ')+r.done+(r.failed&&r.failed.length?'. Не удалось: '+r.failed.length+' ('+(r.failed[0].error||'')+')':''));
+        if(C.reloadClients)C.reloadClients();
+        if(window.REVIEW)REVIEW.refresh();
+        return load();
+      }).then(function(){draw()},function(e){err(e);btn.disabled=false}).then(function(){busy=false});
+      return;
+    }
     if(kind==='no'&&!window.confirm('Отклонить изменение? В данных вернётся прежнее значение.'))return;
     busy=true;btn.disabled=true;
     sb.rpc(kind==='ok'?'review_approve':'review_reject',{p_ids:list}).then(chk).then(function(r){
@@ -336,6 +359,7 @@
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+(flt==='active'?groupsHtml(list):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
+    if(adm&&flt==='closed')h+=rejectedHtml();
     var sy=window.scrollY;
     box.innerHTML=h;
     if(adm&&formOpen)paintAcc();
@@ -470,7 +494,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();

@@ -102,6 +102,8 @@
     h+='</div>';
     if(g.status==='pending')h+='<div class="rvb"><button class="btn small" type="button" data-rv="ok" data-ids="'+g.id+'">Подтвердить</button>'
       +'<button class="btn small ghost" type="button" data-rv="no" data-ids="'+g.id+'">Отклонить</button></div>';
+    if(g.status==='rejected')h+='<div class="rvb"><button class="btn small" type="button" data-rv="re-ok" data-ids="'+g.id+'">Подтвердить</button>'
+      +'<button class="btn small ghost" type="button" data-rv="re-pend" data-ids="'+g.id+'">Вернуть на проверку</button></div>';
     return h+'</div>';
   }
   // Групповые кнопки нужны, только если в группе несколько изменений и она меньше вышестоящей (иначе это дубль)
@@ -150,8 +152,14 @@
   function decide(kind,ids){
     if(st.busy||!ids.length)return;
     if(kind==='no'&&!window.confirm('Отклонить '+cnt(ids.length)+'?\n\nВ данных вернутся прежние значения: изменённое станет прежним, добавленное удалится, удалённое восстановится.'))return;
+    if(kind==='re-ok'&&!window.confirm('Подтвердить '+cnt(ids.length)+', ранее отклонённых?\n\nИзменения сотрудника снова применятся в данных и сразу станут подтверждёнными.'))return;
+    if(kind==='re-pend'&&!window.confirm('Вернуть на проверку '+cnt(ids.length)+'?\n\nИзменения сотрудника снова применятся в данных и будут ждать вашего решения в списке «на проверке».'))return;
     st.busy=true;
-    var p=kind==='ok'?sb.rpc('review_approve',{p_ids:ids}).then(chk).then(function(n){toast('Подтверждено: '+n)})
+    var p=kind==='re-ok'||kind==='re-pend'?sb.rpc('review_reapply',{p_ids:ids,p_to:kind==='re-ok'?'approved':'pending'}).then(chk).then(function(r){
+        toast((kind==='re-ok'?'Подтверждено, данные применены: ':'Возвращено на проверку, данные применены: ')+r.done+(r.failed&&r.failed.length?'. Не удалось: '+r.failed.length+' ('+(r.failed[0].error||'')+')':''));
+        if(C.reloadClients)C.reloadClients();
+      })
+      :kind==='ok'?sb.rpc('review_approve',{p_ids:ids}).then(chk).then(function(n){toast('Подтверждено: '+n)})
       :sb.rpc('review_reject',{p_ids:ids}).then(chk).then(function(r){
         toast('Отклонено, данные возвращены: '+r.done+(r.failed&&r.failed.length?'. Не удалось: '+r.failed.length+' ('+(r.failed[0].error||'')+')':''));
         if(C.reloadClients)C.reloadClients();
@@ -193,6 +201,8 @@
   window.REVIEW={
     mount:mount,refresh:refreshCount,itemHtml:changeHtml,
     // изменения на проверке для карточек задач
+    // отклонённые изменения за 30 дней (их можно подтвердить или вернуть на проверку)
+    rejected:function(){return Promise.all([sb.rpc('review_list',{p_status:'rejected',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     pending:function(){return Promise.all([sb.rpc('review_list',{p_status:'pending',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     start:function(){
       if(!ACL.me())return;
