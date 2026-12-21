@@ -94,12 +94,12 @@
     return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
   }
   function formHtml(){
-    var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
+    var f=form,h='<section class="tkform"><div class="tkfh"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
+      +'<label class="tkwho">Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
+      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label></div>'
       +'<div class="tkgrid">'
       +'<div class="tkw tkwt"><div class="tkhrow"><label for="tkText">Что нужно сделать</label><label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label></div>'
       +'<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></div>'
-      +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
-      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
       +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div></div>'
       +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
@@ -204,8 +204,6 @@
       var n=base.filter(function(t){return match(t,f[0])}).length;
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
-    if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
-      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
     h+='</div>';
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
