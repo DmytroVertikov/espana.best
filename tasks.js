@@ -259,7 +259,7 @@
       :'<button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
     var side='';
     if(btn){
-      side='<div class="tkact">'+(cm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
+      side='<div class="tkact">'+(cm?'<textarea class="inl tkcm" rows="4" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
         +'<div class="tkbtn">'+btn+'</div></div>';
     }
     var ev=t.events||[];
