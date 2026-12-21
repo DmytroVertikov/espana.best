@@ -83,32 +83,38 @@
     });
     return out.slice(0,8).join('; ')+(out.length>8?'; …':'');
   }
-  function rowRef(g){return g.pk&&g.pk.id!=null?' №'+esc(g.pk.id):''}
+  function rowRef(g){return g.tbl!=='clients'&&g.pk&&g.pk.id!=null?' №'+esc(g.pk.id):''}
+  // пустое прежнее значение не зачёркиваем: «— → 5» читалось как удаление
+  function oldHtml(t,c,v){
+    return v===null||v===undefined||v===''?'<span class="mut">пусто</span>':'<span class="rvold">'+esc(val(t,c,v))+'</span>';
+  }
   function changeHtml(g){
-    var h='<div class="rvc" data-g="'+g.id+'"><div class="rvct">';
+    var h='<div class="rvc" data-g="'+g.id+'"><span class="rvtime mut">'+hm(g.updated_at)+'</span><div class="rvct">';
     if(g.op==='I')h+='<b class="rvadd">Добавлено</b> · '+esc(TBL[g.tbl]||g.tbl)+'<div class="rvv">'+(brief(g.tbl,g.new)||'—')+'</div>';
     else if(g.op==='D')h+='<b class="rvdel">Удалено</b> · '+esc(TBL[g.tbl]||g.tbl)+'<div class="rvv">'+(brief(g.tbl,g.old)||'—')+'</div>';
     else{
       h+='<b>Изменено</b> · '+esc(TBL[g.tbl]||g.tbl)+rowRef(g);
       Object.keys(g.new||{}).forEach(function(c){
         if(SKIP[c])return;
-        h+='<div class="rvv">'+esc(colName(g.tbl,c))+': <span class="rvold">'+esc(val(g.tbl,c,(g.old||{})[c]))+'</span> → <b>'+esc(val(g.tbl,c,g.new[c]))+'</b></div>';
+        h+='<div class="rvv">'+esc(colName(g.tbl,c))+': '+oldHtml(g.tbl,c,(g.old||{})[c])+' → <b>'+esc(val(g.tbl,c,g.new[c]))+'</b></div>';
       });
     }
-    h+='<div class="mut">'+hm(g.updated_at)+'</div></div>';
+    h+='</div>';
     if(g.status==='pending')h+='<div class="rvb"><button class="btn small" type="button" data-rv="ok" data-ids="'+g.id+'">Подтвердить</button>'
       +'<button class="btn small ghost" type="button" data-rv="no" data-ids="'+g.id+'">Отклонить</button></div>';
     return h+'</div>';
   }
-  function bulk(ids,label){
-    if(st.status!=='pending')return '';
+  // Групповые кнопки нужны, только если в группе несколько изменений и она меньше вышестоящей (иначе это дубль)
+  function bulk(list,parent,label){
+    if(st.status!=='pending'||list.length<2||list.length===parent)return '';
+    var ids=list.map(function(g){return g.id});
     return '<span class="rvbulk"><button class="btn small" type="button" data-rv="ok" data-ids="'+ids.join(',')+'">Подтвердить'+label+'</button>'
       +'<button class="btn small ghost" type="button" data-rv="no" data-ids="'+ids.join(',')+'">Отклонить'+label+'</button></span>';
   }
   function render(){
     if(!box)return;
     var users={};st.list.forEach(function(g){users[g.user_id||'']=g.user_name||'—'});
-    var h='<p class="hint">Изменения сотрудников из групп с флагом «Изменения требуют согласования» (вкладка «Группы и права») сохраняются сразу и ждут вашего решения. «Подтвердить» оставляет запись как есть, «Отклонить» возвращает прежние значения.</p>'
+    var h='<details class="rvhelp"><summary>Как работает согласование</summary><p class="hint">Изменения сотрудников из групп с флагом «Изменения требуют согласования» (вкладка «Группы и права») сохраняются сразу и ждут вашего решения. «Подтвердить» оставляет запись как есть, «Отклонить» возвращает прежние значения.</p></details>'
       +'<div class="acbar"><label class="chk2">Показать <select class="inl" id="rvSt"><option value="pending"'+(st.status==='pending'?' selected':'')+'>на проверке</option>'
       +'<option value="approved"'+(st.status==='approved'?' selected':'')+'>подтверждённые (30 дней)</option><option value="rejected"'+(st.status==='rejected'?' selected':'')+'>отклонённые (30 дней)</option></select></label>'
       +'<label class="chk2">Сотрудник <select class="inl" id="rvUs"><option value="">все</option>'
@@ -119,16 +125,16 @@
     var bu={};list.forEach(function(g){var u=g.user_id||'';(bu[u]=bu[u]||[]).push(g)});
     Object.keys(bu).forEach(function(u){
       var items=bu[u];
-      h+='<section class="rvs"><h3>'+esc(items[0].user_name||'—')+' <span class="mut">'+cnt(items.length)+'</span> '+bulk(items.map(function(g){return g.id}),' всё')+'</h3>';
+      h+='<section class="rvs"><h3>'+esc(items[0].user_name||'—')+' <span class="mut">'+cnt(items.length)+'</span> '+bulk(items,0,' всё')+'</h3>';
       var bd={},days=[];items.forEach(function(g){var d=dayOf(g.updated_at);if(!bd[d]){bd[d]=[];days.push(d)}bd[d].push(g)});
       days.sort().reverse().forEach(function(d){
         var di=bd[d];
-        h+='<div class="rvd"><h4>'+dayRu(d)+' <span class="mut">'+cnt(di.length)+'</span> '+bulk(di.map(function(g){return g.id}),' за день')+'</h4>';
+        h+='<div class="rvd"><h4>'+dayRu(d)+' <span class="mut">'+cnt(di.length)+'</span> '+bulk(di,items.length,' за день')+'</h4>';
         var bc={},cs=[];di.forEach(function(g){var k=g.case_no==null?'':String(g.case_no);if(!bc[k]){bc[k]=[];cs.push(k)}bc[k].push(g)});
         cs.forEach(function(k){
           var ci=bc[k];
-          h+='<div class="rvcase"><div class="rvch">'+(k===''?'<b>Справочники</b>':'<b>'+esc(ci[0].client_name||('Дело №'+k))+'</b> <span class="mut">дело №'+esc(k)+'</span>')
-            +' '+bulk(ci.map(function(g){return g.id}),' по клиенту')+'</div>'+ci.map(changeHtml).join('')+'</div>';
+          h+='<div class="rvcase"><div class="rvch">'+(k===''?'<b>Справочники</b>':'<button class="rvcl" type="button" data-rvopen="'+esc(k)+'" title="Открыть карточку клиента">'+esc(ci[0].client_name||('Дело №'+k))+'</button> <span class="mut">дело №'+esc(k)+'</span>')
+            +' '+bulk(ci,di.length,' по клиенту')+'</div>'+ci.map(changeHtml).join('')+'</div>';
         });
         h+='</div>';
       });
@@ -153,6 +159,12 @@
     p.then(load).then(refreshCount).then(null,function(e){toast('Ошибка: '+(e&&e.message||e))}).then(function(){st.busy=false});
   }
   function onClick(e){
+    var o=e.target.closest&&e.target.closest('[data-rvopen]');
+    if(o){
+      var n=+o.getAttribute('data-rvopen');
+      if((C.getClients()||[]).some(function(x){return x.case_no===n}))C.openClient(n,0);else toast('Клиент недоступен или не найден');
+      return;
+    }
     var b=e.target.closest&&e.target.closest('[data-rv]');if(!b||!box||!box.contains(b))return;
     decide(b.getAttribute('data-rv'),b.getAttribute('data-ids').split(',').map(Number));
   }
