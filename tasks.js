@@ -207,11 +207,11 @@
     if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
     h+='</div>';
-    if(adm)h+=formHtml();
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+list.map(cardHtml).join('')+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
+    if(adm)h+=formHtml();   // форма «Новая задача» под списком
     var sy=window.scrollY;
     box.innerHTML=h;
     window.scrollTo(0,sy);
