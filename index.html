@@ -773,6 +773,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 /* ---------- задачи сотрудникам (tasks.js) ---------- */
 .tkform{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:16px 0;background:var(--surface)}
 .tkform .ach{margin-top:0}
+.tkform .tkgrid{display:flex;flex-wrap:wrap}
+.tkform .tkgrid>.tkw,.tkform .tkgrid>.tkcl{flex:0 0 100%}
+.tkform .tkgrid>label{flex:0 1 240px}
+.tkform .tkdue{min-width:0}
 .tknew{margin-left:auto}
 .tkgh{margin:10px 0 0;font-size:15px}
 .tkgh:first-child{margin-top:0}
