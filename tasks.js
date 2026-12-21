@@ -80,7 +80,9 @@
     var l=$('tkFam');if(l)l.innerHTML=famHtml();
     var c=$('tkClCnt');if(c)c.textContent='Выбрано клиентов: '+form.cases.length;
   }
-  function emptyForm(){return {title:'',desc:'',assignee:'',cases:[],cq:'',priority:false,due:''}}
+  // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
+  function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
+  function emptyForm(){return {title:'',desc:'',assignee:defWho(),cases:[],cq:'',priority:false,due:''}}
   function formFor(t){
     return {title:t.title,desc:t.description||'',assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
   }
