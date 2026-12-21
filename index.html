@@ -776,13 +776,20 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;align-items:end}
 .tkgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 .tkgrid .tkw{grid-column:1/-1}
-.tkgrid .tkchk{flex-direction:row;align-items:center;gap:8px;padding-bottom:8px}
+.tkgrid .tkchk{flex-direction:row;align-items:center;gap:8px}
+.tkhrow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px;font-size:13px;font-weight:600}
+.tkgrid .tkhrow label{flex-direction:row}
+.tkwt{display:flex;flex-direction:column}
 .tkgrid .tkchk input{width:18px;height:18px;accent-color:var(--accent)}
-.tkpre{display:flex;flex-wrap:wrap;gap:6px;align-self:end;padding-bottom:2px}
+.tkdue{grid-column:span 2;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end}
+.tkdue label{min-width:210px}
+.tkpre{display:flex;flex-wrap:nowrap;gap:6px;white-space:nowrap;padding-bottom:2px}
+.tkpre .btn{white-space:nowrap}
 .tkbtns{justify-content:flex-start;margin-top:12px}
-.tkbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px}
+.tkbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px;width:100%}
 .tkbar .dseg{margin:0}
-.tkwho{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600}
+.tkwho{display:flex;flex:1 1 260px;gap:8px;align-items:center;font-size:13px;font-weight:600}
+.tkwho .inl{flex:1;min-width:0}
 .tklist{display:flex;flex-direction:column;gap:10px;max-width:980px}
 .tk{border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:10px 14px;background:var(--surface)}
 .tk-in_progress{border-left-color:var(--accent)}
@@ -1241,7 +1248,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=tp3"></script>
 <script src="mediators.js?v=flt3"></script>
-<script src="tasks.js?v=tk10"></script>
+<script src="tasks.js?v=tk11"></script>
 <script src="access.js?v=tk1"></script>
 <script src="grants.js?v=tp1"></script>
 <script src="review.js?v=tp1"></script>

@@ -96,15 +96,15 @@
   function formHtml(){
     var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
       +'<div class="tkgrid">'
-      +'<label class="tkw">Что нужно сделать<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></label>'
+      +'<div class="tkw tkwt"><div class="tkhrow"><label for="tkText">Что нужно сделать</label><label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label></div>'
+      +'<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></div>'
       +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
-      +'<label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
-      +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div>'
+      +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
+      +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div></div>'
       +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
       +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
       +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div><div class="mut" id="tkClCnt">Выбрано клиентов: '+f.cases.length+'</div></div>'
-      +'<label class="tkchk"><input type="checkbox" id="tkPri"'+(f.priority?' checked':'')+'> Срочно</label>'
       +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
       +(editId?'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>':'')+'</div></section>';
     return h;
@@ -198,7 +198,7 @@
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
-    if(adm){if(!form.cases||(!form.text&&!form.assignee&&!editId&&!form.due&&!form.cases.length&&!form.cq))form=emptyForm();h+=formHtml()}
+    if(adm&&(!form.cases||(!form.text&&!form.assignee&&!editId&&!form.due&&!form.cases.length&&!form.cq)))form=emptyForm();
     var base=tasks.filter(function(t){return !who||t.assignee===who});
     h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
       var n=base.filter(function(t){return match(t,f[0])}).length;
@@ -207,6 +207,7 @@
     if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
     h+='</div>';
+    if(adm)h+=formHtml();
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+list.map(cardHtml).join('')+'</div>'
