@@ -89,9 +89,9 @@
   }
   // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
   function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
-  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:''}}
+  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:'',time:''}}
   function formFor(t){
-    return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
+    return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)).slice(0,10):'',time:t.due_at?localInput(new Date(t.due_at)).slice(11):''};
   }
   function formHtml(){
     var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
@@ -100,7 +100,8 @@
       +'<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></div>'
       +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
-      +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
+      +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="date" value="'+esc(f.due)+'"></label>'
+      +'<label class="tktm">Время<input class="inl" id="tkTime" type="text" inputmode="numeric" maxlength="5" placeholder="18:00" value="'+esc(f.time||'')+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div></div>'
       +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
       +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
@@ -110,16 +111,24 @@
     return h;
   }
   function readForm(){
-    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value};
+    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value,time:$('tkTime').value};
+  }
+  // Время в формате 24 часа: «9», «930», «23:59» → «09:00», «09:30», «23:59»; неверное → null
+  function time24(v){
+    var m=/^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(v.trim());
+    return m&&+m[1]<24&&+(m[2]||0)<60?p2(+m[1])+':'+p2(+(m[2]||0)):null;
   }
   function save(){
     readForm();
     var ttl=form.text.trim();
     if(!ttl){toast('Напишите, что нужно сделать');$('tkText').focus();return}
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
+    var tm=form.time.trim()?time24(form.time):'';
+    if(tm===null){toast('Время укажите так: 23:59');$('tkTime').focus();return}
+    if(tm&&!form.due){toast('Укажите дату срока');$('tkDue').focus();return}
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
-      p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
+      p_due:form.due?new Date(form.due+'T'+(tm||'18:00')).toISOString():null}).then(chk)
       .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;formOpen=false;form=emptyForm();return load().then(function(){
         var t=tasks.filter(function(x){return x.id===id})[0];
         if(t&&noAccess(t).length)setTimeout(function(){toast('У сотрудника нет доступа к клиентам задачи: выдайте его в карточке задачи')},1800);
@@ -279,10 +288,11 @@
     }
     if(b.hasAttribute('data-dp')){
       var v=b.getAttribute('data-dp'),inp=$('tkDue');
-      if(v==='-'){inp.value='';readForm();return}
-      var cur=inp.value&&inp.value.length>=16?inp.value.slice(11,16):'18:00',d=new Date();
+      if(v==='-'){inp.value='';$('tkTime').value='';readForm();return}
+      var d=new Date();
+      if(!$('tkTime').value.trim())$('tkTime').value='18:00';
       d.setDate(d.getDate()+(+v));
-      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;readForm();return;
+      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());readForm();return;
     }
     if(b.hasAttribute('data-gr')){
       var gid=+b.closest('[data-t]').getAttribute('data-t');
@@ -317,6 +327,7 @@
   function onChange(e){
     var el=e.target;
     if(el.id==='tkPri'||el.id==='tkWho'||el.id==='tkDue')readForm();
+    if(el.id==='tkTime'){var v=time24(el.value);if(v){el.value=v;readForm()}return}
     if(el.id==='tkFilter'){who=el.value;draw();return}
     var c=el.getAttribute&&el.getAttribute('data-tc');
     if(c!=null){
