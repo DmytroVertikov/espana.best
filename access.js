@@ -46,7 +46,6 @@
     p.innerHTML=h;
     if(seg==='tasks'&&window.TASKS)TASKS.mount($('tkBox'));
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
-    if(seg==='grants'&&window.GRANTS&&$('grForm'))GRANTS.mountForm($('grForm'),staff,roles,function(){ACCESS.refreshGrants()});
   }
   function roleOpts(sel){return roles.map(function(r){return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>'}).join('')}
   function staffHtml(){
@@ -115,10 +114,10 @@
   }
   function grantsHtml(){
     var list=grants.filter(function(g){return showOldGr||g.active});
-    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» («Доступ сотрудников → Группы и права»). Выдать доступ можно здесь сразу нескольким клиентам или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
-      +'<div class="gfwrap"><div id="grForm"></div><div class="gfright"><h4 class="grh">Кому выдан доступ</h4>'
+    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» («Доступ сотрудников → Группы и права»). Выдать доступ можно в форме новой задачи или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+      +'<div class="gfright"><h4 class="grh">Кому выдан доступ</h4>'
       +'<div class="acbar"><label class="chk2"><input type="checkbox" id="grOld"'+(showOldGr?' checked':'')+'> Показать и закончившиеся (за 30 дней)</label></div>';
-    if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p></div></div>';
+    if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p></div>';
     h+='<div class="acwrap"><table class="actbl"><thead><tr><th>Сотрудник</th><th>Клиент</th><th>Действует до</th><th>Статус</th><th></th></tr></thead><tbody>';
     list.forEach(function(g){
       var st=g.active?left(g.expires_at):(g.revoked_at?'Отозван '+fmt(g.revoked_at):'Срок истёк');
@@ -127,7 +126,7 @@
         +'<td>'+fmt(g.expires_at)+'</td><td>'+esc(st)+'</td>'
         +'<td>'+(g.active?'<button class="btn small ghost" type="button" data-grrev="'+g.id+'">Отозвать</button>':'')+'</td></tr>';
     });
-    return h+'</tbody></table></div></div></div>';
+    return h+'</tbody></table></div></div>';
   }
   /* ---------- действия ---------- */
   function dirty(){return Object.keys(edits).length>0||!!document.querySelector('#accPane [data-ssave]:not([hidden])')}
