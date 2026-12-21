@@ -5,7 +5,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants','review']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
+  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
   
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}

@@ -235,7 +235,15 @@
   // Правки исполнителя по клиентам задачи, ждущие согласования (показываются, пока задача на проверке)
   function taskChanges(t){
     if(!admin()||t.status!=='review')return [];
-    return changes.filter(function(g){return g.user_id===t.assignee&&(t.clients||[]).some(function(c){return c.case_no!=null&&c.case_no===g.case_no})});
+    return changes.filter(function(g){return ofTask(t,g)});
+  }
+  function ofTask(t,g){return g.user_id===t.assignee&&(t.clients||[]).some(function(c){return c.case_no!=null&&c.case_no===g.case_no})}
+  // Правки, не относящиеся ни к одной активной задаче: отдельной вкладки нет, поэтому решаются здесь же
+  function looseHtml(){
+    var l=changes.filter(function(g){return (!who||g.user_id===who)&&!tasks.some(function(t){return isActive(t)&&ofTask(t,g)})});
+    if(!l.length)return '';
+    return '<div class="tkchg tkloose"><b>Изменения вне задач: '+l.length+'</b>'
+      +l.map(function(g){return '<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
   }
   function ids(list){return list.map(function(g){return g.id})}
   function changesHtml(t){
@@ -323,6 +331,7 @@
     if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
     h+='</div>';
     if(adm&&formOpen)h+=formHtml();   // форма над списком
+    if(adm&&flt==='active')h+=looseHtml();
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+(flt==='active'?groupsHtml(list):list.map(cardHtml).join(''))+'</div>'
