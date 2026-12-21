@@ -27,7 +27,7 @@
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
-  var tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,busy=false,timer=null,lastFresh=null;
+  var tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -106,7 +106,7 @@
       +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
       +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div><div class="mut" id="tkClCnt">Выбрано клиентов: '+f.cases.length+'</div></div>'
       +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
-      +(editId?'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>':'')+'</div></section>';
+      +'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>'+'</div></section>';
     return h;
   }
   function readForm(){
@@ -120,7 +120,7 @@
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
-      .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load().then(function(){
+      .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;formOpen=false;form=emptyForm();return load().then(function(){
         var t=tasks.filter(function(x){return x.id===id})[0];
         if(t&&noAccess(t).length)setTimeout(function(){toast('У сотрудника нет доступа к клиентам задачи: выдайте его в карточке задачи')},1800);
       })})
@@ -169,7 +169,7 @@
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
-      +'<div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
+      +'<div class="tkmain"><div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
       +(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')
       +'<b class="tkt">'+esc(t.title)+'</b></div>'
       +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
@@ -186,14 +186,16 @@
     if(adm&&act)btn+='<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить</button>';
     if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button><button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
     if(act||adm)btn+='<button class="btn small ghost" type="button" data-ta="comment">Комментарий</button>';
+    var side='';
     if(btn){
-      h+='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
+      side='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
         +'<div class="tkbtn">'+btn+'</div></div>';
     }
     var ev=t.events||[];
     if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
       +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
-    return h+'</article>';
+    h+='</div>'+side+'</article>';
+    return side?h.replace('<article class="tk ','<article class="tk tk2 '):h;
   }
   function draw(){
     if(!box)return;
@@ -206,15 +208,23 @@
     }).join('')+'</div>';
     if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+    if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
     h+='</div>';
+    if(adm&&formOpen)h+=formHtml();   // форма над списком
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+list.map(cardHtml).join('')+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
-    if(adm)h+=formHtml();   // форма «Новая задача» под списком
     var sy=window.scrollY;
     box.innerHTML=h;
     window.scrollTo(0,sy);
+  }
+
+  function showForm(){
+    draw();
+    var f=box.querySelector('.tkform');if(!f)return;
+    f.scrollIntoView({block:'start'});
+    $('tkText').focus({preventScroll:true});
   }
 
   /* ---------- действия ---------- */
@@ -241,21 +251,26 @@
     }
     if(b.hasAttribute('data-dp')){
       var v=b.getAttribute('data-dp'),inp=$('tkDue');
-      if(v==='-'){inp.value='';return}
+      if(v==='-'){inp.value='';readForm();return}
       var cur=inp.value&&inp.value.length>=16?inp.value.slice(11,16):'18:00',d=new Date();
       d.setDate(d.getDate()+(+v));
-      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;return;
+      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+cur;readForm();return;
     }
     if(b.hasAttribute('data-gr')){
       var gid=+b.closest('[data-t]').getAttribute('data-t');
       giveAccess(tasks.filter(function(x){return x.id===gid})[0],b.getAttribute('data-gr'),b);return;
     }
     if(b.id==='tkSave'){save();return}
+    if(b.id==='tkNew'){
+      if(editId){editId=null;form=emptyForm()}
+      formOpen=true;showForm();return;
+    }
+    if(b.id==='tkCancelEdit'){editId=null;formOpen=false;form=emptyForm();draw();return}
     if(b.id==='tkClAll'){famMatch().forEach(function(m){if(form.cases.indexOf(m.cn)<0)form.cases.push(m.cn)});paintFam();return}
     if(b.id==='tkClNone'){form.cases=[];paintFam();return}
     if(b.hasAttribute('data-tedit')){
       var id=+b.getAttribute('data-tedit'),t=tasks.filter(function(x){return x.id===id})[0];if(!t)return;
-      editId=id;form=formFor(t);draw();window.scrollTo(0,0);return;
+      editId=id;form=formFor(t);formOpen=true;showForm();return;
     }
     if(b.hasAttribute('data-tdel')){
       if(!window.confirm('Удалить задачу вместе с историей? Это нельзя отменить.'))return;
@@ -267,11 +282,13 @@
   }
   function onInput(e){
     var el=e.target;
+    if(el.closest&&el.closest('.tkform'))readForm();   // набранное не теряется при перерисовке
     if(el.hasAttribute&&el.hasAttribute('data-draft'))drafts[el.getAttribute('data-draft')]=el.value;
     if(el.id==='tkClQ'){form.cq=el.value;paintFam()}
   }
   function onChange(e){
     var el=e.target;
+    if(el.id==='tkPri'||el.id==='tkWho'||el.id==='tkDue')readForm();
     if(el.id==='tkFilter'){who=el.value;draw();return}
     var c=el.getAttribute&&el.getAttribute('data-tc');
     if(c!=null){
@@ -314,7 +331,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;form={};drafts={};openHist={};lastFresh=null}
+  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;formOpen=false;form={};drafts={};openHist={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
