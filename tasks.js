@@ -244,6 +244,10 @@
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
+    // комментарии видны сразу на карточке (у активных задач), полная переписка остаётся в «Истории»
+    var cms=act?(t.events||[]).filter(function(e){return e.kind==='comment'&&e.text}):[];
+    if(cms.length)h+='<div class="tkcms"><b>Комментарии</b>'+(cms.length>3?' <span class="mut">последние 3 из '+cms.length+'</span>':'')
+      +cms.slice(-3).map(function(e){return '<div><b>'+esc(e.who||'')+'</b> <span class="mut">'+fmt(e.at)+'</span>: '+esc(e.text)+'</div>'}).join('')+'</div>';
     var btn='',cm=!!(openCm[t.id]||drafts[t.id]);
     if(mine&&t.status==='open')btn+='<button class="btn small" type="button" data-ta="start">Взять в работу</button>';
     if(mine&&(t.status==='open'||t.status==='in_progress'))btn+='<button class="btn small'+(t.status==='open'?' ghost':'')+'" type="button" data-ta="submit">'+(adm?'Выполнена':'Сдать на проверку')+'</button>';
