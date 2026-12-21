@@ -27,7 +27,7 @@
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
-  var tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
+  var grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -44,15 +44,17 @@
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
-      ps.push(sb.from('roles').select('id').order('sort_order').order('id').then(chk));
+      ps.push(sb.from('roles').select('id,perms').order('sort_order').order('id').then(chk));
       ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
-    return Promise.all(ps).then(function(rs){
+    var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
+    return Promise.all([Promise.all(ps),pg]).then(function(all){
+      var rs=all[0];grants=all[1]||[];
       tasks=rs[0]||[];
       if(admin()){
         // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
-        var ord={};(rs[2]||[]).forEach(function(r,i){ord[r.id]=i});
+        var ord={};scopedRole={};(rs[2]||[]).forEach(function(r,i){ord[r.id]=i;scopedRole[r.id]=!!(r.perms&&r.perms.scope==='granted')});
         staff=(rs[1]||[]).filter(function(s){return s.active}).map(function(s,i){return {s:s,i:i}})
           .sort(function(a,b){return ((ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]))||a.i-b.i}).map(function(o){return o.s});
         people=rs[3]||[];uid=rs[4];
@@ -83,9 +85,45 @@
         +(k===0&&sel[m.cn]?' <button type="button" class="lnkb tkjump" data-gopen="'+m.cn+'" title="Открыть карточку клиента">карточка</button>':'')+'</label>'}).join('');
     }).join(''):'<p class="hint">Никого не найдено.</p>';
   }
+  // Выбранные клиенты, которых исполнитель не увидит: его группе нужен выданный доступ, а действующего нет
+  function missing(){
+    var st=staff.filter(function(x){return x.user_id===form.assignee})[0];
+    if(!st||!scopedRole[st.role_id])return [];
+    return (form.cases||[]).filter(function(n){
+      return !grants.some(function(g){return g.active&&g.case_no===n&&(g.user_id?g.user_id===st.user_id:g.staff_name===st.name)});
+    });
+  }
+  function dueEnd(){
+    if(!form.due)return null;
+    var d=endOfDay(new Date(form.due+'T00:00'));
+    return d.getTime()-Date.now()>5*60e3?d:null;
+  }
+  function grantHow(){
+    var h=form.grant||'due';
+    return h==='due'&&!dueEnd()?'today':h;
+  }
+  function grantUntil(how){
+    return how==='due'?dueEnd():endOfDay(new Date(Date.now()+(how==='tom'?864e5:0)));
+  }
+  function accHtml(){
+    var m=missing();if(!m.length)return '';
+    var st=staff.filter(function(x){return x.user_id===form.assignee})[0],fam=famList(),how=grantHow();
+    var names=m.map(function(n){var c=fam.filter(function(x){return x.cn===n})[0];return esc(c?c.names[0]:'Дело №'+n)}).join(', ');
+    var opts=[];
+    if(dueEnd())opts.push(['due','до срока задачи ('+fmt(dueEnd()).slice(0,10)+' 23:59)']);
+    opts.push(['today','сегодня до 23:59'],['tom','завтра до 23:59'],['no','не выдавать']);
+    return '<div class="tkgrant" role="alert"><span>У сотрудника <b>'+esc(st.name||st.email)+'</b> нет доступа к '+(m.length>1?'клиентам':'клиенту')+': '+names+'.</span>'
+      +'<label class="tkgl">Выдать доступ <select class="inl" id="tkGrant">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===how?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></label></div>';
+  }
+  function paintAcc(){
+    var el=$('tkAcc');if(el)el.innerHTML=accHtml();
+    var b=$('tkSave');
+    if(b)b.textContent=(editId?'Сохранить':'Поставить задачу')+(missing().length&&grantHow()!=='no'?' и выдать доступ':'');
+  }
   function paintFam(){
     var l=$('tkFam');if(l)l.innerHTML=famHtml();
     var c=$('tkClCnt');if(c)c.textContent='Выбрано клиентов: '+form.cases.length;
+    paintAcc();
   }
   // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
   function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
@@ -106,12 +144,12 @@
       +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
       +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
       +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div><div class="mut" id="tkClCnt">Выбрано клиентов: '+f.cases.length+'</div></div>'
-      +'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
+      +'</div><div id="tkAcc">'+accHtml()+'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
       +'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>'+'</div></section>';
     return h;
   }
   function readForm(){
-    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value,time:$('tkTime').value};
+    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value,time:$('tkTime').value,grant:$('tkGrant')?$('tkGrant').value:form.grant};
   }
   // Время в формате 24 часа: «9», «930», «23:59» → «09:00», «09:30», «23:59»; неверное → null
   function time24(v){
@@ -125,13 +163,19 @@
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
     var tm=form.time.trim()?time24(form.time):'';
     if(tm===null){toast('Время укажите так: 23:59');$('tkTime').focus();return}
+    var need=missing(),how=grantHow(),user=form.assignee;
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due+'T'+(tm||'23:59')).toISOString():null}).then(chk)
-      .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;formOpen=false;form=emptyForm();return load().then(function(){
-        var t=tasks.filter(function(x){return x.id===id})[0];
-        if(t&&noAccess(t).length)setTimeout(function(){toast('У сотрудника нет доступа к клиентам задачи: выдайте его в карточке задачи')},1800);
-      })})
+      .then(function(){
+        toast(editId?'Задача сохранена':'Задача поставлена');editId=null;formOpen=false;form=emptyForm();
+        if(!need.length||how==='no')return;
+        var d=grantUntil(how);
+        // задача уже сохранена: ошибка выдачи доступа не должна выглядеть как ошибка отправки
+        return sb.rpc('grant_clients',{p_user:user,p_cases:need,p_expires:d.toISOString(),p_note:'Задача: '+ttl}).then(chk).then(function(){
+          toast('Задача отправлена, доступ выдан до '+fmt(d));if(window.ACCESS)ACCESS.refreshGrants();
+        },function(e){toast('Задача сохранена, но доступ не выдан: '+(e&&e.message||e))});
+      }).then(load)
       .then(function(){draw();refresh()},err).then(function(){busy=false});
   }
 
@@ -242,6 +286,7 @@
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
     var sy=window.scrollY;
     box.innerHTML=h;
+    if(adm&&formOpen)paintAcc();
     window.scrollTo(0,sy);
   }
 
@@ -283,11 +328,11 @@
     }
     if(b.hasAttribute('data-dp')){
       var v=b.getAttribute('data-dp'),inp=$('tkDue');
-      if(v==='-'){inp.value='';$('tkTime').value='23:59';readForm();return}
+      if(v==='-'){inp.value='';$('tkTime').value='23:59';readForm();paintAcc();return}
       var d=new Date();
       if(!$('tkTime').value.trim())$('tkTime').value='23:59';
       d.setDate(d.getDate()+(+v));
-      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());readForm();return;
+      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());readForm();paintAcc();return;
     }
     if(b.hasAttribute('data-gr')){
       var gid=+b.closest('[data-t]').getAttribute('data-t');
@@ -321,7 +366,7 @@
   }
   function onChange(e){
     var el=e.target;
-    if(el.id==='tkPri'||el.id==='tkWho'||el.id==='tkDue')readForm();
+    if(el.id==='tkPri'||el.id==='tkWho'||el.id==='tkDue'||el.id==='tkGrant'){readForm();paintAcc()}
     if(el.id==='tkTime'){var v=time24(el.value);if(v){el.value=v;readForm()}return}
     if(el.id==='tkFilter'){who=el.value;draw();return}
     var c=el.getAttribute&&el.getAttribute('data-tc');
