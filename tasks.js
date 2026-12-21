@@ -120,9 +120,21 @@
     var b=$('tkSave');
     if(b)b.textContent=(editId?'Сохранить':'Поставить задачу')+(missing().length&&grantHow()!=='no'?' и выдать доступ':'');
   }
+  // Выбранные клиенты под полем: видно, кто выбран, когда список закрыт
+  function chipsHtml(){
+    var fam=famList();
+    return (form.cases||[]).map(function(n){
+      var c=fam.filter(function(x){return x.cn===n})[0],nm=esc(c?c.names[0]+(c.names.length>1?' +'+(c.names.length-1):''):'Дело №'+n);
+      return '<span class="tkchip"><button type="button" class="lnkb" data-gopen="'+n+'" title="Открыть карточку клиента">'+n+' · '+nm+'</button>'
+        +'<button type="button" class="tkx" data-tcx="'+n+'" aria-label="Убрать: '+nm+'">×</button></span>';
+    }).join('');
+  }
+  function pop(open){var p=$('tkPop');if(p)p.hidden=!open}
+  // список закрывается щелчком мимо него
+  if(document.addEventListener)document.addEventListener('mousedown',function(e){if(!(e.target.closest&&e.target.closest('.tkpick')))pop(false)});
   function paintFam(){
     var l=$('tkFam');if(l)l.innerHTML=famHtml();
-    var c=$('tkClCnt');if(c)c.textContent='Выбрано клиентов: '+form.cases.length;
+    var c=$('tkChips');if(c)c.innerHTML=chipsHtml();
     paintAcc();
   }
   // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
@@ -141,9 +153,11 @@
       +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="date" value="'+esc(f.due)+'"></label>'
       +'<label class="tktm">Время<input class="inl" id="tkTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" value="'+esc(f.time||'')+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div></div>'
-      +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b><div class="gfbar"><input class="inl" id="tkClQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(f.cq||'')+'">'
-      +'<button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
-      +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div><div class="mut" id="tkClCnt">Выбрано клиентов: '+f.cases.length+'</div></div>'
+      +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b>'
+      +'<div class="tkpick"><input class="inl" id="tkClQ" type="search" autocomplete="off" aria-label="Поиск клиентов" placeholder="Клиенты: имя, фамилия, номер" value="'+esc(f.cq||'')+'">'
+      +'<div class="tkpop" id="tkPop" hidden><div class="gfbar"><button class="btn small ghost" type="button" id="tkClAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="tkClNone">Снять выбор</button></div>'
+      +'<p class="hint">Выбор одного члена семьи выбирает всю семью.</p><div class="gflist" id="tkFam">'+famHtml()+'</div></div></div>'
+      +'<div class="tkchips" id="tkChips">'+chipsHtml()+'</div></div>'
       +'</div><div id="tkAcc">'+accHtml()+'</div><div class="mbtns tkbtns"><button class="btn" type="button" id="tkSave">'+(editId?'Сохранить':'Поставить задачу')+'</button>'
       +'<button class="btn ghost" type="button" id="tkCancelEdit">Отмена</button>'+'</div></section>';
     return h;
@@ -337,6 +351,7 @@
       var gid=+b.closest('[data-t]').getAttribute('data-t');
       giveAccess(tasks.filter(function(x){return x.id===gid})[0],b.getAttribute('data-gr'),b);return;
     }
+    if(b.hasAttribute('data-tcx')){var x=+b.getAttribute('data-tcx');form.cases=form.cases.filter(function(n){return n!==x});paintFam();return}
     if(b.id==='tkSave'){save();return}
     if(b.id==='tkNew'){
       if(editId){editId=null;form=emptyForm()}
@@ -361,7 +376,7 @@
     var el=e.target;
     if(el.closest&&el.closest('.tkform'))readForm();   // набранное не теряется при перерисовке
     if(el.hasAttribute&&el.hasAttribute('data-draft'))drafts[el.getAttribute('data-draft')]=el.value;
-    if(el.id==='tkClQ'){form.cq=el.value;paintFam()}
+    if(el.id==='tkClQ'){form.cq=el.value;pop(true);paintFam()}
   }
   function onChange(e){
     var el=e.target;
@@ -381,6 +396,10 @@
     if(box&&box!==el){box.removeEventListener('click',onClick);box.removeEventListener('input',onInput);box.removeEventListener('change',onChange)}
     box=el;
     el.addEventListener('click',onClick);el.addEventListener('input',onInput);el.addEventListener('change',onChange);
+    el.addEventListener('focusin',function(e){if(e.target.id==='tkClQ')pop(true)});
+    el.addEventListener('focusout',function(e){var to=e.relatedTarget;if(to&&!(to.closest&&to.closest('.tkpick')))pop(false)});
+    el.addEventListener('keydown',function(e){if(e.key==='Escape')pop(false)});
+    el.addEventListener('click',function(e){if(e.target.id==='tkClQ')pop(true)});
     el.addEventListener('toggle',function(e){var d=e.target;if(d&&d.hasAttribute&&d.hasAttribute('data-h'))openHist[d.getAttribute('data-h')]=d.open},true);
     el.innerHTML='<p class="empty">Загрузка…</p>';
     return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});

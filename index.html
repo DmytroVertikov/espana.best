@@ -778,6 +778,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkform .tkgrid>label{flex:0 1 240px}
 .tkform .tkdue{min-width:0}
 .tkform .tkdue label.tktm{min-width:0;width:80px}
+/* выбор клиентов задачи: выпадающий список */
+.tkpick{position:relative;max-width:420px;margin-top:4px}
+.tkpick>.inl{width:100%}
+.tkpop{position:absolute;z-index:40;top:calc(100% + 4px);left:0;right:0;padding:10px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.tkpop .hint{margin:4px 0}
+.tkpop .gflist,.tkcl .tkpop .gflist{max-height:280px;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 0}
+.tkchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tkchip{display:inline-flex;align-items:center;gap:6px;padding:3px 6px 3px 10px;border:1px solid var(--line2);border-radius:999px;font-size:13px}
+.tkx{border:0;background:none;padding:0 4px;font-size:16px;line-height:1;color:var(--muted);cursor:pointer}
 .tkgl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
 .tkgl .inl{width:auto}
 .tknew{margin-left:auto}
@@ -1272,7 +1281,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=tp3"></script>
 <script src="mediators.js?v=flt3"></script>
-<script src="tasks.js?v=tk17"></script>
+<script src="tasks.js?v=tk18"></script>
 <script src="access.js?v=tk2"></script>
 <script src="grants.js?v=tp1"></script>
 <script src="review.js?v=tp2"></script>
