@@ -163,17 +163,16 @@
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
     var tm=form.time.trim()?time24(form.time):'';
     if(tm===null){toast('Время укажите так: 23:59');$('tkTime').focus();return}
-    var need=missing(),how=grantHow(),user=form.assignee;
+    var need=missing(),how=grantHow(),user=form.assignee,until=need.length&&how!=='no'?grantUntil(how):null;
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due+'T'+(tm||'23:59')).toISOString():null}).then(chk)
       .then(function(){
         toast(editId?'Задача сохранена':'Задача поставлена');editId=null;formOpen=false;form=emptyForm();
-        if(!need.length||how==='no')return;
-        var d=grantUntil(how);
+        if(!until)return;
         // задача уже сохранена: ошибка выдачи доступа не должна выглядеть как ошибка отправки
-        return sb.rpc('grant_clients',{p_user:user,p_cases:need,p_expires:d.toISOString(),p_note:'Задача: '+ttl}).then(chk).then(function(){
-          toast('Задача отправлена, доступ выдан до '+fmt(d));if(window.ACCESS)ACCESS.refreshGrants();
+        return sb.rpc('grant_clients',{p_user:user,p_cases:need,p_expires:until.toISOString(),p_note:'Задача: '+ttl}).then(chk).then(function(){
+          toast('Задача отправлена, доступ выдан до '+fmt(until));if(window.ACCESS)ACCESS.refreshGrants();
         },function(e){toast('Задача сохранена, но доступ не выдан: '+(e&&e.message||e))});
       }).then(load)
       .then(function(){draw();refresh()},err).then(function(){busy=false});
