@@ -44,12 +44,19 @@
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
+      ps.push(sb.from('roles').select('id').order('sort_order').order('id').then(chk));
       ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
     return Promise.all(ps).then(function(rs){
       tasks=rs[0]||[];
-      if(admin()){staff=(rs[1]||[]).filter(function(s){return s.active});people=rs[2]||[];uid=rs[3]}else uid=rs[1];
+      if(admin()){
+        // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
+        var ord={};(rs[2]||[]).forEach(function(r,i){ord[r.id]=i});
+        staff=(rs[1]||[]).filter(function(s){return s.active}).map(function(s,i){return {s:s,i:i}})
+          .sort(function(a,b){return ((ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]))||a.i-b.i}).map(function(o){return o.s});
+        people=rs[3]||[];uid=rs[4];
+      }else uid=rs[1];
     });
   }
   function reload(){return load().then(function(){draw();refresh()})}
