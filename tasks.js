@@ -28,7 +28,7 @@
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
   var tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
-  var openHist={},drafts={},form={};
+  var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
   function isOver(t){return (t.status==='open'||t.status==='in_progress')&&t.due_at&&new Date(t.due_at).getTime()<Date.now()}
@@ -179,23 +179,44 @@
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
-    var btn='';
+    var btn='',more='',cm=!!(openCm[t.id]||drafts[t.id]);
     if(mine&&t.status==='open')btn+='<button class="btn small" type="button" data-ta="start">Взять в работу</button>';
     if(mine&&(t.status==='open'||t.status==='in_progress'))btn+='<button class="btn small'+(t.status==='open'?' ghost':'')+'" type="button" data-ta="submit">'+(adm?'Выполнена':'Сдать на проверку')+'</button>';
     if(adm&&t.status==='review')btn+='<button class="btn small" type="button" data-ta="accept">Принять</button><button class="btn small ghost" type="button" data-ta="return">Вернуть на доработку</button>';
-    if(adm&&act)btn+='<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить</button>';
-    if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button><button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
-    if(act||adm)btn+='<button class="btn small ghost" type="button" data-ta="comment">Комментарий</button>';
+    if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button>';
+    var cmBtn=(act||adm)?'<button class="btn small ghost" type="button" data-ta="comment">'+(cm?'Отправить комментарий':'Комментарий')+'</button>':'';
+    // у администратора второстепенные действия в меню «⋯»; пока поле открыто, отправка комментария на виду
+    if(adm){
+      if(cm)btn+=cmBtn;else more+=cmBtn;
+      more+=act?'<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить задачу</button>'
+        :'<button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
+      btn+='<details class="tkmore"><summary class="btn small ghost" aria-label="Ещё действия" title="Ещё">⋯</summary><div class="tkmenu">'+more+'</div></details>';
+    }else btn+=cmBtn;
     var side='';
     if(btn){
-      side='<div class="tkact">'+(act||adm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
+      side='<div class="tkact">'+(cm?'<textarea class="inl tkcm" rows="1" data-draft="'+t.id+'" placeholder="'+(mine&&!adm?'Отчёт: что сделано (для «Сдать на проверку»), или комментарий':adm&&t.status==='review'?'Замечание (обязательно для «Вернуть на доработку») или комментарий':adm&&!act?'Что сделать заново (обязательно для «Открыть заново»)':'Комментарий')+'">'+esc(drafts[t.id]||'')+'</textarea>':'')
         +'<div class="tkbtn">'+btn+'</div></div>';
     }
     var ev=t.events||[];
     if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
       +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
     h+='</div>'+side+'</article>';
-    return side?h.replace('<article class="tk ','<article class="tk tk2 '):h;
+    return side?h.replace('<article class="tk ','<article class="tk tk2 '+(cm?'tkopen ':'')):h;
+  }
+  // Активные задачи по срокам; внутри группы сначала срочные, затем по сроку
+  function groupsHtml(list){
+    var now=Date.now(),today=endOfDay(now).getTime(),week=today+6*864e5;
+    var G=['Просроченные','На проверке','Сегодня','В ближайшие 7 дней','Позже','Без срока'],by=G.map(function(){return []});
+    function due(t){return t.due_at?new Date(t.due_at).getTime():Infinity}
+    list.forEach(function(t){
+      var d=due(t);
+      by[t.status==='review'?1:d<now?0:d<=today?2:d<=week?3:d<Infinity?4:5].push(t);
+    });
+    return by.map(function(a,i){
+      if(!a.length)return '';
+      a.sort(function(x,y){return ((y.priority==='high')-(x.priority==='high'))||(due(x)-due(y))||0});
+      return '<h3 class="tkgh">'+G[i]+' <span class="mut">'+a.length+'</span></h3>'+a.map(cardHtml).join('');
+    }).join('');
   }
   function draw(){
     if(!box)return;
@@ -213,7 +234,7 @@
     if(adm&&formOpen)h+=formHtml();   // форма над списком
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
-    h+=list.length?'<div class="tklist">'+list.map(cardHtml).join('')+'</div>'
+    h+=list.length?'<div class="tklist">'+(flt==='active'?groupsHtml(list):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
     var sy=window.scrollY;
     box.innerHTML=h;
@@ -230,13 +251,20 @@
   /* ---------- действия ---------- */
   function act(id,a,b){
     var ta=box.querySelector('[data-draft="'+id+'"]'),text=ta?ta.value.trim():'';
+    // поле открывается по кнопке: сначала текст, потом отправка
+    if(!ta&&(a==='comment'||a==='return'||a==='reopen'||(a==='submit'&&!admin()))){
+      openCm[id]=true;draw();
+      var n=box.querySelector('[data-draft="'+id+'"]');if(n)n.focus();
+      if(a==='submit')toast('Напишите отчёт и нажмите «Сдать на проверку» ещё раз');
+      return;
+    }
     if(a==='return'&&!text){toast('Напишите, что нужно доделать');ta&&ta.focus();return}
     if(a==='reopen'&&!text){toast('Напишите сотруднику, что нужно сделать заново');ta&&ta.focus();return}
     if(a==='comment'&&!text){toast('Напишите комментарий');ta&&ta.focus();return}
     if(a==='cancel'&&!window.confirm('Отменить задачу?'))return;
     busy=true;b.disabled=true;
     sb.rpc('task_action',{p_id:id,p_action:a,p_text:text||null}).then(chk).then(function(){
-      delete drafts[id];if(a==='comment'||a==='return'||a==='submit'||a==='reopen')openHist[id]=true;
+      delete drafts[id];delete openCm[id];if(a==='comment'||a==='return'||a==='submit'||a==='reopen')openHist[id]=true;
       toast({start:'Задача в работе',submit:admin()?'Задача выполнена':'Сдано на проверку',accept:'Задача принята',return:'Возвращено сотруднику',cancel:'Задача отменена',reopen:'Задача открыта заново',comment:'Комментарий добавлен'}[a]);
       return load();
     }).then(function(){draw();refresh()},function(e){err(e);b.disabled=false}).then(function(){busy=false});
@@ -331,7 +359,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;formOpen=false;form={};drafts={};openHist={};lastFresh=null}
+  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
