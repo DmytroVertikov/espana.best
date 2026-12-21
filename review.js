@@ -191,7 +191,9 @@
     });
   }
   window.REVIEW={
-    mount:mount,refresh:refreshCount,
+    mount:mount,refresh:refreshCount,itemHtml:changeHtml,
+    // изменения на проверке для карточек задач
+    pending:function(){return Promise.all([sb.rpc('review_list',{p_status:'pending',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     start:function(){
       if(!ACL.me())return;
       if(!ACL.isAdmin()&&!ACL.review())return;

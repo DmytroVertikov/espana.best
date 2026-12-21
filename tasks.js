@@ -27,7 +27,7 @@
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
-  var grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
+  var changes=[],grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -49,8 +49,9 @@
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
-    return Promise.all([Promise.all(ps),pg]).then(function(all){
-      var rs=all[0];grants=all[1]||[];
+    var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
+    return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
+      var rs=all[0];grants=all[1]||[];changes=all[2]||[];
       tasks=rs[0]||[];
       if(admin()){
         // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
@@ -231,6 +232,30 @@
       .then(function(){toast('Доступ выдан '+(t.assignee_name||'сотруднику')+' до '+fmt(d));if(window.ACCESS)ACCESS.refreshGrants();return load()})
       .then(function(){draw()},function(e){err(e);btn.disabled=false}).then(function(){busy=false});
   }
+  // Правки исполнителя по клиентам задачи, ждущие согласования (показываются, пока задача на проверке)
+  function taskChanges(t){
+    if(!admin()||t.status!=='review')return [];
+    return changes.filter(function(g){return g.user_id===t.assignee&&(t.clients||[]).some(function(c){return c.case_no!=null&&c.case_no===g.case_no})});
+  }
+  function ids(list){return list.map(function(g){return g.id})}
+  function changesHtml(t){
+    var l=taskChanges(t);if(!l.length)return '';
+    return '<div class="tkchg"><b>Изменения на согласование: '+l.length+'</b>'
+      +l.map(function(g){return '<div class="tkchgc">'+esc(g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
+  }
+  function decide(kind,list,btn){
+    if(kind==='no'&&!window.confirm('Отклонить изменение? В данных вернётся прежнее значение.'))return;
+    busy=true;btn.disabled=true;
+    sb.rpc(kind==='ok'?'review_approve':'review_reject',{p_ids:list}).then(chk).then(function(r){
+      if(kind==='ok')toast('Изменение подтверждено');
+      else{
+        toast(r.failed&&r.failed.length?'Не удалось отклонить: '+(r.failed[0].error||''):'Отклонено, прежнее значение возвращено');
+        if(C.reloadClients)C.reloadClients();
+      }
+      if(window.REVIEW)REVIEW.refresh();
+      return load();
+    }).then(function(){draw()},function(e){err(e);btn.disabled=false}).then(function(){busy=false});
+  }
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
@@ -248,10 +273,11 @@
     var cms=act?(t.events||[]).filter(function(e){return e.kind==='comment'&&e.text}):[];
     if(cms.length)h+='<div class="tkcms"><b>Комментарии</b>'+(cms.length>3?' <span class="mut">последние 3 из '+cms.length+'</span>':'')
       +cms.slice(-3).map(function(e){return '<div><b>'+esc(e.who||'')+'</b> <span class="mut">'+fmt(e.at)+'</span>: '+esc(e.text)+'</div>'}).join('')+'</div>';
+    h+=changesHtml(t);
     var btn='',cm=!!(openCm[t.id]||drafts[t.id]);
     if(mine&&t.status==='open')btn+='<button class="btn small" type="button" data-ta="start">Взять в работу</button>';
     if(mine&&(t.status==='open'||t.status==='in_progress'))btn+='<button class="btn small'+(t.status==='open'?' ghost':'')+'" type="button" data-ta="submit">'+(adm?'Выполнена':'Сдать на проверку')+'</button>';
-    if(adm&&t.status==='review')btn+='<button class="btn small" type="button" data-ta="accept">Принять</button><button class="btn small ghost" type="button" data-ta="return">Вернуть на доработку</button>';
+    if(adm&&t.status==='review')btn+='<button class="btn small" type="button" data-ta="accept">'+(taskChanges(t).length?'Принять и подтвердить изменения':'Принять')+'</button><button class="btn small ghost" type="button" data-ta="return">Вернуть на доработку</button>';
     if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button>';
     var cmBtn=(act||adm)?'<button class="btn small ghost" type="button" data-ta="comment">'+(cm?'Отправить комментарий':'Комментарий')+'</button>':'';
     btn+=cmBtn;
@@ -329,7 +355,9 @@
     if(a==='comment'&&!text){toast('Напишите комментарий');ta&&ta.focus();return}
     if(a==='cancel'&&!window.confirm('Отменить задачу?'))return;
     busy=true;b.disabled=true;
-    sb.rpc('task_action',{p_id:id,p_action:a,p_text:text||null}).then(chk).then(function(){
+    var own=a==='accept'?ids(taskChanges(tasks.filter(function(x){return x.id===id})[0]||{})):[];
+    var first=own.length?sb.rpc('review_approve',{p_ids:own}).then(chk).then(function(){if(window.REVIEW)REVIEW.refresh()}):Promise.resolve();
+    first.then(function(){return sb.rpc('task_action',{p_id:id,p_action:a,p_text:text||null})}).then(chk).then(function(){
       delete drafts[id];delete openCm[id];if(a==='comment'||a==='return'||a==='submit'||a==='reopen')openHist[id]=true;
       toast({start:'Задача в работе',submit:admin()?'Задача выполнена':'Сдано на проверку',accept:'Задача принята',return:'Возвращено сотруднику',cancel:'Задача отменена',reopen:'Задача открыта заново',comment:'Комментарий добавлен'}[a]);
       return load();
@@ -355,6 +383,7 @@
       var gid=+b.closest('[data-t]').getAttribute('data-t');
       giveAccess(tasks.filter(function(x){return x.id===gid})[0],b.getAttribute('data-gr'),b);return;
     }
+    if(b.hasAttribute('data-rv')){decide(b.getAttribute('data-rv'),b.getAttribute('data-ids').split(',').map(Number),b);return}
     if(b.hasAttribute('data-tcx')){var x=+b.getAttribute('data-tcx');form.cases=form.cases.filter(function(n){return n!==x});paintFam();return}
     if(b.id==='tkSave'){save();return}
     if(b.id==='tkNew'){
@@ -432,7 +461,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
