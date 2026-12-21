@@ -1,13 +1,13 @@
 -- Задачи сотрудникам со сроками и контролем исполнения (миграция staff_tasks, 2026-12-20).
 -- Администратор ставит задачу (кому, что, срок, приоритет, необязательно клиент), сотрудник берёт в работу и сдаёт
 -- «на проверку» с отчётом, администратор принимает или возвращает с замечанием. Просрочка считается по сроку.
+-- Текст задачи один (title, можно в несколько строк), отдельных «подробностей» нет (миграция tasks_drop_description).
 -- Клиентов у задачи может быть несколько (case_nos; миграция task_many_clients заменила прежний один case_no).
 -- Всё идёт через функции: напрямую таблицы не читаются. Сотрудник видит только свои задачи, администратор все.
 
 create table if not exists public.staff_tasks (
   id bigint generated always as identity primary key,
   title text not null,
-  description text,
   assignee uuid references auth.users(id) on delete set null,
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   case_nos integer[] not null default '{}',              -- клиенты (номера дел), если задача про них; можно несколько
@@ -50,11 +50,11 @@ end $$;
 -- Список: администратор видит все задачи, сотрудник свои. Клиенты показываются, только если у читающего есть к ним доступ
 -- (иначе в списке пустая запись без номера и имени).
 create or replace function public.tasks_list() returns table(
-  id bigint, title text, description text, assignee uuid, assignee_name text, created_by uuid, creator_name text,
+  id bigint, title text, assignee uuid, assignee_name text, created_by uuid, creator_name text,
   clients jsonb, priority text, due_at timestamptz, status text, created_at timestamptz,
   started_at timestamptz, submitted_at timestamptz, closed_at timestamptz, result text, admin_note text, events jsonb)
 language sql stable security definer set search_path=public as $$
-  select t.id, t.title, t.description, t.assignee, coalesce(a.name,a.email), t.created_by, coalesce(c.name,c.email),
+  select t.id, t.title, t.assignee, coalesce(a.name,a.email), t.created_by, coalesce(c.name,c.email),
          coalesce((select jsonb_agg(
                      case when is_admin() or (can('clients','view') and can_case(cn))
                           then jsonb_build_object('case_no', cn, 'name',
@@ -80,7 +80,7 @@ language sql stable security definer set search_path=public as $$
 $$;
 
 -- Создать или изменить задачу (только администратор). Смена срока, исполнителя, текста пишется в историю.
-create or replace function public.task_save(p_id bigint, p_title text, p_desc text, p_assignee uuid, p_cases integer[], p_priority text, p_due timestamptz)
+create or replace function public.task_save(p_id bigint, p_title text, p_assignee uuid, p_cases integer[], p_priority text, p_due timestamptz)
 returns bigint language plpgsql security definer set search_path=public as $$
 declare t staff_tasks; nid bigint; ch text[] := '{}'; cs integer[];
 begin
@@ -90,8 +90,8 @@ begin
   select coalesce(array_agg(x order by o), '{}') into cs from (select distinct on (x) x, o from unnest(coalesce(p_cases,'{}')) with ordinality as u(x,o) order by x, o) d;
   if exists (select 1 from unnest(cs) x where not exists (select 1 from clients where case_no=x)) then raise exception 'Клиент не найден'; end if;
   if p_id is null then
-    insert into staff_tasks(title,description,assignee,case_nos,priority,due_at)
-    values (trim(p_title), nullif(trim(coalesce(p_desc,'')),''), p_assignee, cs, coalesce(nullif(p_priority,''),'normal'), p_due) returning id into nid;
+    insert into staff_tasks(title,assignee,case_nos,priority,due_at)
+    values (trim(p_title), p_assignee, cs, coalesce(nullif(p_priority,''),'normal'), p_due) returning id into nid;
     perform _task_ev(nid,'created',null);
     return nid;
   end if;
@@ -100,11 +100,10 @@ begin
   if t.status in ('done','cancelled') then raise exception 'Закрытую задачу не изменить: верните её в работу'; end if;
   if t.due_at is distinct from p_due then ch := ch || ('срок: '||coalesce(to_char(t.due_at at time zone 'Europe/Madrid','DD.MM.YYYY HH24:MI'),'без срока')||' → '||coalesce(to_char(p_due at time zone 'Europe/Madrid','DD.MM.YYYY HH24:MI'),'без срока')); end if;
   if t.assignee is distinct from p_assignee then ch := ch || ('исполнитель: '||coalesce((select coalesce(name,email) from staff where user_id=t.assignee),'—')||' → '||(select coalesce(name,email) from staff where user_id=p_assignee)); end if;
-  if t.title is distinct from trim(p_title) then ch := ch || 'название'; end if;
-  if t.description is distinct from nullif(trim(coalesce(p_desc,'')),'') then ch := ch || 'описание'; end if;
+  if t.title is distinct from trim(p_title) then ch := ch || 'текст задачи'; end if;
   if t.priority is distinct from coalesce(nullif(p_priority,''),'normal') then ch := ch || 'приоритет'; end if;
   if t.case_nos is distinct from cs then ch := ch || 'клиенты'; end if;
-  update staff_tasks set title=trim(p_title), description=nullif(trim(coalesce(p_desc,'')),''), assignee=p_assignee, case_nos=cs,
+  update staff_tasks set title=trim(p_title), assignee=p_assignee, case_nos=cs,
          priority=coalesce(nullif(p_priority,''),'normal'), due_at=p_due,
          notified_at = case when due_at is distinct from p_due or assignee is distinct from p_assignee then null else notified_at end
    where id=p_id;
@@ -187,7 +186,7 @@ create or replace function public.tasks_counts() returns jsonb language sql stab
   where is_staff() and (is_admin() or t.assignee=auth.uid())
 $$;
 
-revoke all on function public._task_ev(bigint,text,text), public.tasks_list(), public.task_save(bigint,text,text,uuid,integer[],text,timestamptz),
+revoke all on function public._task_ev(bigint,text,text), public.tasks_list(), public.task_save(bigint,text,uuid,integer[],text,timestamptz),
   public.task_action(bigint,text,text), public.task_delete(bigint), public.tasks_counts() from public, anon;
-grant execute on function public.tasks_list(), public.task_save(bigint,text,text,uuid,integer[],text,timestamptz),
+grant execute on function public.tasks_list(), public.task_save(bigint,text,uuid,integer[],text,timestamptz),
   public.task_action(bigint,text,text), public.task_delete(bigint), public.tasks_counts() to authenticated;

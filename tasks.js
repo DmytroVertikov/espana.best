@@ -91,12 +91,12 @@
   function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
   function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:''}}
   function formFor(t){
-    return {text:t.title+(t.description?'\n'+t.description:''),assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
+    return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)):''};
   }
   function formHtml(){
     var f=form,h='<section class="tkform"><h3 class="ach">'+(editId?'Изменение задачи №'+editId:'Новая задача')+'</h3>'
       +'<div class="tkgrid">'
-      +'<label class="tkw">Что нужно сделать<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы. Первая строка станет названием задачи, остальное подробностями.">'+esc(f.text)+'</textarea></label>'
+      +'<label class="tkw">Что нужно сделать<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></label>'
       +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
       +'<label>Срок<input class="inl" id="tkDue" type="datetime-local" value="'+esc(f.due)+'"></label>'
@@ -114,12 +114,11 @@
   }
   function save(){
     readForm();
-    var lines=form.text.split('\n').map(function(x){return x.trim()}).filter(function(x,i,a){return x||a.slice(0,i).some(Boolean)}),
-      ttl=(lines.shift()||'').trim(),dsc=lines.join('\n').trim();
+    var ttl=form.text.trim();
     if(!ttl){toast('Напишите, что нужно сделать');$('tkText').focus();return}
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
     busy=true;
-    sb.rpc('task_save',{p_id:editId,p_title:ttl,p_desc:dsc,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
+    sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
       p_due:form.due?new Date(form.due).toISOString():null}).then(chk)
       .then(function(id){toast(editId?'Задача сохранена':'Задача поставлена');editId=null;form=emptyForm();return load().then(function(){
         var t=tasks.filter(function(x){return x.id===id})[0];
@@ -177,7 +176,6 @@
       +'<span>Срок: '+dueHtml(t)+'</span>'
       +clientsHtml(t)
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
-    if(t.description)h+='<p class="tkd">'+esc(t.description)+'</p>';
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
