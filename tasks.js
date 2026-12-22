@@ -216,10 +216,11 @@
     var d=dayDiff(ms),w=ms<Date.now()?'Просрочено'+(d<0?' '+(-d)+' '+plural(-d,'день','дня','дней'):''):d===0?'Сегодня':d===1?'Завтра':d+' '+plural(d,'день','дня','дней');
     return '<span class="tkdu'+urg(ms)+'">'+w+' · '+date+'</span>';
   }
+  function caseNo(cn){var p=people.filter(function(x){return x.case_no===cn})[0];return cn+'.'+(p?p.member_no:0)}
   function clientsHtml(t){
     var cl=t.clients||[];if(!cl.length)return '';
-    return '<span class="tkcls">'+(cl.length>1?'Клиенты: ':'Клиент: ')+cl.map(function(c){
-      return c.case_no!=null?'<button class="lnkb tkcl1" type="button" data-gopen="'+c.case_no+'" title="Открыть карточку клиента">'+esc(c.name||('Дело №'+c.case_no))+'</button>'
+    return '<span class="tkcls">'+cl.map(function(c){
+      return c.case_no!=null?'<button class="lnkb tkcl1" type="button" data-gopen="'+c.case_no+'" title="Открыть карточку клиента">'+esc(caseNo(c.case_no)+' · '+(c.name||'Дело №'+c.case_no))+'</button>'
         :'<span class="mut" title="У вас нет доступа к этому клиенту">клиент недоступен</span>';
     }).join(', ')+'</span>';
   }
@@ -305,12 +306,10 @@
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
-      +'<div class="tkmain"><div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
+      +'<div class="tkmain"><div class="tkh">'+clientsHtml(t)+'<b class="tkt">'+esc(t.title)+'</b><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
       +(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')
-      +'<b class="tkt">'+esc(t.title)+'</b></div>'
+      +'</div>'
       +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
-      +clientsHtml(t)
-      +dueHtml(t)
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
@@ -337,7 +336,7 @@
     var ev=t.events||[];
     if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
       +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
-    h+='</div>'+side+'</article>';
+    h+='</div>'+side+dueHtml(t)+'</article>';
     return side?h.replace('<article class="tk ','<article class="tk tk2 '+(cm?'tkopen ':'')):h;
   }
   // Активные задачи и сроки по клиентам (notices.js) одним списком: от ближайшего срока, без срока в конце

@@ -1267,6 +1267,22 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .nt .tkm{margin:0}
 .tklist .nt .btn.small{padding:2px 8px;font-size:12.5px}
 .tklist .nt>.tkdu{margin:0;min-width:170px;text-align:center;font-size:12.5px}
+/* задачи в том же формате, что сроки по клиентам: одна строка, кнопки и срок справа */
+.tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){display:grid;grid-template-columns:minmax(0,1fr) auto 170px;gap:6px 12px;align-items:center}
+.tklist .tk:not(.nt)>.tkmain{grid-column:1;grid-row:1}
+.tklist .tk:not(.nt)>.tkact{grid-column:2;grid-row:1}
+.tklist .tk.tkopen:not(.nt)>.tkact{grid-column:1/-1;grid-row:2}
+.tklist .tk:not(.nt)>.tkdu{grid-column:3;grid-row:1;margin:0;text-align:center;font-size:12.5px}
+.tklist .tk:not(.nt) .tkmain>.tkh{flex:0 1 auto;gap:4px 10px}
+.tklist .tk:not(.nt) .tkmain>.tkm{flex:0 0 auto;margin:0}
+.tklist .tk:not(.nt) .tkmain>.tkhist:not([open]){margin:0}
+.tklist .tkh .lnkb{font-size:14px}
+.tklist .tk .tkt{font-size:14px;font-weight:600}
+@media (max-width:1100px){
+  .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) auto}
+  .tklist .tk:not(.nt)>.tkdu{grid-column:2}
+  .tklist .tk:not(.nt)>.tkact{grid-column:1/-1;grid-row:2}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1408,7 +1424,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=flt3"></script>
 <script src="notices.js?v=nt2"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp8"></script>
+<script src="tasks.js?v=cmp9"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>
