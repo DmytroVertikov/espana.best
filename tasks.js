@@ -198,23 +198,16 @@
   }
 
   /* ---------- список ---------- */
-  // Срок крупно в правой части карточки (общий вид для задач и сроков по клиентам, notices.js)
-  var URGENT_DAYS=3;
-  function bigDue(iso,time,active){
-    if(!iso)return '<div class="tkbig"><span class="tkbn none">без срока</span></div>';
-    var day=iso.split('-'),date=day[2]+'.'+day[1]+'.'+day[0];
-    var d=Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(localInput(new Date()).slice(0,10)+'T00:00:00Z'))/864e5);
-    var late=active&&(d<0||d===0&&time&&new Date(iso+'T'+time).getTime()<Date.now());
-    var n=!active?'':d===0?'<span class="tkbn word">сегодня</span>'
-      :'<span class="tkbn">'+Math.abs(d)+'</span><span class="tkbu">'+plural(Math.abs(d),'день','дня','дней')+'</span>';
-    return '<div class="tkbig'+(late?' late':'')+'">'+(late?'<span class="tkbu">просрочено</span>':'')
-      +'<div>'+n+'</div><span class="tkbd">до '+date+(time&&time!=='23:59'?' '+time:'')+'</span></div>';
-  }
-  // Срочные: отмеченные «Срочно», просроченные и те, до срока которых не больше URGENT_DAYS дней
-  function soonDue(ms){return ms<=endOfDay(new Date(Date.now()+URGENT_DAYS*864e5)).getTime()}
-  function isUrgent(t){
-    if(!isActive(t))return false;
-    return t.priority==='high'||t.status!=='review'&&!!t.due_at&&soonDue(new Date(t.due_at).getTime());
+  // 0 = сегодня; urg задаёт цвет: красный (сегодня и просрочено), оранжевый (1–3 дня)
+  function dayDiff(ms){return Math.round((new Date(ms).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5)}
+  function urg(ms){if(!isFinite(ms))return '';var d=dayDiff(ms);return ms<Date.now()||d<=0?' u-red':d<=3?' u-orange':''}
+  function dueHtml(t){
+    if(!t.due_at)return '<span class="tkdu">без срока</span>';
+    var x=new Date(t.due_at),ms=x.getTime(),f=fmt(t.due_at),date=f.slice(0,6)+f.slice(8,10),time=f.slice(11);
+    if(time!=='23:59')date+=' '+time;
+    if(!isActive(t)||t.status==='review')return '<span class="tkdu">'+date+'</span>';
+    var d=dayDiff(ms),w=ms<Date.now()?'Просрочено'+(d<0?' '+(-d)+' '+plural(-d,'день','дня','дней'):''):d===0?'Сегодня':d===1?'Завтра':d+' '+plural(d,'день','дня','дней');
+    return '<span class="tkdu'+urg(ms)+'">'+w+' · '+date+'</span>';
   }
   function clientsHtml(t){
     var cl=t.clients||[];if(!cl.length)return '';
@@ -304,12 +297,13 @@
   }
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
-    var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&!over&&t.due_at&&new Date(t.due_at).getTime()-Date.now()<864e5?' tk-soon':'')+(t.priority==='high'?' tk-hi':'')+(isUrgent(t)?' tk-urgent':'')+'" data-t="'+t.id+'">'
-      +'<div class="tkbody"><div class="tkmain"><div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
+    var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
+      +'<div class="tkmain"><div class="tkh"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
       +(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')
       +'<b class="tkt">'+esc(t.title)+'</b></div>'
       +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
       +clientsHtml(t)
+      +dueHtml(t)
       +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
@@ -336,16 +330,14 @@
     var ev=t.events||[];
     if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
       +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
-    var due=t.due_at?localInput(new Date(t.due_at)):'';
-    h+='</div>'+side+'</div>'+bigDue(due.slice(0,10),due.slice(11),act)+'</article>';
+    h+='</div>'+side+'</article>';
     return side?h.replace('<article class="tk ','<article class="tk tk2 '+(cm?'tkopen ':'')):h;
   }
-  // Активные задачи и сроки по клиентам (notices.js) одним списком: сначала срочные, дальше от ближайшего срока, без срока в конце
+  // Активные задачи и сроки по клиентам (notices.js) одним списком: от ближайшего срока, без срока в конце
   function mergedHtml(list,extra){
-    var all=list.map(function(t){return {due:t.due_at?new Date(t.due_at).getTime():Infinity,urgent:isUrgent(t),html:cardHtml(t)}})
-      .concat(extra.map(function(x){var u=soonDue(x.due);return {due:x.due,urgent:u,html:x.html(bigDue(x.until,'',true),u)}}));
-    all.sort(function(x,y){return ((y.urgent?1:0)-(x.urgent?1:0))||(x.due===y.due?0:x.due<y.due?-1:1)});
-    return all.map(function(x){return x.html}).join('');
+    var all=list.map(function(t){return {due:t.due_at?new Date(t.due_at).getTime():Infinity,hi:t.priority==='high',html:cardHtml(t)}}).concat(extra);
+    all.sort(function(x,y){return (x.due===y.due?0:x.due<y.due?-1:1)||((y.hi?1:0)-(x.hi?1:0))});
+    return all.map(function(x){return x.html.replace('class="tk ','class="tk'+urg(x.due)+' ')}).join('');
   }
   function draw(){
     if(!box)return;
@@ -415,17 +407,6 @@
       var nc=+b.getAttribute('data-nopen');
       if(!(C.getClients()||[]).some(function(x){return x.case_no===nc})){toast('Клиент недоступен или не найден');return}
       C.openClient(nc,+b.getAttribute('data-nm'));return;
-    }
-    if(b.hasAttribute('data-go')){
-      var cn=+b.getAttribute('data-nc'),mn=+b.getAttribute('data-nm');
-      var cl=(C.getClients()||[]).filter(function(x){return x.case_no===cn&&x.member_no===mn})[0];
-      if(b.getAttribute('data-go')==='apps'){
-        if(C.showTab('apps')&&window.APPS&&cl)APPS.filter(C.nameOf(cl));
-      }else{
-        if(window.COMM)COMM.filter(cn,mn,b.getAttribute('data-prod'));
-        C.showTab('com');
-      }
-      return;
     }
     if(b.hasAttribute('data-gopen')){
       var gc=+b.getAttribute('data-gopen');

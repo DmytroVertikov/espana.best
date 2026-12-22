@@ -700,7 +700,9 @@ body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmtbl th,.cmtbl td{padding-left:6px;padding-right:6px}
 .aptbl td.cmno{white-space:nowrap;color:var(--muted)}
 .cmtbl td.cmpr{width:104px;min-width:104px}
-.aptbl .cmcl input{min-width:230px}
+.cmtbl td.cmcn{width:58px;min-width:58px;max-width:58px}
+.aptbl .cmcn input{width:calc(100% + 6px)}
+.aptbl .cmcl input{min-width:170px}
 .aptbl .cmad input{min-width:110px}
 .aptbl td.cmad textarea.ce{min-width:140px;height:46px;line-height:1.3;overflow-y:auto}
 .aptbl .cmbs input{min-width:84px}
@@ -799,14 +801,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkchgc{margin-top:8px;font-weight:600}
 .tkacc{margin-left:auto}.tkback{justify-content:flex-end}
 .tkgh{margin:10px 0 0;font-size:15px}
-.nt .tkm{margin-top:8px}
-.tklist>article.tk.tk{display:flex;gap:18px;align-items:center}.tkbody{flex:1;min-width:0}
-.tkbig{flex:0 0 auto;min-width:120px;text-align:right;line-height:1.15;font-variant-numeric:tabular-nums}
-.tkbn{font-size:40px;font-weight:800}.tkbn.word{font-size:26px}.tkbn.none{font-size:15px;font-weight:600;color:var(--muted)}
-.tkbu{font-size:14px;font-weight:700;margin-left:5px}.tkbd{display:block;font-size:17px;font-weight:700;white-space:nowrap}
-.tklist>article.tk.tk-urgent:not(.tk-done):not(.tk-cancelled){background:var(--crit-soft);border-color:var(--crit);border-left-width:8px}
-.tk-urgent .tkbig,.tkbig.late{color:var(--crit)}
-@media (max-width:560px){.tklist>article.tk.tk{gap:10px}.tkbig{min-width:96px}.tkbn{font-size:30px}.tkbd{font-size:14px}}
+.nt .tkm{margin-top:4px}
 .dfld{display:flex;gap:4px;align-items:center;min-width:0}.dfld .dfi{flex:1}
 .dfcal{position:relative;flex:0 0 36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink)}
 .dfcal input.dfp{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -1174,11 +1169,6 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tk-in_progress{border-left-color:var(--blue)}
 .tk-review{border-left-color:var(--amber)}
 .tk-over{border-left-color:var(--crit)}
-.tk.tk-hi:not(.tk-done):not(.tk-cancelled){background:linear-gradient(105deg,var(--accent-soft),var(--surface) 65%)}
-/* срочность: правило ниже сильнее правила выше */
-.tk.tk-soon:not(.tk-done):not(.tk-cancelled){background:var(--amber-soft);border-top-color:var(--amber-line);border-right-color:var(--amber-line);border-bottom-color:var(--amber-line)}
-.tk.tk-over:not(.tk-done):not(.tk-cancelled){background:var(--crit-soft)}
-.tk-soon .tknote{background:var(--surface)}
 .tk.tk2,.tk.tk2:not(.tkopen){display:block}
 .tk .tkact{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2);justify-content:flex-start}
 
@@ -1233,6 +1223,42 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tkform .tkgrid{grid-template-columns:minmax(0,1fr);gap:10px}
   .tkbar .btn.tknew{width:100%}
   .actbl th,.actbl td{padding:8px}
+}
+
+/* ---------- компактный «Список дел» ---------- */
+#todoPane .dh{margin:0;font-size:18px}
+#todoPane .dsub{margin:0 0 8px;font-size:12.5px}
+#todoPane .tkbar{gap:6px 10px;margin-bottom:8px}
+#todoPane .tkbar .dsb{padding:4px 10px;font-size:13px}
+#todoPane .tkwho{flex:0 1 230px}
+#todoPane .tkbar .inl{padding:4px 8px}
+#todoPane .tkbar .btn{padding:5px 12px;font-size:13px}
+#todoPane .tkbar .tknew{margin-left:auto}
+.tklist{gap:6px}
+.tklist .tk{padding:8px 12px;border-radius:10px;border-left-width:4px;border-left-color:var(--line2)!important;background:var(--surface)!important;box-shadow:0 1px 4px var(--shadow)}
+.tklist .tk.u-orange{border-left-color:var(--accent)!important}
+.tklist .tk.u-red{border-left-color:var(--crit)!important}
+.tklist .tk.tk2,.tklist .tk.tk2:not(.tkopen){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:start}
+.tklist .tk .tkact{margin:0;padding:0;border:0;justify-content:flex-end}
+.tklist .tk.tkopen .tkact{grid-column:1/-1}
+.tklist .tkact .btn.small{padding:2px 8px;font-size:12.5px}
+.tklist .tkmain{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;min-width:0}
+.tklist .tkmain>*{flex:0 0 100%;order:4}
+.tklist .tkmain>.tkh{order:1;gap:6px}
+.tklist .tkmain>.tkm{order:2;flex:1 1 0;margin-top:2px;gap:2px 12px;align-items:center;font-size:12.5px;color:var(--muted)}
+.tklist .tkmain>.tkhist{order:3;flex:0 0 auto;margin:2px 0 0;font-size:12px}
+.tklist .tkmain>.tkhist[open]{order:5;flex-basis:100%}
+.tklist .tkt{font-size:14.5px;white-space:normal}
+.tklist .tkst{font-size:11px;padding:0 8px}
+.tklist .tkm b{font-weight:500}
+.tkdu{margin-left:auto;padding:0 8px;border-radius:999px;background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap}
+.tkdu.u-orange{background:var(--accent-soft);color:var(--accent)}
+.tkdu.u-red{background:var(--crit-soft);color:var(--crit)}
+.tklist .tkmain>.tknote,.tklist .tkmain>.tkres,.tklist .tkmain>.tkcms,.tklist .tkmain>.tkgrant{margin-top:4px;padding-top:4px;padding-bottom:4px;font-size:13px}
+.tklist .tkgrant::before{top:7px}
+@media (max-width:1100px){
+  .tklist .tk.tk2,.tklist .tk.tk2:not(.tkopen){grid-template-columns:minmax(0,1fr)}
+  .tklist .tk .tkact{justify-content:flex-start}
 }
 </style>
 </head>
@@ -1370,12 +1396,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards12"></script>
 <script src="history.js?v=h1"></script>
-<script src="clientpick.js?v=cl1"></script>
-<script src="commissions.js?v=cl1"></script>
-<script src="mediators.js?v=cl1"></script>
-<script src="notices.js?v=big1"></script>
+<script src="clientpick.js?v=pick2"></script>
+<script src="commissions.js?v=tp3"></script>
+<script src="mediators.js?v=flt3"></script>
+<script src="notices.js?v=nt2"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=big1"></script>
+<script src="tasks.js?v=cmp1"></script>
 <script src="access.js?v=bar1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>
