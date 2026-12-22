@@ -1447,6 +1447,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (min-width:1600px){
   .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) 600px 200px}
 }
+/* наведение на имя клиента: оранжевое с подчёркиванием, как в «Подачах» */
+.tklist .tk .tkh .lnkb:hover .cnm,.tklist .tk .tkh .lnkb:focus-visible .cnm{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body data-mv="list">
