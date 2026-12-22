@@ -801,7 +801,14 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkchgc{margin-top:8px;font-weight:600}
 .tkacc{margin-left:auto}.tkback{justify-content:flex-end}
 .tkgh{margin:10px 0 0;font-size:15px}
-.nt .tkm{margin-top:4px}
+.nt .tkm{margin-top:8px}
+.tklist>article.tk.tk{display:flex;gap:18px;align-items:center}.tkbody{flex:1;min-width:0}
+.tkbig{flex:0 0 auto;min-width:120px;text-align:right;line-height:1.15;font-variant-numeric:tabular-nums}
+.tkbn{font-size:40px;font-weight:800}.tkbn.word{font-size:26px}.tkbn.none{font-size:15px;font-weight:600;color:var(--muted)}
+.tkbu{font-size:14px;font-weight:700;margin-left:5px}.tkbd{display:block;font-size:17px;font-weight:700;white-space:nowrap}
+.tklist>article.tk.tk-urgent:not(.tk-done):not(.tk-cancelled){background:var(--crit-soft);border-color:var(--crit);border-left-width:8px}
+.tk-urgent .tkbig,.tkbig.late{color:var(--crit)}
+@media (max-width:560px){.tklist>article.tk.tk{gap:10px}.tkbig{min-width:96px}.tkbn{font-size:30px}.tkbd{font-size:14px}}
 .dfld{display:flex;gap:4px;align-items:center;min-width:0}.dfld .dfi{flex:1}
 .dfcal{position:relative;flex:0 0 36px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--ink)}
 .dfcal input.dfp{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
@@ -1366,11 +1373,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="bill.js?v=cards12"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=pick2"></script>
-<script src="commissions.js?v=tp3"></script>
+<script src="commissions.js?v=big1"></script>
 <script src="mediators.js?v=flt3"></script>
-<script src="notices.js?v=nt2"></script>
+<script src="notices.js?v=big1"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=urg1"></script>
+<script src="tasks.js?v=big1"></script>
 <script src="access.js?v=bar1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>

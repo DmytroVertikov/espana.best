@@ -53,7 +53,7 @@
       var i=ins[r.id],u=i&&i.until;
       if(!u||i.notify_stop===u||(td<N.minusMonths(u,INS_MONTHS)&&left(u)>0))return;
       var no=r.case_no+'.'+r.member_no;
-      add(byNo[no],no,{kind:'Страховка',what:'Страховка '+INS_LABEL[r.product]+(r.company_id&&comp[r.company_id]?' — '+comp[r.company_id]:''),
+      add(byNo[no],no,{kind:'Страховка',product:r.product,what:'Страховка '+INS_LABEL[r.product]+(r.company_id&&comp[r.company_id]?' — '+comp[r.company_id]:''),
         until:u,days:left(u)});
     });
     return out.sort(function(a,b){return a.days-b.days});
@@ -73,16 +73,22 @@
     },function(e){items=[];failed=e&&e.message||String(e)});
   }
 
-  function rowHtml(x){
-    var d=x.days,rel=d<0?'просрочено на '+(-d)+' дн.':d===0?'сегодня последний день':'осталось '+d+' дн.';
-    var cls=d<0?' over':d<=14?' soon':'';
-    return '<article class="tk nt'+(d<0?' tk-over':'')+'"><div class="tkh">'
+  // Прямая ссылка туда, где решается вопрос: дозапрос — «Подачи в процессе», страховка — строка в «Комиссиях компаниям»
+  function linkHtml(x){
+    var at=' data-nc="'+x.case_no+'" data-nm="'+x.member_no+'"';
+    if(x.kind==='Дозапрос')return '<button class="btn small ghost" type="button" data-go="apps"'+at+'>Открыть в Подачах →</button>';
+    if(x.kind==='Страховка')return '<button class="btn small ghost" type="button" data-go="com" data-prod="'+x.product+'"'+at+'>Открыть в страховках →</button>';
+    return '<button class="btn small ghost" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'">Открыть карточку →</button>';
+  }
+  // big — крупный срок справа (рисует tasks.js)
+  function rowHtml(x,big,urgent){
+    return '<article class="tk nt'+(urgent?' tk-urgent':'')+'"><div class="tkbody"><div class="tkh">'
       +'<button class="lnkb" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'" title="Открыть карточку клиента">'+esc(x.no+' · '+x.name)+'</button>'
       +'<span>'+esc(x.what)+'</span></div>'
-      +'<div class="tkm"><span>Срок: до '+C.isoToRu(x.until)+' <span class="tkrel'+cls+'">'+rel+'</span></span></div></article>';
+      +'<div class="tkm">'+linkHtml(x)+'</div></div>'+big+'</article>';
   }
   // Строки для общего списка дел: due — конец дня срока, чтобы сортировать вместе с задачами
-  function list(){return items.map(function(x){return {due:new Date(x.until+'T23:59').getTime(),html:rowHtml(x)}})}
+  function list(){return items.map(function(x){return {due:new Date(x.until+'T23:59').getTime(),until:x.until,html:function(big,u){return rowHtml(x,big,u)}}})}
   function error(){return failed?'<p class="empty">Не удалось загрузить сроки по клиентам: '+esc(failed)+'</p>':''}
   function reset(){items=[];failed=''}
 

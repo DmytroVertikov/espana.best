@@ -64,6 +64,15 @@
     });
   }
 
+  var want=null;
+  function applyWant(){
+    if(!want)return;
+    var w=want;want=null;
+    var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn&&(!w.product||r.product===w.product)})[0];
+    flt={q:'',company:'',product:hit?w.product:'',client:hit&&hit.client_name||'',status:''};
+    var i=$('cmQ');if(i)i.value='';
+  }
+
   /* ---------- черновик: в базу правки уходят по кнопке «Сохранить» ---------- */
   var COLS=['deal_date','company_id','product','case_no','member_no','client_name','address','base','rate_type','rate','invoice_no','invoiced_on','paid_on'];
   function key(r){return r.id!=null?String(r.id):r._k}
@@ -313,7 +322,9 @@
 
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.COMM={
-    show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
+    // из «Списка дел»: при следующем открытии показать строки только этого клиента (фильтры в шапке таблицы)
+    filter:function(cn,mn,product){want={cn:cn,mn:mn,product:product||''}},
+    show:function(){return load().then(applyWant).then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
     reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',client:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
     GROUPS:GROUPS,PROD:PROD,
