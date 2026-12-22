@@ -90,6 +90,7 @@
   var sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY);
   // Состояние открытого дела (семьи): rows/saved/drafts/initial — по номеру человека в деле (0 — основной клиент).
   var clients=[],selCase=null,focusM=0,rows={},saved={},drafts={},initial={},touched={},warn={},busy=false,delM=null,scanM=0,scanBusy=false,prev={},prevFile={},prevKind={},dbg={};
+  var sessionSeq=0;
 
   /* ---------- вход ---------- */
   function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lErr').textContent=msg||'';}
@@ -280,7 +281,9 @@
     });
   }
   function start(){
+    var seq=++sessionSeq;
     ACL.load(sb).then(function(me){
+      if(seq!==sessionSeq)return;
       if(!me){sb.auth.signOut();showLogin('У этого входа нет доступа к CRM или он отключён. Обратитесь к администратору.');return}
       showApp();ACL.applyTabs();ACL.watch();
       $('addBtn').hidden=!canC('add');
@@ -289,12 +292,13 @@
       if(window.GRANTS)GRANTS.start();
       if(window.REVIEW)REVIEW.start();
       if(!canC('view')){setTab(ACL.firstTab());return}
-      startData();
-    },function(e){showLogin('Не удалось проверить права: '+(e&&e.message||e))});
+      startData(seq);
+    },function(e){if(seq===sessionSeq)showLogin('Не удалось проверить права: '+(e&&e.message||e))});
   }
-  function startData(){
+  function startData(seq){
+    seq=seq==null?sessionSeq:seq;
     load().then(function(ok){
-      if(!ok)return;
+      if(seq!==sessionSeq||!ok)return;
       if(selCase==null||!clients.some(function(c){return c.case_no===selCase}))selCase=clients.length?clients[0].case_no:null;
       openCase(selCase,0,true);
     });
@@ -1171,6 +1175,7 @@
     return true;
   }
   function resetTabs(){
+    sessionSeq++;
     clearClientLabelCache();
     clearPriceItemCache();
     if(window.DOCS)DOCS.reset();
