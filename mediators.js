@@ -78,7 +78,7 @@
   function matches(r,skipMed){
     if(r.id==null)return true;
     if(!skipMed&&flt.med&&String(r.mediator_id)!==flt.med)return false;
-    if(flt.client&&(r.client_name||'')!==flt.client)return false;
+    if(flt.client&&CLIENTPICK.label(r)!==flt.client)return false;
     if(flt.status==='debt'&&debt(r)<=0)return false;
     if(flt.status==='paid'&&status(r)!=='paid')return false;
     var q=flt.q.trim().toUpperCase();
@@ -122,8 +122,8 @@
   }
   // фильтры стоят прямо в шапке таблицы, под названием колонки
   function clientOpts(sel){
-    var seen={};rows.forEach(function(r){if(r.client_name)seen[r.client_name]=1});
-    return Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+    var seen={};rows.forEach(function(r){if(r.client_name)seen[CLIENTPICK.label(r)]=1});
+    return Object.keys(seen).sort(function(a,b){return (/^\d/.test(b)-/^\d/.test(a))||a.localeCompare(b,'ru',{numeric:true})}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
   }
   function headCell(i,h){
     var sel='';
