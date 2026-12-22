@@ -196,9 +196,11 @@
   }
 
   /* ---------- счётчик «на проверке» ---------- */
-  var poll=null;
+  var poll=null,countSeq=0;
   function refreshCount(){
+    var seq=++countSeq;
     return sb.rpc('review_count').then(function(r){
+      if(seq!==countSeq||!ACL.me())return;
       if(r.error)return;
       st.pending=r.data||0;
       if(window.ACCESS&&ACCESS.setReviewCount)ACCESS.setReviewCount(st.pending);
@@ -217,6 +219,6 @@
       if(!ACL.isAdmin()&&!ACL.review())return;
       refreshCount();clearInterval(poll);poll=setInterval(refreshCount,60000);
     },
-    stop:function(){clearInterval(poll);poll=null;st.pending=0;box=null}
+    stop:function(){countSeq++;clearInterval(poll);poll=null;st.pending=0;box=null}
   };
 })();

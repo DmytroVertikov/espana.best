@@ -206,7 +206,7 @@
   }
 
   /* ---------- сотрудник с ограничением по клиентам ---------- */
-  var mine=null,timer=null,poll=null;
+  var mine=null,timer=null,poll=null,checkSeq=0;
   function key(list){return list.map(function(g){return g.case_no}).sort().join(',')}
   function paintHead(list){
     if(!ACL.scoped())return;
@@ -215,7 +215,9 @@
     ACL.setExtra('grants','клиентов с доступом: '+list.length+', ближайший срок до '+hm(first));
   }
   function check(){
+    var seq=++checkSeq;
     return sb.rpc('my_grants').then(chk).then(function(list){
+      if(seq!==checkSeq||!ACL.me()||!ACL.scoped())return;
       list=list||[];
       var firstTime=mine===null,before=mine||[];
       var removed=before.some(function(g){return list.every(function(n){return n.case_no!==g.case_no})});
@@ -250,6 +252,6 @@
       document.removeEventListener('visibilitychange',visibilityHandler);
       document.addEventListener('visibilitychange',visibilityHandler);
     },
-    stop:function(){clearTimeout(timer);clearInterval(poll);if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);mine=null}
+    stop:function(){checkSeq++;clearTimeout(timer);clearInterval(poll);if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);mine=null}
   };
 })();
