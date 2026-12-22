@@ -7,7 +7,22 @@
 
   function name(c){return ((c.first_name||'')+' '+(c.last_name||'')).trim()}
   function no(c){return c.case_no+'.'+c.member_no}
-  function numberInput(){return input.closest('tr').querySelector('input[data-f="case_no"]')}
+  function full(c){return no(c)+' '+name(c)}
+  // Номер и имя в одном поле «Клиент»: что записать в строку (case_no, member_no, client_name) по введённому тексту
+  function parse(v,clients,row){
+    v=String(v||'').trim().replace(/\s+/g,' ');
+    if(!v)return {case_no:null,member_no:0,client_name:null};
+    var m=/^(\d{1,6})(?:[.,](\d{1,3}))?(?![\d.,])\s*(.*)$/.exec(v),text=m?m[3]:v,up=text.toUpperCase();
+    var found=up?clients.filter(function(c){return name(c).toUpperCase()===up}):[];
+    var cn=m?+m[1]:null,mn=m&&m[2]?+m[2]:0;
+    var byNo=m?clients.filter(function(c){return c.case_no===cn&&c.member_no===mn})[0]:null;
+    // имя заменили, а старый номер остался: верим имени
+    var hit=found.filter(function(c){return m?c.case_no===cn&&c.member_no===mn:c.case_no===row.case_no&&c.member_no===row.member_no})[0]||found[0]||byNo;
+    if(hit)return {case_no:hit.case_no,member_no:hit.member_no,client_name:name(hit),same:!m&&found.length>1};
+    return {case_no:cn,member_no:mn,client_name:text||null};
+  }
+  // Что показать в поле
+  function label(r){return ((r.case_no==null?'':r.case_no+'.'+(r.member_no||0))+' '+(r.client_name||'')).trim()}
   function close(){if(box){box.remove();box=null}input=null}
   function place(){
     var r=input.getBoundingClientRect(),w=Math.max(r.width,280),below=window.innerHeight-r.bottom-8;
@@ -24,7 +39,7 @@
   }
   function draw(q){
     q=q.trim().toUpperCase();
-    shown=list.filter(function(c){return !q||LK.has(name(c),q)||no(c).indexOf(q)===0});
+    shown=list.filter(function(c){return !q||LK.has(full(c),q)||no(c).indexOf(q)===0});
     box.innerHTML='';
     shown.forEach(function(c,i){
       var d=document.createElement('div'),n=document.createElement('span');
@@ -35,7 +50,7 @@
     });
     if(!shown.length){var e=document.createElement('div');e.className='cbnone';e.textContent='Никого не найдено';box.appendChild(e)}
     // подсвечиваем уже выбранного клиента
-    var cur=numberInput().value;idx=q?(shown.length?0:-1):-1;
+    var cur=input.value.split(' ')[0];idx=q?(shown.length?0:-1):-1;
     if(!q)shown.forEach(function(c,i){if(no(c)===cur)idx=i});
     mark();
   }
@@ -48,16 +63,17 @@
     document.body.appendChild(box);
     place();draw('');el.select();
   }
-  // выбор идёт через поле номера: так у тёзок подставляется именно выбранный человек
+  // номер стоит в начале значения, поэтому у тёзок подставляется именно выбранный человек
   function choose(c){
-    var el=input,num=numberInput();
-    el.value=name(c);num.value=no(c);
+    var el=input;
+    el.value=full(c);
     close();
-    num.dispatchEvent(new Event('change',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
     el.blur();
   }
 
   window.CLIENTPICK={
+    parse:parse,label:label,
     attach:function(root,getClients){
       function is(el){return el.matches&&el.matches('input[data-f="client_name"]')}
       root.addEventListener('focusin',function(e){if(is(e.target))open(e.target,getClients())});

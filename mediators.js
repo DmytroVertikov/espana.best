@@ -102,12 +102,11 @@
   function amountInp(r){return inp(r,'amount',numStr(due(r)),'mn'+(isAuto(r)?' auto':''),'inputmode="decimal" aria-label="Сумма комиссии"')}
   function debtCell(r){var d=debt(r);return d?'<span class="'+(d>0?'debt':'owe')+'">'+money(d)+'</span>':''}
   function stCell(r){var s=ST[status(r)];return '<span class="bdg '+s[1]+'">'+s[0]+'</span>'}
-  var HEAD=['Посредник','№ клиента','Клиент','Сумма для расчёта, €','Процент, %','Сумма комиссии, €','Выплачено, €','Дата выплаты','Долг, €','Статус','За что','Примечание',''];
+  var HEAD=['Посредник','Клиент','Сумма для расчёта, €','Процент, %','Сумма комиссии, €','Выплачено, €','Дата выплаты','Долг, €','Статус','За что','Примечание',''];
   function tr(r){
     var cells=[
       ['mdmd',selMed(r)],
-      ['cmcn',inp(r,'case_no',fullNo(r),'','inputmode="decimal" aria-label="Номер клиента"')],
-      ['cmcl',inp(r,'client_name',r.client_name,'','aria-label="Клиент"')],
+      ['cmcl',inp(r,'client_name',CLIENTPICK.label(r),'','placeholder="Номер или имя" aria-label="Клиент"')],
       ['cmbs',inp(r,'base',numStr(r.base),'mn','inputmode="decimal" aria-label="Сумма для расчёта"')],
       ['mdpc',inp(r,'pct',numStr(r.pct),'mn','inputmode="decimal" aria-label="Процент"')],
       ['cmbs mdam',amountInp(r)],
@@ -129,8 +128,8 @@
   function headCell(i,h){
     var sel='';
     if(i===0)sel='<select class="inl cmsel hflt" data-flt="med" aria-label="Фильтр: посредник"><option value="">Все</option>'+meds.map(function(m){return '<option value="'+m.id+'"'+(flt.med===String(m.id)?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
-    else if(i===2)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
-    else if(i===9)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
+    else if(i===1)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
+    else if(i===8)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
     return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
   function render(){
@@ -149,9 +148,7 @@
     var a=t.querySelector('input[data-f="amount"]');
     if(a!==document.activeElement){a.value=numStr(due(r));a.classList.toggle('auto',isAuto(r))}
     var cl=t.querySelector('input[data-f="client_name"]');
-    if(cl!==document.activeElement)cl.value=r.client_name||'';
-    var no=t.querySelector('input[data-f="case_no"]');
-    if(no!==document.activeElement&&!no.classList.contains('bad'))no.value=fullNo(r);
+    if(cl!==document.activeElement)cl.value=CLIENTPICK.label(r);
     renderSummary();updateBar();
   }
 
@@ -160,11 +157,7 @@
   function change(el){
     var r=row(el.getAttribute('data-k')),f=el.getAttribute('data-f');if(!r||!f)return;
     var v=el.value.trim();
-    if(f==='case_no'){
-      var no=/^(\d{1,6})(?:[.,](\d{1,3}))?$/.exec(v);
-      if(v&&!no){el.classList.add('bad');toast('Номер клиента: например 195 или 195.1');return}
-      v=no?+no[1]:null;r.member_no=no&&no[2]?+no[2]:0;el.value=no?v+'.'+r.member_no:'';
-    }else if(NUM[f]){
+    if(NUM[f]){
       var n=parseNum(v);
       if(n.err){el.classList.add('bad');toast('Введите число');return}
       v=n.v;el.value=numStr(v);
@@ -176,17 +169,11 @@
     // сумма, совпавшая с расчётной, остаётся расчётной
     if(f==='amount'&&v!=null&&isAuto(r)&&v===due(r))return;
     r[f]=v;
-    if(f==='case_no'&&v!=null){
-      var c=clients.filter(function(x){return x.case_no===v&&x.member_no===r.member_no})[0];
-      if(c)r.client_name=((c.first_name||'')+' '+(c.last_name||'')).trim();
-    }
-    // номер клиента зависит от того, кто выбран в поле «Клиент»; имени нет в базе — номер пустой
     if(f==='client_name'){
-      var nm=String(v||'').toUpperCase(),found=clients.filter(function(x){return ((x.first_name||'')+' '+(x.last_name||'')).trim().toUpperCase()===nm});
-      // у тёзок оставляем уже указанный номер, если он подходит
-      var hit=found.filter(function(x){return x.case_no===r.case_no&&x.member_no===r.member_no})[0]||found[0];
-      r.case_no=hit?hit.case_no:null;r.member_no=hit?hit.member_no:0;
-      if(found.length>1)toast('Клиентов с таким именем несколько, проверьте номер');
+      var p=CLIENTPICK.parse(el.value,clients,r);
+      r.case_no=p.case_no;r.member_no=p.member_no;r.client_name=p.client_name;
+      el.value=CLIENTPICK.label(r);
+      if(p.same)toast('Клиентов с таким именем несколько, проверьте номер');
     }
     refresh(r);
   }
