@@ -326,6 +326,7 @@
     if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button>';
     var cmBtn=(act||adm)?'<button class="btn small ghost" type="button" data-ta="comment">'+(cm?'Отправить комментарий':'Комментарий')+'</button>':'';
     btn+=cmBtn;
+    if(cm)btn+='<button class="btn small ghost" type="button" data-ta="close">Свернуть</button>';
     if(adm)btn+=act?'<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить задачу</button>'
       :'<button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
     var side='';
@@ -392,6 +393,10 @@
   /* ---------- действия ---------- */
   function act(id,a,b){
     var ta=box.querySelector('[data-draft="'+id+'"]'),text=ta?ta.value.trim():'';
+    if(a==='close'){
+      if(text&&!window.confirm('Свернуть поле? Набранный текст не сохранится.'))return;
+      delete drafts[id];delete openCm[id];draw();return;
+    }
     // поле открывается по кнопке: сначала текст, потом отправка
     if(!ta&&(a==='comment'||a==='return'||a==='reopen'||(a==='submit'&&!admin()))){
       openCm[id]=true;draw();
