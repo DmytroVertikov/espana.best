@@ -1375,6 +1375,18 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tklist .tk:not(.nt) .tkrow>.tkcls,.tklist .tk:not(.nt) .tkrow>.tkt,.tklist .tk:not(.nt) .tkrow>.tkwhom{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .tklist .tkmain>.tkhlist{margin-left:262px}
 }
+/* полировка: шире название, история ровно под названием */
+.tklist .tkmain>.tkhlist{list-style:none;padding:6px 10px}
+.tklist .tkhlist .mut{opacity:.75;font-variant-numeric:tabular-nums}
+@media (min-width:1400px){
+  .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) 390px 200px}
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{grid-template-columns:200px minmax(0,1fr) 90px 115px 86px;column-gap:12px}
+  .tklist .tkmain>.tkhlist{margin-left:202px}
+}
+@media (min-width:1600px){
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{grid-template-columns:230px minmax(240px,1fr) 150px 120px 86px}
+  .tklist .tkmain>.tkhlist{margin-left:232px}
+}
 </style>
 </head>
 <body data-mv="list">
