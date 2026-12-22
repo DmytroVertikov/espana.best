@@ -337,7 +337,13 @@
   function mergedHtml(list,extra){
     var all=list.map(function(t){return {due:t.due_at?new Date(t.due_at).getTime():Infinity,hi:t.priority==='high',html:cardHtml(t)}}).concat(extra);
     all.sort(function(x,y){return (x.due===y.due?0:x.due<y.due?-1:1)||((y.hi?1:0)-(x.hi?1:0))});
-    return all.map(function(x){return String(x.html==null?'':x.html).replace('class="tk ','class="tk'+urg(x.due)+' ')}).join('');
+    return all.map(function(x){
+      var h;
+      // карточки сроков из notices.js приходят функцией, задачи строкой
+      try{h=typeof x.html==='function'?x.html():x.html}
+      catch(e){console.error(e);h='<p class="empty">Не удалось показать срок по клиенту.</p>'}
+      return String(h==null?'':h).replace('class="tk ','class="tk'+urg(x.due)+' ');
+    }).join('');
   }
   function draw(){
     if(!box)return;
