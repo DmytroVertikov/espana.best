@@ -48,10 +48,11 @@
       ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
+    var pn=admin()&&window.NOTICES?NOTICES.load():Promise.resolve();
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
-    return Promise.all([Promise.all(ps),pg,pr,pj]).then(function(all){
+    return Promise.all([Promise.all(ps),pg,pr,pj,pn]).then(function(all){
       var rs=all[0];grants=all[1]||[];changes=all[2]||[];rejected=all[3]||[];
       tasks=rs[0]||[];
       if(admin()){
@@ -359,6 +360,8 @@
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
     h+=list.length?'<div class="tklist">'+(flt==='active'?groupsHtml(list):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
+    // сроки из уведомлений Telegram: не задачи сотрудников, поэтому при фильтре по сотруднику скрыты
+    if(adm&&flt==='active'&&!who&&window.NOTICES)h+=NOTICES.html();
     if(adm&&flt==='closed')h+=rejectedHtml();
     var sy=window.scrollY;
     box.innerHTML=h;
@@ -399,6 +402,11 @@
   function onClick(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
+    if(b.hasAttribute('data-nopen')){
+      var nc=+b.getAttribute('data-nopen');
+      if(!(C.getClients()||[]).some(function(x){return x.case_no===nc})){toast('Клиент недоступен или не найден');return}
+      C.openClient(nc,+b.getAttribute('data-nm'));return;
+    }
     if(b.hasAttribute('data-gopen')){
       var gc=+b.getAttribute('data-gopen');
       if(!(C.getClients()||[]).some(function(x){return x.case_no===gc})){toast('Клиент недоступен или не найден');return}
@@ -494,7 +502,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
