@@ -97,7 +97,7 @@
     });
   }
   function dueEnd(){
-    if(!form.due)return null;
+    if(!C.validIso(form.due||''))return null;
     var d=endOfDay(new Date(form.due+'T00:00'));
     return d.getTime()-Date.now()>5*60e3?d:null;
   }
@@ -154,7 +154,7 @@
       +'<textarea class="inl" id="tkText" rows="3" placeholder="Например: позвонить клиенту и уточнить документы">'+esc(f.text)+'</textarea></div>'
       +'<label>Кому<select class="inl" id="tkWho"><option value="">— выберите —</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===f.assignee?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>'
-      +'<div class="tkdue"><label>Срок<input class="inl" id="tkDue" type="date" value="'+esc(f.due)+'"></label>'
+      +'<div class="tkdue"><label>Срок'+DATEF.html('tkDue',f.due)+'</label>'
       +'<label class="tktm">Время<input class="inl" id="tkTime" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" value="'+esc(f.time||'')+'"></label>'
       +'<div class="tkpre" role="group" aria-label="Быстрый срок"><button class="btn small ghost" type="button" data-dp="0">Сегодня</button><button class="btn small ghost" type="button" data-dp="1">Завтра</button><button class="btn small ghost" type="button" data-dp="3">+3 дня</button><button class="btn small ghost" type="button" data-dp="7">+неделя</button><button class="btn small ghost" type="button" data-dp="-">Без срока</button></div></div>'
       +'<div class="tkcl reql"><b class="tkcll">Клиенты (необязательно, можно несколько)</b>'
@@ -167,7 +167,7 @@
     return h;
   }
   function readForm(){
-    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:$('tkDue').value,time:$('tkTime').value,grant:$('tkGrant')?$('tkGrant').value:form.grant};
+    form={text:$('tkText').value,assignee:$('tkWho').value,cases:form.cases||[],cq:$('tkClQ')?$('tkClQ').value:'',priority:$('tkPri').checked,due:DATEF.read($('tkDue').value),time:$('tkTime').value,grant:$('tkGrant')?$('tkGrant').value:form.grant};
   }
   // Время в формате 24 часа: «9», «930», «23:59» → «09:00», «09:30», «23:59»; неверное → null
   function time24(v){
@@ -181,6 +181,7 @@
     if(!form.assignee){toast('Выберите сотрудника');$('tkWho').focus();return}
     var tm=form.time.trim()?time24(form.time):'';
     if(tm===null){toast('Время укажите так: 23:59');$('tkTime').focus();return}
+    if(form.due&&!C.validIso(form.due)){toast('Дату укажите так: ДД.ММ.ГГГГ');$('tkDue').focus();return}
     var need=missing(),how=grantHow(),user=form.assignee,until=need.length&&how!=='no'?grantUntil(how):null;
     busy=true;
     sb.rpc('task_save',{p_id:editId,p_title:ttl,p_assignee:form.assignee,p_cases:form.cases,p_priority:form.priority?'high':'normal',
@@ -412,7 +413,7 @@
       var d=new Date();
       if(!$('tkTime').value.trim())$('tkTime').value='23:59';
       d.setDate(d.getDate()+(+v));
-      inp.value=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());readForm();paintAcc();return;
+      inp.value=p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear();readForm();paintAcc();return;
     }
     if(b.hasAttribute('data-gr')){
       var gid=+b.closest('[data-t]').getAttribute('data-t');

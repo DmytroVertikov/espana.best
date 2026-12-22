@@ -23,6 +23,11 @@
 
   /* ---------- окно администратора ---------- */
   var ctx=null,staff=[],roles=[],busy=false;
+  // «Свой срок»: дата ДД.ММ.ГГГГ и время в 24-часовом формате
+  function custHtml(id,date,time){
+    return '<div class="dtrow">'+DATEF.html(id,date)+'<input class="inl dttm" id="'+id+'T" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" aria-label="Время окончания" value="'+esc(time)+'"></div>';
+  }
+  function hhmm(d){return localInput(d).slice(11)}
   function ensure(){
     if($('grModal'))return;
     var d=document.createElement('div');
@@ -33,7 +38,7 @@
       +'<label class="reql">Сотрудник<select class="inl" id="grUser"></select></label>'
       +'<p class="hint grwarn" id="grWarn" hidden></p>'
       +'<div class="reql">До какого времени<div class="grdur" id="grDur" role="radiogroup" aria-label="Срок доступа"></div></div>'
-      +'<label class="reql" id="grCustW" hidden>Дата и время окончания<input class="inl" id="grCust" type="datetime-local"></label>'
+      +'<div class="reql" id="grCustW" hidden>Дата и время окончания'+custHtml('grCust','','')+'</div>'
       +'<label class="reql">Комментарий (необязательно)<textarea class="inl" id="grNote" rows="2"></textarea></label>'
       +'<div class="mbtns"><button class="btn ghost" type="button" id="grClose">Закрыть</button><button class="btn" type="button" id="grGo">Выдать доступ</button></div></div>';
     document.body.appendChild(d);
@@ -63,11 +68,11 @@
     opts=durOpts();
     $('grDur').innerHTML=opts.map(function(o,i){return '<label class="grd"><input type="radio" name="grDur" value="'+o[0]+'"'+(i===0?' checked':'')+'> '+esc(o[1])+'</label>'}).join('');
     $('grCustW').hidden=true;
-    var c=new Date(Date.now()+86400e3);$('grCust').value=localInput(c);$('grCust').min=localInput(new Date());
+    var c=new Date(Date.now()+86400e3);$('grCust').value=C.isoToRu(localInput(c).slice(0,10));$('grCustT').value=hhmm(c);
   }
   function expiry(){
     var v=durVal();
-    if(v==='custom'){var s=$('grCust').value;return s?new Date(s):null}
+    if(v==='custom')return DATEF.at(DATEF.read($('grCust').value),$('grCustT').value);
     var o=opts.filter(function(x){return x[0]===v})[0];return o?o[2]:null;
   }
   function warn(){
@@ -125,7 +130,7 @@
 
 
   /* ---------- форма во вкладке «Список дел → Доступ к клиентам»: несколько клиентов сразу ---------- */
-  var F={sel:{},q:'',user:'',dur:'',cust:'',note:'',busy:false};
+  var F={sel:{},q:'',user:'',dur:'',cust:'',custT:'',note:'',busy:false};
   function fCases(){
     var map={},arr=[];
     (C.getClients()||[]).forEach(function(c){
@@ -147,12 +152,12 @@
     var all=fCases();
     var o=durOpts();
     if(!o.some(function(x){return x[0]===F.dur}))F.dur=o[0][0];
-    if(!F.cust)F.cust=localInput(new Date(Date.now()+86400e3));
+    if(!F.cust){var c=new Date(Date.now()+86400e3);F.cust=localInput(c).slice(0,10);F.custT=hhmm(c)}
     el.innerHTML='<div class="gfm"><h4 class="grh">Дать сотруднику доступ к клиентам</h4>'
       +'<div class="gfg"><label class="reql">Сотрудник<select class="inl" id="gfUser">'+(st.length?st.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===F.user?' selected':'')+'>'+esc(s.name||s.email||'')+' · '+esc(rname[s.role_id]||'')+'</option>'}).join(''):'<option value="">Нет сотрудников</option>')+'</select></label>'
       +'<div class="reql">До какого времени<div class="grdur" id="gfDur">'+o.map(function(x){return '<label class="grd"><input type="radio" name="gfDur" value="'+x[0]+'"'+(x[0]===F.dur?' checked':'')+'> '+esc(x[1])+'</label>'}).join('')+'</div></div></div>'
       +'<p class="hint grwarn" id="gfWarn" hidden></p>'
-      +'<label class="reql" id="gfCustW"'+(F.dur==='custom'?'':' hidden')+'>Дата и время окончания<input class="inl" id="gfCust" type="datetime-local" value="'+esc(F.cust)+'"></label>'
+      +'<div class="reql" id="gfCustW"'+(F.dur==='custom'?'':' hidden')+'>Дата и время окончания'+custHtml('gfCust',F.cust,F.custT)+'</div>'
       +'<label class="reql">Комментарий (необязательно, виден сотруднику в карточке каждого клиента)<textarea class="inl" id="gfNote" rows="2">'+esc(F.note)+'</textarea></label>'
       +'<div class="reql">Клиенты<div class="gfbar"><input class="inl" id="gfQ" type="search" placeholder="Поиск по имени или номеру" value="'+esc(F.q)+'">'
       +'<button class="btn small ghost" type="button" id="gfAll">Выбрать найденных</button><button class="btn small ghost" type="button" id="gfNone">Снять выбор</button></div>'
@@ -174,7 +179,8 @@
     paintList();warn2();
     el.querySelector('#gfUser').addEventListener('change',function(e){F.user=e.target.value;warn2()});
     el.querySelector('#gfDur').addEventListener('change',function(){var r=el.querySelector('#gfDur input:checked');F.dur=r?r.value:'';el.querySelector('#gfCustW').hidden=F.dur!=='custom'});
-    el.querySelector('#gfCust').addEventListener('input',function(e){F.cust=e.target.value});
+    el.querySelector('#gfCust').addEventListener('input',function(e){F.cust=DATEF.read(e.target.value)});
+    el.querySelector('#gfCustT').addEventListener('input',function(e){F.custT=e.target.value});
     el.querySelector('#gfNote').addEventListener('input',function(e){F.note=e.target.value});
     el.querySelector('#gfQ').addEventListener('input',function(e){F.q=e.target.value;paintList()});
     el.querySelector('#gfList').addEventListener('change',function(e){
@@ -188,7 +194,7 @@
       var cases=Object.keys(F.sel).map(Number),e;
       if(!F.user){toast('Выберите сотрудника');return}
       if(!cases.length){toast('Выберите хотя бы одного клиента');return}
-      if(F.dur==='custom')e=F.cust?new Date(F.cust):null;else{var x=durOpts().filter(function(z){return z[0]===F.dur})[0];e=x?x[2]:null}
+      if(F.dur==='custom')e=DATEF.at(F.cust,F.custT);else{var x=durOpts().filter(function(z){return z[0]===F.dur})[0];e=x?x[2]:null}
       if(!e||isNaN(e.getTime())||e.getTime()<=Date.now()){toast('Срок доступа должен быть в будущем');return}
       F.busy=true;this.disabled=true;
       sb.rpc('grant_clients',{p_user:F.user,p_cases:cases,p_expires:e.toISOString(),p_note:F.note}).then(chk).then(function(){
