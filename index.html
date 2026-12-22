@@ -1188,7 +1188,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkform .inl:focus,.tk .tkcm:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:0}
 
 /* новая задача */
-.btn.tknew{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);box-shadow:0 3px 8px var(--shadow)}
+/* «Новая задача» выглядит как «Новая выплата»: обычная .btn */
+.btn.tknew{background:var(--accent);color:var(--accent-ink)}
 .btn.tknew[aria-expanded="true"]{background:var(--surface);color:var(--accent)}
 
 /* нет доступа к клиенту */
@@ -1230,7 +1231,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 #todoPane .tkbar .dsb{padding:4px 10px;font-size:13px}
 #todoPane .tkwho{flex:0 1 230px}
 #todoPane .tkbar .inl{padding:4px 8px}
-#todoPane .tkbar .btn{padding:5px 12px;font-size:13px}
+#todoPane .tkbar .btn:not(.tknew){padding:5px 12px;font-size:13px}
 #todoPane .tkbar .tknew{margin-left:auto}
 .tklist{gap:6px}
 .tklist .tk{padding:8px 12px;border-radius:10px;border-left-width:4px;border-left-color:var(--line2)!important;background:var(--surface)!important;box-shadow:0 1px 4px var(--shadow)}
