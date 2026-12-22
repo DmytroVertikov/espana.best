@@ -1170,6 +1170,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tk-review{border-left-color:var(--amber)}
 .tk-over{border-left-color:var(--crit)}
 .tk.tk-hi:not(.tk-done):not(.tk-cancelled){background:linear-gradient(105deg,var(--accent-soft),var(--surface) 65%)}
+/* срочность: правило ниже сильнее правила выше */
+.tk.tk-soon:not(.tk-done):not(.tk-cancelled){background:var(--amber-soft);border-top-color:var(--amber-line);border-right-color:var(--amber-line);border-bottom-color:var(--amber-line)}
+.tk.tk-over:not(.tk-done):not(.tk-cancelled){background:var(--crit-soft)}
+.tk-soon .tknote{background:var(--surface)}
 .tk.tk2,.tk.tk2:not(.tkopen){display:block}
 .tk .tkact{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2);justify-content:flex-start}
 
@@ -1189,12 +1193,6 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkform .tkgrid>.tkw,.tkform .tkgrid>.tkcl,.tkform .tkgrid>.tkdue{grid-column:1/-1}
 .tkform .inl{border-radius:10px}
 .tkform .inl:focus,.tk .tkcm:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:0}
-
-/* фильтры */
-.tkbar .dseg{gap:2px;padding:3px;background:var(--line);border-radius:11px}
-.tkbar .dseg .dsb{background:transparent;border:0;border-radius:8px;padding:6px 12px}
-.tkbar .dseg .dsb[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 4px var(--shadow)}
-.tkbar .dseg .dn{color:var(--muted);opacity:1}
 
 /* новая задача */
 .btn.tknew{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);box-shadow:0 3px 8px var(--shadow)}
