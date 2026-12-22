@@ -5,7 +5,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false;
+  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false,loadSeq=0,grantSeq=0;
   
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
@@ -13,7 +13,9 @@
 
   function load(){
     if(!admin())return Promise.resolve();
+    var seq=++loadSeq;
     return Promise.all([sb.from('roles').select('*').order('sort_order').order('id').then(chk),sb.rpc('staff_list').then(chk),sb.rpc('grants_list').then(chk)]).then(function(rs){
+      if(seq!==loadSeq||!admin())return;
       roles=rs[0]||[];staff=rs[1]||[];grants=rs[2]||[];
       countOpen();
     });
@@ -295,7 +297,7 @@
     show:show,refreshBadge:refreshBadge,isDirty:dirty,
     setReviewCount:function(n){rvCount=n;countOpen();if(seg==='review')return;var s=document.querySelector('[data-seg="review"]');if(s){var bd=s.querySelector('.acbadge');if(n){if(!bd){bd=document.createElement('span');bd.className='acbadge';s.appendChild(document.createTextNode(' '));s.appendChild(bd)}bd.textContent=n}else if(bd)bd.remove()}},
     setTaskCount:function(n){tkCount=n||0;countOpen()},
-    refreshGrants:function(){if(!admin()||mode!=='todo')return;sb.rpc('grants_list').then(function(r){if(!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
-    reset:function(){rvCount=0;tkCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';$('todoPane').innerHTML='';mode='acc';var b=$('accBadge');if(b)b.hidden=true}
+    refreshGrants:function(){if(!admin()||mode!=='todo')return;var seq=++grantSeq;sb.rpc('grants_list').then(function(r){if(seq===grantSeq&&admin()&&!r.error){grants=r.data||[];if(seg==='grants'&&!dirty())render()}})},
+    reset:function(){loadSeq++;grantSeq++;rvCount=0;tkCount=0;roles=[];staff=[];grants=[];showOldGr=false;edits={};seg='staff';$('accPane').innerHTML='';$('todoPane').innerHTML='';mode='acc';var b=$('accBadge');if(b)b.hidden=true}
   };
 })();
