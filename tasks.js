@@ -413,6 +413,12 @@
   function onClick(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
+    // «Открыть в Подачах / страховках»: переход на вкладку
+    if(b.hasAttribute('data-go')){
+      var tab=$(b.getAttribute('data-go')==='apps'?'tabApps':'tabCom');
+      if(!tab||tab.hidden){toast('Эта вкладка вам недоступна');return}
+      tab.click();return;
+    }
     if(b.hasAttribute('data-nopen')){
       var nc=+b.getAttribute('data-nopen');
       if(!(C.getClients()||[]).some(function(x){return x.case_no===nc})){toast('Клиент недоступен или не найден');return}
