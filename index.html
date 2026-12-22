@@ -1385,6 +1385,26 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{grid-template-columns:230px minmax(240px,1fr) 150px 120px 86px}
   .tklist .tkmain>.tkhlist{margin-left:232px}
 }
+/* список дел: название задачи под именем и фамилией клиента (отступ = номер дела 40px + зазор 10px) */
+.tklist .tk:not(.nt) .tkrow>.tkt{flex:0 0 100%;box-sizing:border-box;padding-left:50px}
+.tklist .nt .tkh{flex-wrap:wrap}
+.tklist .nt .tkh>:first-child{flex:0 0 100%}
+.tklist .nt .tkh>:nth-child(2){margin-left:50px}
+@media (min-width:761px){
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:2px 12px}
+  .tklist .tk:not(.nt) .tkrow>:first-child{grid-column:1;grid-row:1}
+  .tklist .tk:not(.nt) .tkrow>.tkt{grid-column:1;grid-row:2}
+  .tklist .tk:not(.nt) .tkrow>.tkpills{grid-column:2;grid-row:1/span 2}
+  .tklist .tk:not(.nt) .tkrow>.tkwhom{grid-column:3;grid-row:1/span 2}
+  .tklist .tk:not(.nt) .tkrow>:last-child{grid-column:4;grid-row:1/span 2}
+  .tklist .tkmain>.tkhlist{margin-left:50px}
+}
+@media (min-width:1400px){
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{grid-template-columns:minmax(0,1fr) 90px 115px 86px}
+}
+@media (min-width:1600px){
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{grid-template-columns:minmax(0,1fr) 150px 120px 86px}
+}
 </style>
 </head>
 <body data-mv="list">
