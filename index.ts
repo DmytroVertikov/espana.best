@@ -69,6 +69,12 @@ function nameOf(first: string, last: string) {
 Deno.serve(async (req) => {
   // force: отправить сразу, не дожидаясь 10:00 (и независимо от отметки «уже отправлено»)
   const { force } = await req.json().catch(() => ({}));
+  if (force === true) {
+    const token = Deno.env.get("REPORT_FORCE_TOKEN");
+    if (!token || req.headers.get("x-report-force-token") !== token) {
+      return new Response("Unauthorized force request", { status: 401 });
+    }
+  }
 
   // Отправляем только когда в Мадриде 10:xx (учёт зимнего/летнего времени)
   const hour = Number(
@@ -76,14 +82,14 @@ Deno.serve(async (req) => {
       hour: "numeric", hour12: false, timeZone: "Europe/Madrid",
     }).format(new Date()),
   );
-  if (hour !== 10 && !force) return new Response("skip");
+  if (hour !== 10 && force !== true) return new Response("skip");
 
   const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" })
     .format(new Date()); // YYYY-MM-DD
   const today = new Date(todayStr + "T00:00:00Z");
 
   // Уже отправляли сегодня (повторный запуск после успешной отправки) -> ничего не делаем
-  if (!force) {
+  if (force !== true) {
     const { data: sent, error: es } = await supabase
       .from("daily_report_log").select("sent_on").eq("sent_on", todayStr).maybeSingle();
     if (es) return new Response(es.message, { status: 500 });
@@ -215,7 +221,7 @@ Deno.serve(async (req) => {
 
   // Отметка «отправлено» — только если все чаты получили сообщение; иначе следующий запуск повторит
   const ok = results.length > 0 && results.every((s) => s === 200);
-  if (ok && !force) {
+  if (ok && force !== true) {
     const { error: logError } = await supabase
       .from("daily_report_log")
       .upsert({ sent_on: todayStr });

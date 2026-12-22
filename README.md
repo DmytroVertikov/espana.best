@@ -220,6 +220,7 @@ Dashboard -> **Edge Functions -> Secrets** (или `supabase secrets set ИМЯ=
 | `TELEGRAM_TOKEN` | токен бота | да |
 | `TELEGRAM_CHAT_IDS` | chat_id через запятую, например `123456789,987654321` | да |
 | `NAMES` | `short` для инициалов вместо полных имён (удобнее для GDPR) | нет |
+| `REPORT_FORCE_TOKEN` | случайный секрет для ручного запуска с `force: true` | да для force |
 
 Секреты `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` Supabase подставляет сам. Свои с такими
 именами создавать не нужно.
@@ -250,7 +251,9 @@ Dashboard -> Edge Functions -> `daily-report` -> **Test**, метод POST, те
 {"force": true}
 ```
 
-`force` отправляет отчёт сразу, не дожидаясь 10:00. Ответ вида `[200]` означает успех. Сообщение
+Для такого теста в заголовках укажи `x-report-force-token` со значением `REPORT_FORCE_TOKEN` из Secrets.
+`force` отправляет отчёт сразу, не дожидаясь 10:00. Без правильного заголовка функция ответит 401.
+Ответ вида `[200]` означает успех. Сообщение
 должно прийти в Telegram. **Сравни даты в нём с сайтом**, они должны совпадать.
 
 Тот же вызов из PowerShell:
@@ -258,7 +261,7 @@ Dashboard -> Edge Functions -> `daily-report` -> **Test**, метод POST, те
 ```powershell
 Invoke-RestMethod -Method Post `
   -Uri "https://<PROJECT_REF>.supabase.co/functions/v1/daily-report" `
-  -Headers @{ Authorization = "Bearer <ANON_KEY>"; "Content-Type" = "application/json" } `
+  -Headers @{ Authorization = "Bearer <ANON_KEY>"; "Content-Type" = "application/json"; "x-report-force-token" = "<REPORT_FORCE_TOKEN>" } `
   -Body '{"force": true}'
 ```
 
@@ -284,9 +287,9 @@ Invoke-RestMethod -Method Post `
 (проверено на этом проекте). Если проверку оставить включённой, используй legacy-ключ `anon`
 (начинается с `eyJ`): новые ключи `sb_publishable_...` не JWT, и функция ответит 401.
 
-> Без проверки JWT функцию может вызвать любой, кто знает её адрес, а запрос с `{"force": true}`
-> отправит отчёт с именами клиентов в чат. Адрес не публикуй. Чтобы закрыть это совсем, добавь в
-> функцию проверку секретного заголовка, который шлёт расписание.
+> Проверка JWT отключена, поэтому адрес функции сам по себе не защищает её. Ручной запуск с
+> `{"force": true}` требует отдельный секретный заголовок `x-report-force-token`; не публикуй
+> значение `REPORT_FORCE_TOKEN`. Расписание отправляет `{}` и этот секрет ему не нужен.
 
 **Запрос:**
 
