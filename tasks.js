@@ -8,6 +8,7 @@
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
+  var loadSeq=0;
   function chk(r){if(r.error)throw r.error;return r.data}
   function err(e){toast('Ошибка: '+(e&&e.message||e))}
   function p2(n){return n<10?'0'+n:''+n}
@@ -42,6 +43,7 @@
   /* ---------- загрузка ---------- */
   // early: вызывается, когда задачи уже есть, а сроки по клиентам и отклонённые правки ещё грузятся
   function load(early){
+    var seq=++loadSeq;
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
@@ -54,6 +56,7 @@
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
     return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
+      if(seq!==loadSeq||!ACL.me())return;
       var rs=all[0];grants=all[1]||[];changes=all[2]||[];
       tasks=rs[0]||[];
       if(admin()){
@@ -64,7 +67,7 @@
         people=rs[3]||[];uid=rs[4];
       }else uid=rs[1];
       if(early)early();
-      return Promise.all([pj,pn]).then(function(x){rejected=x[0]||[]});
+      return Promise.all([pj,pn]).then(function(x){if(seq===loadSeq&&ACL.me())rejected=x[0]||[]});
     });
   }
   function reload(){return load().then(function(){draw();refresh()})}
@@ -518,6 +521,7 @@
   function refresh(){
     if(!window.ACL||!ACL.me())return Promise.resolve();
     return sb.rpc('tasks_counts').then(function(r){
+      if(!ACL.me())return;
       if(r.error||!r.data)return;
       var c=r.data,adm=admin(),n=adm?(c.review||0)+(c.overdue||0):(c.overdue||0)+(c.fresh||0);
       if(window.ACCESS)ACCESS.setTaskCount(n);
@@ -539,7 +543,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){loadSeq++;stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
