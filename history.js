@@ -29,7 +29,9 @@
       loading=false;
       if(r.error){toast('Не удалось загрузить историю: '+r.error.message);list=[];return}
       list=r.data||[];
-    },function(e){if(seq===loadSeq)loading=false;throw e});
+    },function(e){
+      if(seq===loadSeq){loading=false;toast('Не удалось загрузить историю: '+(e&&e.message||e))}
+    });
   }
   function formHtml(e){
     var t=e.topics||[];
