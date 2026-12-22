@@ -53,17 +53,24 @@
   /* ---------- журнал для администратора ---------- */
   var st={status:'pending',user:'',list:[],look:{company:{},mediator:{},item:{}},busy:false,pending:0};
   var box=null;
+  var lookPromise=null;
 
   function loadLook(){
-    return Promise.all([
+    if(lookPromise)return lookPromise;
+    lookPromise=Promise.all([
       sb.from('commission_companies').select('id,number,name').then(function(r){return r.data||[]},function(){return []}),
       sb.from('mediators').select('id,name').then(function(r){return r.data||[]},function(){return []}),
-      sb.from('price_items').select('id,name').then(function(r){return r.data||[]},function(){return []})
+      C.getPriceItems().then(function(r){return r.map(function(x){return {id:x.id,name:x.name}})},function(){return []})
     ]).then(function(a){
       st.look.company={};a[0].forEach(function(x){st.look.company[x.id]=x.name||('№'+x.number)});
       st.look.mediator={};a[1].forEach(function(x){st.look.mediator[x.id]=x.name});
       st.look.item={};a[2].forEach(function(x){st.look.item[x.id]=x.name});
-    });
+    }).catch(function(e){lookPromise=null;throw e});
+    return lookPromise;
+  }
+  function refreshLook(){
+    lookPromise=null;
+    return loadLook();
   }
   function val(t,c,v){
     if(v===null||v===undefined||v==='')return '—';
@@ -204,6 +211,7 @@
     // отклонённые изменения за 30 дней (их можно подтвердить или вернуть на проверку)
     rejected:function(){return Promise.all([sb.rpc('review_list',{p_status:'rejected',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     pending:function(){return Promise.all([sb.rpc('review_list',{p_status:'pending',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
+    refreshLook:refreshLook,
     start:function(){
       if(!ACL.me())return;
       if(!ACL.isAdmin()&&!ACL.review())return;

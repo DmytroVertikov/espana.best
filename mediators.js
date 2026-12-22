@@ -41,7 +41,7 @@
     return Promise.all([
       sb.from('mediator_commissions').select('*').order('id').then(chk),
       sb.from('mediators').select('*').order('name').then(chk),
-      sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk)
+      C.getClientLabels().then(function(a){return {data:a}})
     ]).then(function(rs){
       rows=(rs[0].data||[]).map(function(r){['base','pct','amount','paid'].forEach(function(k){r[k]=r[k]==null?null:+r[k]});return r});
       meds=rs[1].data||[];clients=rs[2].data||[];

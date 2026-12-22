@@ -129,8 +129,8 @@
     if(loading&&loadP)return loadP;
     loading=true;
     loadP=Promise.all([
-      sb.from('clients').select('id,case_no,member_no,first_name,last_name').order('case_no').order('member_no'),
-      sb.from('price_items').select('*').order('section').order('sort_order').order('id'),
+      C.getClientLabels(),
+      C.getPriceItems().then(function(data){return {data:data}}),
       all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note,result_received')

@@ -350,7 +350,6 @@
     });
     return {rows:rows.concat(fresh),total:total};
   }
-  function rowOn(){return true}
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
   function filtered(){return !!query.trim()}
   function syncFilters(){
@@ -374,7 +373,7 @@
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(query.trim()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
-      h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+(rowOn(c,r)?c.f(r):'')+'</td>'}).join('')+'</tr>';
+      h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+c.f(r)+'</td>'}).join('')+'</tr>';
     });
     $('apTbl').innerHTML=h+'</tbody>';
     syncFilters();

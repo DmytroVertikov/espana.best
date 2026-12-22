@@ -1067,7 +1067,7 @@
       return sb.from('client_insurances').upsert(up).then(function(r){if(r.error)throw r.error});
     });
     var okSave=false;
-    chain.then(function(){okSave=true;toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;return reload(selCase,focusM)})
+    chain.then(function(){okSave=true;toast('Сохранено')},function(err){toast(errText(err))}).then(function(){busy=false;clearClientLabelCache();return reload(selCase,focusM)})
       .then(function(){if(okSave&&window.DOCS)return DOCS.afterSave(nos)});
   }
 
@@ -1117,6 +1117,7 @@
     sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select('id,case_no').single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
+      clearClientLabelCache();
       var pend=pending;pending=null;
       $('newBox').hidden=true;toast('Клиент создан');
       reload(r.data.case_no,0).then(function(){
@@ -1168,6 +1169,8 @@
     return true;
   }
   function resetTabs(){
+    clearClientLabelCache();
+    clearPriceItemCache();
     if(window.DOCS)DOCS.reset();
     if(window.APPS)APPS.reset();
     if(window.DICT)DICT.reset();
@@ -1195,11 +1198,35 @@
   $('tabTodo').addEventListener('click',function(){setTab('todo')});
   $('accBtn').addEventListener('click',function(){setTab('acc')});
   $('dictBtn').addEventListener('click',function(){setTab('dict')});
+  var clientLabelCache=null,clientLabelCacheAt=0;
+  var priceItemCache=null,priceItemCacheAt=0;
+  function clearClientLabelCache(){clientLabelCache=null;clientLabelCacheAt=0}
+  function clearPriceItemCache(){priceItemCache=null;priceItemCacheAt=0}
+  function getClientLabels(){
+    if(clientLabelCache&&Date.now()-clientLabelCacheAt<60000)return clientLabelCache;
+    clientLabelCache=sb.from('clients').select('id,case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(function(r){
+      if(r.error)throw r.error;
+      clientLabelCacheAt=Date.now();return r.data||[];
+    }).catch(function(e){clientLabelCache=null;throw e});
+    return clientLabelCache;
+  }
+  function getPriceItems(){
+    if(priceItemCache&&Date.now()-priceItemCacheAt<60000)return priceItemCache;
+    priceItemCache=sb.from('price_items').select('*').order('section').order('sort_order').order('id').then(function(r){
+      if(r.error)throw r.error;
+      priceItemCacheAt=Date.now();return r.data||[];
+    }).catch(function(e){priceItemCache=null;throw e});
+    return priceItemCache;
+  }
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     notice:{minusMonths:minusMonths},
     getClients:function(){return clients},
+    getClientLabels:getClientLabels,
+    clearClientLabelCache:clearClientLabelCache,
+    getPriceItems:getPriceItems,
+    clearPriceItemCache:clearPriceItemCache,
     // справочник резиденций: после сохранения перечитать виды и названия у клиентов
     reloadClients:function(){return isDirty()?loadRes():reload(selCase,focusM)},
     showTab:function(t){return setTab(t)},

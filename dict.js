@@ -435,7 +435,8 @@
       toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
-      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
+      if(C.clearPriceItemCache)C.clearPriceItemCache();
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),window.REVIEW&&REVIEW.refreshLook?REVIEW.refreshLook():null,resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
         init();render();
       });
     });

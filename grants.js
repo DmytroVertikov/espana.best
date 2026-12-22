@@ -22,7 +22,7 @@
   function localInput(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())}
 
   /* ---------- окно администратора ---------- */
-  var ctx=null,staff=[],roles=[],busy=false;
+  var ctx=null,staff=[],roles=[],busy=false,visibilityHandler=null;
   // «Свой срок»: дата ДД.ММ.ГГГГ и время в 24-часовом формате
   function custHtml(id,date,time){
     return '<div class="dtrow">'+DATEF.html(id,date)+'<input class="inl dttm" id="'+id+'T" type="text" inputmode="numeric" maxlength="5" placeholder="23:59" aria-label="Время окончания" value="'+esc(time)+'"></div>';
@@ -246,8 +246,10 @@
     start:function(){
       if(!ACL.scoped())return;
       mine=null;check();clearInterval(poll);poll=setInterval(check,30000);
-      document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+      if(!visibilityHandler)visibilityHandler=function(){if(!document.hidden)check()};
+      document.removeEventListener('visibilitychange',visibilityHandler);
+      document.addEventListener('visibilitychange',visibilityHandler);
     },
-    stop:function(){clearTimeout(timer);clearInterval(poll);mine=null}
+    stop:function(){clearTimeout(timer);clearInterval(poll);if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);mine=null}
   };
 })();

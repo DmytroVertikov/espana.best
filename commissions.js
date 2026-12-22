@@ -54,7 +54,7 @@
       sb.from('commissions').select('*').order('deal_date').order('id').then(chk),
       sb.from('commission_companies').select('*').order('number').then(chk),
       sb.from('commission_rates').select('*').then(chk),
-      sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk)
+      C.getClientLabels().then(function(a){return {data:a}})
     ]).then(function(rs){
       rows=(rs[0].data||[]).map(function(r){r.base=r.base==null?null:+r.base;r.rate=r.rate==null?null:+r.rate;return r});
       comps=rs[1].data||[];
