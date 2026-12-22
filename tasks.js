@@ -220,7 +220,7 @@
   function clientsHtml(t){
     var cl=t.clients||[];if(!cl.length)return '';
     return '<span class="tkcls">'+cl.map(function(c){
-      return c.case_no!=null?'<button class="lnkb tkcl1" type="button" data-gopen="'+c.case_no+'" title="Открыть карточку клиента">'+esc(caseNo(c.case_no)+' · '+(c.name||'Дело №'+c.case_no))+'</button>'
+      return c.case_no!=null?'<button class="lnkb tkcl1" type="button" data-gopen="'+c.case_no+'" title="Открыть карточку клиента">'+'<span class="cno">'+esc(caseNo(c.case_no))+'</span><span class="cnm">'+esc(c.name||'Дело №'+c.case_no)+'</span></button>'
         :'<span class="mut" title="У вас нет доступа к этому клиенту">клиент недоступен</span>';
     }).join(', ')+'</span>';
   }

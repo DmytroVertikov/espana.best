@@ -1289,6 +1289,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tk:not(.nt):has(.tkhist[open]){align-items:start}
 .tkcmb{display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .tklist .tk.tkopen .tkbtn{align-items:flex-start}
+/* клиент как в «Услугах»: приглушённый номер и крупное имя без подчёркивания */
+.tklist .tk .tkh .lnkb{display:inline-flex;align-items:baseline;gap:10px;color:var(--ink);text-decoration:none}
+.tklist .tkh .cno{min-width:40px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.tklist .tkh .cnm{font-weight:700;font-size:15px}
+.tklist .tk .tkh .lnkb:hover .cnm{color:var(--accent)}
+.tklist .nt .tkh>span{font-weight:500}
 </style>
 </head>
 <body data-mv="list">
@@ -1428,9 +1434,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="clientpick.js?v=pick2"></script>
 <script src="commissions.js?v=tp3"></script>
 <script src="mediators.js?v=flt3"></script>
-<script src="notices.js?v=nt2"></script>
+<script src="notices.js?v=nt3"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp11"></script>
+<script src="tasks.js?v=cmp12"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>

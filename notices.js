@@ -83,7 +83,7 @@
   // big — крупный срок справа (рисует tasks.js)
   function rowHtml(x,big,urgent){
     return '<article class="tk nt'+(urgent?' tk-urgent':'')+'"><div class="tkbody"><div class="tkh">'
-      +'<button class="lnkb" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'" title="Открыть карточку клиента">'+esc(x.no+' · '+x.name)+'</button>'
+      +'<button class="lnkb" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'" title="Открыть карточку клиента">'+'<span class="cno">'+esc(x.no)+'</span><span class="cnm">'+esc(x.name)+'</span></button>'
       +'<span>'+esc(x.what)+'</span></div>'
       +'<div class="tkm">'+linkHtml(x)+'</div></div>'+big+'</article>';
   }
