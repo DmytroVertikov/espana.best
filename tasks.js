@@ -347,6 +347,7 @@
     }).join('')+'</div>';
     if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+    if(adm)h+='<button type="button" class="dsb tkacc" data-seg="grants">Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>';
     if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
     h+='</div>';
     if(adm&&formOpen)h+=formHtml();   // форма над списком

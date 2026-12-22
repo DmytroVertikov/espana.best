@@ -41,7 +41,9 @@
       grants:'Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span>',
       review:'Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')
     };
-    if(segs.length>1)h+='<div class="dseg" role="tablist">'+segs.map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
+    // в «Списке дел» отдельного ряда разделов нет: кнопка «Доступ к клиентам» стоит справа в ряду фильтров (tasks.js)
+    if(mode==='todo'&&seg==='grants')h+='<div class="tkbar tkback"><button type="button" class="dsb" data-seg="tasks">← К списку дел</button></div>';
+    if(mode!=='todo'&&segs.length>1)h+='<div class="dseg" role="tablist">'+segs.map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
     h+=seg==='tasks'?'<div id="tkBox"></div>':seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
     if(seg==='tasks'&&window.TASKS)TASKS.mount($('tkBox'));
