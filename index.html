@@ -1430,6 +1430,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 #todoPane .tkbar .dsb{background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:14px;font-weight:600}
 #todoPane .tkbar .dsb:hover{background:var(--accent-soft)}
 #todoPane .tkbar .dsb[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent)}
+/* «Доступ сотрудников к клиентам»: в правом верхнем углу страницы, на уровне заголовка */
+@media (min-width:761px){
+  #todoPane{position:relative}
+  #todoPane .tkbar .tkacc{position:absolute;top:12px;right:16px;margin:0}
+  #todoPane .dh,#todoPane .dsub{padding-right:320px}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1571,7 +1577,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=cl4"></script>
 <script src="notices.js?v=nt3"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp16"></script>
+<script src="tasks.js?v=cmp17"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>
