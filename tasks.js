@@ -203,9 +203,13 @@
   function urg(ms){if(!isFinite(ms))return '';var d=dayDiff(ms);return ms<Date.now()||d<=0?' u-red':d<=3?' u-orange':''}
   function dueHtml(t){
     if(!t.due_at)return '<span class="tkdu">без срока</span>';
-    var x=new Date(t.due_at),ms=x.getTime(),f=fmt(t.due_at),date=f.slice(0,6)+f.slice(8,10),time=f.slice(11);
+    return dueBadge(t.due_at,isActive(t)&&t.status!=='review');
+  }
+  // один бейдж срока для задач и сроков по клиентам; countdown: показывать, сколько осталось
+  function dueBadge(at,countdown){
+    var x=new Date(at),ms=x.getTime(),f=fmt(at),date=f.slice(0,6)+f.slice(8,10),time=f.slice(11);
     if(time!=='23:59')date+=' '+time;
-    if(!isActive(t)||t.status==='review')return '<span class="tkdu">'+date+'</span>';
+    if(!countdown)return '<span class="tkdu">'+date+'</span>';
     var d=dayDiff(ms),w=ms<Date.now()?'Просрочено'+(d<0?' '+(-d)+' '+plural(-d,'день','дня','дней'):''):d===0?'Сегодня':d===1?'Завтра':d+' '+plural(d,'день','дня','дней');
     return '<span class="tkdu'+urg(ms)+'">'+w+' · '+date+'</span>';
   }
@@ -340,7 +344,7 @@
     return all.map(function(x){
       var h;
       // карточки сроков из notices.js приходят функцией, задачи строкой
-      try{h=typeof x.html==='function'?x.html():x.html}
+      try{h=typeof x.html==='function'?x.html(dueBadge(x.due,true),urg(x.due)===' u-red'):x.html}
       catch(e){console.error(e);h='<p class="empty">Не удалось показать срок по клиенту.</p>'}
       return String(h==null?'':h).replace('class="tk ','class="tk'+urg(x.due)+' ');
     }).join('');
