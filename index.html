@@ -1359,6 +1359,22 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (max-width:1100px){
   .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) auto}
 }
+/* строка задачи: история открывается под строкой и не сдвигает её */
+.tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){align-items:start}
+.tklist .tk:not(.nt) .tkmain>.tkrow.tkh{order:1;flex:0 0 100%;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:28px}
+.tklist .tk:not(.nt)>.tkdu{margin-top:4px}
+.tkpills{display:flex;flex-wrap:wrap;gap:4px}
+.tkwhom{font-size:12.5px;color:var(--muted)}
+.tkhbtn{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;text-align:left;white-space:nowrap}
+.tkhbtn::before{content:"";display:inline-block;width:5px;height:5px;margin:0 7px 1px 1px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.tkhbtn[aria-expanded="true"]::before{transform:rotate(135deg)}
+.tklist .tkmain>.tkhlist{box-sizing:border-box;max-height:120px;overflow:auto;margin:6px 0 0;padding:6px 10px 6px 26px;background:var(--bg);border-radius:8px;font-size:12.5px}
+@media (min-width:1400px){
+  .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) 400px 200px}
+  .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{display:grid;grid-template-columns:250px minmax(0,1fr) 170px 130px 96px}
+  .tklist .tk:not(.nt) .tkrow>.tkcls,.tklist .tk:not(.nt) .tkrow>.tkt,.tklist .tk:not(.nt) .tkrow>.tkwhom{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .tklist .tkmain>.tkhlist{margin-left:262px}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1500,7 +1516,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=flt3"></script>
 <script src="notices.js?v=nt3"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp12"></script>
+<script src="tasks.js?v=cmp13"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv3"></script>

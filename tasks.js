@@ -8,7 +8,6 @@
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var loadSeq=0;
   function chk(r){if(r.error)throw r.error;return r.data}
   function err(e){toast('Ошибка: '+(e&&e.message||e))}
   function p2(n){return n<10?'0'+n:''+n}
@@ -43,7 +42,6 @@
   /* ---------- загрузка ---------- */
   // early: вызывается, когда задачи уже есть, а сроки по клиентам и отклонённые правки ещё грузятся
   function load(early){
-    var seq=++loadSeq;
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
@@ -56,7 +54,6 @@
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
     return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
-      if(seq!==loadSeq||!ACL.me())return;
       var rs=all[0];grants=all[1]||[];changes=all[2]||[];
       tasks=rs[0]||[];
       if(admin()){
@@ -67,7 +64,7 @@
         people=rs[3]||[];uid=rs[4];
       }else uid=rs[1];
       if(early)early();
-      return Promise.all([pj,pn]).then(function(x){if(seq===loadSeq&&ACL.me())rejected=x[0]||[]});
+      return Promise.all([pj,pn]).then(function(x){rejected=x[0]||[]});
     });
   }
   function reload(){return load().then(function(){draw();refresh()})}
@@ -309,11 +306,12 @@
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
-      +'<div class="tkmain"><div class="tkh">'+clientsHtml(t)+'<b class="tkt">'+esc(t.title)+'</b><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'
-      +(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')
-      +'</div>'
-      +'<div class="tkm">'+(adm?'<span>Кому: <b>'+esc(t.assignee_name||'—')+'</b></span>':'<span>Поставил(а): '+esc(t.creator_name||'администратор')+'</span>')
-      +(t.closed_at?'<span class="mut">закрыта '+fmt(t.closed_at)+'</span>':'')+'</div>';
+      // колонки строки: клиент, название, статусы, кому, история
+      +'<div class="tkmain"><div class="tkrow tkh">'+(clientsHtml(t)||'<span></span>')+'<b class="tkt" title="'+esc(t.title)+'">'+esc(t.title)+'</b>'
+      +'<span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
+      +'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а): '+esc(t.creator_name||'администратор'))+'</span>'
+      +((t.events||[]).length?'<button type="button" class="tkhbtn" data-hb="'+t.id+'" aria-expanded="'+!!openHist[t.id]+'">История ('+t.events.length+')</button>':'<span></span>')+'</div>'
+      +(t.closed_at?'<div class="tkm"><span class="mut">закрыта '+fmt(t.closed_at)+'</span></div>':'');
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
     if(t.result&&(t.status==='review'||t.status==='done'))h+='<p class="tkres"><b>Отчёт:</b> '+esc(t.result)+'</p>';
@@ -338,8 +336,8 @@
         +'<div class="tkbtn">'+btn+'</div></div>';
     }
     var ev=t.events||[];
-    if(ev.length)h+='<details class="tkhist" data-h="'+t.id+'"'+(openHist[t.id]?' open':'')+'><summary>История ('+ev.length+')</summary><ul>'
-      +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul></details>';
+    if(ev.length&&openHist[t.id])h+='<ul class="tkhlist">'
+      +ev.map(function(e){return '<li><span class="mut">'+fmt(e.at)+'</span> <b>'+esc(e.who||'')+'</b>: '+esc(EV[e.kind]||e.kind)+(e.text?' — '+esc(e.text):'')+'</li>'}).join('')+'</ul>';
     h+='</div>'+side+dueHtml(t)+'</article>';
     return side?h.replace('<article class="tk ','<article class="tk tk2 '+(cm?'tkopen ':'')):h;
   }
@@ -422,6 +420,7 @@
   }
   function onClick(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
+    if(b.hasAttribute('data-hb')){var hid=b.getAttribute('data-hb');openHist[hid]=!openHist[hid];draw();return}
     if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
     // «Открыть в Подачах / страховках»: вкладка сразу с выбранным клиентом
     if(b.hasAttribute('data-go')){
@@ -521,7 +520,6 @@
   function refresh(){
     if(!window.ACL||!ACL.me())return Promise.resolve();
     return sb.rpc('tasks_counts').then(function(r){
-      if(!ACL.me())return;
       if(r.error||!r.data)return;
       var c=r.data,adm=admin(),n=adm?(c.review||0)+(c.overdue||0):(c.overdue||0)+(c.fresh||0);
       if(window.ACCESS)ACCESS.setTaskCount(n);
@@ -543,7 +541,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){loadSeq++;stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();
