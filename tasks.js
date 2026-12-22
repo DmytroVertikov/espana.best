@@ -364,7 +364,7 @@
       var n=base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:0);
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
-    if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
+    if(adm)h+='<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
       +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
     if(adm)h+='<button type="button" class="dsb tkacc" data-seg="grants">Доступ сотрудников к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>';
     if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
