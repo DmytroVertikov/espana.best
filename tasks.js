@@ -474,3 +474,31 @@
     el.innerHTML='<p class="empty">Загрузка…</p>';
     return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
   }
+  function refresh(){
+    if(!window.ACL||!ACL.me())return Promise.resolve();
+    return sb.rpc('tasks_counts').then(function(r){
+      if(r.error||!r.data)return;
+      var c=r.data,adm=admin(),n=adm?(c.review||0)+(c.overdue||0):(c.overdue||0)+(c.fresh||0);
+      if(window.ACCESS)ACCESS.setTaskCount(n);
+      if(!adm){
+        ACL.setExtra('tasks',c.overdue?'просрочено задач: '+c.overdue:c.fresh?'новых задач: '+c.fresh:'');
+        if(lastFresh!=null&&c.fresh>lastFresh)toast('Вам поставили новую задачу');
+        lastFresh=c.fresh;
+      }
+    });
+  }
+  function start(){
+    stop();refresh();
+    timer=setInterval(function(){
+      if(document.hidden)return;
+      refresh();
+      // открытый список обновляем, если в нём ничего не вводят
+      var typing=document.activeElement&&box&&box.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+      if(box&&box.offsetParent!==null&&!busy&&!typing)load().then(draw,function(){});
+    },300000);
+  }
+  function stop(){if(timer)clearInterval(timer);timer=null}
+  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+
+  window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
+})();
