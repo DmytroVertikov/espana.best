@@ -130,13 +130,12 @@
     loading=true;
     loadP=Promise.all([
       C.getClientLabels(),
-      C.getPriceItems().then(function(data){return {data:data}}),
+      C.getPriceItems(),
       all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note,result_received')
     ]).then(function(rs){
-      if(rs[0].error)throw rs[0].error;if(rs[1].error)throw rs[1].error;
-      clients=rs[0].data||[];items=rs[1].data||[];
+      clients=rs[0]||[];items=rs[1]||[];
       amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||[]).push(x)});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
       notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
