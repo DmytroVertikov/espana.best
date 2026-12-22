@@ -14,7 +14,7 @@
     ['Другое',[['legal','юридические услуги'],['other','другие вопросы']]]
   ];
   var TNAME={};GROUPS.forEach(function(g){g[1].forEach(function(t){TNAME[t[0]]=(t[0].indexOf(':')>0?g[0]+': ':'')+t[1]})});
-  var cn=null,list=[],box=null,form=null,loading=false;
+  var cn=null,list=[],box=null,form=null,loading=false,loadSeq=0;
   var $=function(id){return document.getElementById(id)};
   function can(a){var A=window.ACL;return !A||A.can('clients',a)}
   function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
@@ -23,13 +23,13 @@
 
   function load(){
     if(cn==null)return Promise.resolve();
-    var my=cn;loading=true;
+    var my=cn,seq=++loadSeq;loading=true;
     return sb.from('client_history').select('*').eq('case_no',my).order('happened_on',{ascending:false}).order('id',{ascending:false}).then(function(r){
-      if(my!==cn)return;
+      if(seq!==loadSeq||my!==cn)return;
       loading=false;
       if(r.error){toast('Не удалось загрузить историю: '+r.error.message);list=[];return}
       list=r.data||[];
-    });
+    },function(e){if(seq===loadSeq)loading=false;throw e});
   }
   function formHtml(e){
     var t=e.topics||[];
@@ -119,6 +119,6 @@
       if(cn!==caseNo){cn=caseNo;form=null;list=[]}
       paint();load().then(paint);
     },
-    reset:function(){cn=null;list=[];form=null;box=null}
+    reset:function(){loadSeq++;cn=null;list=[];form=null;box=null;loading=false}
   };
 })();

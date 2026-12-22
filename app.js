@@ -512,11 +512,13 @@
   function paintIns(){
     Array.prototype.forEach.call(document.querySelectorAll('[data-ins]'),function(b){b.innerHTML=insHtml(Number(b.getAttribute('data-ins')))});
   }
+  var insLoadSeq=0;
   function loadIns(cn){
+    var seq=++insLoadSeq;
     insFor=null;insList=[];insBase={};insDraft={};
     if(cn==null||!fOk(F.residence_type)||!nOk())return Promise.resolve();
     return sb.rpc('case_insurances',{p_case:cn}).then(function(r){
-      if(selCase!==cn)return;
+      if(seq!==insLoadSeq||selCase!==cn)return;
       if(r.error){toast('Не удалось загрузить страховки: '+r.error.message);return}
       insList=r.data||[];insFor=cn;
       insList.forEach(function(x){insBase[x.commission_id]={until:x.until||'',notify_stop:x.notify_stop||''};insDraft[x.commission_id]=clone(insBase[x.commission_id])});
