@@ -1314,6 +1314,19 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tkform .tkgrid>.tkcl{grid-column:2;grid-row:3}
   .tkform .tkpre{flex-wrap:wrap}
 }
+/* низкая форма: кнопки под текстом задачи, «Кому» и «Клиенты» в один ряд, срок под ними */
+@media (min-width:1101px){
+  section.tkform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.3fr);column-gap:24px;row-gap:8px;align-items:start;padding:14px 20px}
+  section.tkform>.ach{grid-column:1/-1;margin:0}
+  section.tkform .tkgrid{display:contents}
+  section.tkform .tkgrid>.tkw{grid-column:1;grid-row:2;align-self:start}
+  section.tkform .tkgrid>.tkw textarea{flex:none;height:76px;min-height:56px}
+  section.tkform .tkgrid>label{grid-column:2;grid-row:2;max-width:none}
+  section.tkform .tkgrid>.tkcl{grid-column:3;grid-row:2}
+  section.tkform .tkgrid>.tkdue{grid-column:2/-1;grid-row:3/span 2}
+  section.tkform>#tkAcc{grid-column:1;grid-row:3}
+  section.tkform>.tkbtns{grid-column:1;grid-row:4;margin:0;align-self:start}
+}
 </style>
 </head>
 <body data-mv="list">
