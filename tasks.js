@@ -142,7 +142,8 @@
   }
   // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
   function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
-  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:'',time:'23:59'}}
+  function todayStr(){return localInput(new Date()).slice(0,10)}
+  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:todayStr(),time:'23:59'}}
   function formFor(t){
     return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)).slice(0,10):'',time:t.due_at?localInput(new Date(t.due_at)).slice(11):'23:59'};
   }
@@ -335,7 +336,7 @@
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
-    if(adm&&(!form.cases||(!form.text&&!form.assignee&&!editId&&!form.due&&!form.cases.length&&!form.cq)))form=emptyForm();
+    if(adm&&(!form.cases||(!formOpen&&!form.text&&!editId&&!form.cases.length&&!form.cq)))form=emptyForm();
     var base=tasks.filter(function(t){return !who||t.assignee===who});
     // сроки по клиентам не закреплены за сотрудником, поэтому при фильтре по сотруднику скрыты
     var extra=adm&&!who&&window.NOTICES?NOTICES.list():[];
@@ -421,7 +422,7 @@
     if(b.hasAttribute('data-tcx')){var x=+b.getAttribute('data-tcx');form.cases=form.cases.filter(function(n){return n!==x});paintFam();return}
     if(b.id==='tkSave'){save();return}
     if(b.id==='tkNew'){
-      if(editId){editId=null;form=emptyForm()}
+      if(editId||!(form.text||'').trim()&&!(form.cases||[]).length){editId=null;form=emptyForm()}
       formOpen=true;showForm();return;
     }
     if(b.id==='tkCancelEdit'){editId=null;formOpen=false;form=emptyForm();draw();return}
