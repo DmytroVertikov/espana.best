@@ -700,7 +700,9 @@ body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmtbl th,.cmtbl td{padding-left:6px;padding-right:6px}
 .aptbl td.cmno{white-space:nowrap;color:var(--muted)}
 .cmtbl td.cmpr{width:104px;min-width:104px}
-.aptbl .cmcl input{min-width:230px}
+.cmtbl td.cmcn{width:58px;min-width:58px;max-width:58px}
+.aptbl .cmcn input{width:calc(100% + 6px)}
+.aptbl .cmcl input{min-width:170px}
 .aptbl .cmad input{min-width:110px}
 .aptbl td.cmad textarea.ce{min-width:140px;height:46px;line-height:1.3;overflow-y:auto}
 .aptbl .cmbs input{min-width:84px}
@@ -1325,6 +1327,21 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   section.tkform>#tkAcc{grid-column:1;grid-row:3}
   section.tkform>.tkbtns{grid-column:1;grid-row:4;margin:0;align-self:start}
 }
+/* выравнивание формы: подписи 24px, зазор 4px, поля и кнопки 42px */
+@media (min-width:1101px){
+  section.tkform{row-gap:10px}
+  section.tkform .tkw,section.tkform .tkcl,section.tkform .tkgrid>label,section.tkform .tkdue label{display:flex;flex-direction:column;justify-content:flex-start;gap:4px;margin:0;line-height:24px}
+  section.tkform .tkhrow{height:24px;margin:0;align-items:center}
+  section.tkform .tkcll{line-height:24px;margin:0}
+  section.tkform .tkw textarea,section.tkform .inl{margin:0}
+  section.tkform select.inl,section.tkform input.inl,section.tkform .tkdue label button,section.tkform .tkpre .btn,section.tkform .tkbtns .btn{box-sizing:border-box;height:42px;min-height:42px}
+  section.tkform .tkgrid>.tkw{grid-row:2/span 2}
+  section.tkform .tkgrid>.tkw textarea{height:70px;min-height:70px}
+  section.tkform .tkgrid>.tkdue{grid-row:3;align-self:start;align-items:flex-end;margin:0}
+  section.tkform .tkpre{margin:0;align-items:flex-end}
+  section.tkform>.tkbtns{grid-row:3;align-self:end}
+  section.tkform>#tkAcc{grid-column:1/-1;grid-row:4}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1455,20 +1472,20 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr1"></script>
 <script src="acl.js?v=tp3"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=nt6"></script>
-<script src="apps.js?v=rq4"></script>
+<script src="app.js?v=nt2"></script>
+<script src="apps.js?v=rq2"></script>
 <script src="dict.js?v=tp3"></script>
 <script src="docs.js?v=acl1"></script>
-<script src="bill.js?v=cards16"></script>
-<script src="history.js?v=h3"></script>
-<script src="clientpick.js?v=cl2"></script>
-<script src="commissions.js?v=cl3"></script>
-<script src="mediators.js?v=cl3"></script>
+<script src="bill.js?v=cards12"></script>
+<script src="history.js?v=h1"></script>
+<script src="clientpick.js?v=pick2"></script>
+<script src="commissions.js?v=tp3"></script>
+<script src="mediators.js?v=flt3"></script>
 <script src="notices.js?v=nt3"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp13"></script>
-<script src="access.js?v=perf2"></script>
-<script src="grants.js?v=df3"></script>
-<script src="review.js?v=rv5"></script>
+<script src="tasks.js?v=cmp12"></script>
+<script src="access.js?v=perf1"></script>
+<script src="grants.js?v=df1"></script>
+<script src="review.js?v=rv3"></script>
 </body>
 </html>
