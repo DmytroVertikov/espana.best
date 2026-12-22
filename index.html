@@ -1426,6 +1426,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tk .btn.ghost:not(:hover),.tklist .nt .btn:not(:hover){background:var(--surface);color:var(--ink);border-color:var(--line);font-weight:500;box-shadow:none}
 .tklist .tk>.tkdu{background:transparent;font-weight:600}
 .tklist .tk .tkst.st-hi{background:var(--crit-soft)}
+/* кнопки фильтров и «Доступ к клиентам» как «Развернуть все»; выбранная с лёгкой заливкой */
+#todoPane .tkbar .dsb{background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:14px;font-weight:600}
+#todoPane .tkbar .dsb:hover{background:var(--accent-soft)}
+#todoPane .tkbar .dsb[aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent)}
 </style>
 </head>
 <body data-mv="list">
