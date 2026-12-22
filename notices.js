@@ -77,7 +77,7 @@
   function linkHtml(x){
     var at=' data-nc="'+x.case_no+'" data-nm="'+x.member_no+'"';
     if(x.kind==='Дозапрос')return '<button class="btn small ghost" type="button" data-go="apps"'+at+'>Открыть в Подачах →</button>';
-    if(x.kind==='Страховка')return '<button class="btn small ghost" type="button" data-go="com" data-prod="'+x.product+'"'+at+'>Открыть в страховках →</button>';
+    if(x.kind==='Страховка')return '<button class="btn small ghost" type="button" data-go="com" data-prod="'+x.product+'"'+at+'>Открыть в Страховках →</button>';
     return '<button class="btn small ghost" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'">Открыть карточку →</button>';
   }
   // big — крупный срок справа (рисует tasks.js)
