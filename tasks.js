@@ -325,8 +325,8 @@
     if(adm&&t.status==='review')btn+='<button class="btn small" type="button" data-ta="accept">'+(taskChanges(t).length?'Принять и подтвердить изменения':'Принять')+'</button><button class="btn small ghost" type="button" data-ta="return">Вернуть на доработку</button>';
     if(adm&&!act)btn+='<button class="btn small ghost" type="button" data-ta="reopen">Открыть заново</button>';
     var cmBtn=(act||adm)?'<button class="btn small ghost" type="button" data-ta="comment">'+(cm?'Отправить комментарий':'Комментарий')+'</button>':'';
-    btn+=cmBtn;
-    if(cm)btn+='<button class="btn small ghost" type="button" data-ta="close">Свернуть</button>';
+    // при открытом поле «Свернуть» стоит под «Отправить комментарий»
+    btn+=cm?'<span class="tkcmb">'+cmBtn+'<button class="btn small ghost" type="button" data-ta="close">Свернуть</button></span>':cmBtn;
     if(adm)btn+=act?'<button class="btn small ghost" type="button" data-tedit="'+t.id+'">Изменить</button><button class="btn small ghost" type="button" data-ta="cancel">Отменить задачу</button>'
       :'<button class="btn small danger" type="button" data-tdel="'+t.id+'">Удалить</button>';
     var side='';
