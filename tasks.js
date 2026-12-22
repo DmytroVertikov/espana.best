@@ -309,7 +309,7 @@
       // колонки строки: клиент, название, статусы, кому, история
       +'<div class="tkmain"><div class="tkrow tkh">'+(clientsHtml(t)||'<span></span>')+'<b class="tkt" title="'+esc(t.title)+'">'+esc(t.title)+'</b>'
       +'<span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
-      +'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а): '+esc(t.creator_name||'администратор'))+'</span>'
+      +'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а):<br>'+esc(t.creator_name||'администратор'))+'</span>'
       +((t.events||[]).length?'<button type="button" class="tkhbtn" data-hb="'+t.id+'" aria-expanded="'+!!openHist[t.id]+'">История ('+t.events.length+')</button>':'<span></span>')+'</div>'
       +(t.closed_at?'<div class="tkm"><span class="mut">закрыта '+fmt(t.closed_at)+'</span></div>':'');
     h+=grantHtml(t);
