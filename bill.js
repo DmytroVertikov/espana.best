@@ -22,7 +22,7 @@
 
   var VAT=0.21,RET=0.15; // RET — retención (удержание 15% IRPF) по нотариальным переводам
   var items=[],amounts={},pays={},notes={},flags={},clients=[],isAdmin=false,loaded=false,loading=false;
-  var cur='services',csel={},cq='',lastLoad=0,loadP=null;
+  var cur='services',csel={},cq='',lastLoad=0,loadP=null,loadSeq=0;
   var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='no';
   try{sortBy=localStorage.getItem('bill_sort')||'no'}catch(_){}
   var sortNot='no';
@@ -127,7 +127,7 @@
   }
   function load(quiet){
     if(loading&&loadP)return loadP;
-    loading=true;
+    loading=true;var seq=++loadSeq;
     loadP=Promise.all([
       C.getClientLabels(),
       C.getPriceItems(),
@@ -135,13 +135,14 @@
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note,result_received')
     ]).then(function(rs){
+      if(seq!==loadSeq)return;
       clients=rs[0]||[];items=rs[1]||[];
       amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||[]).push(x)});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
       notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
       isAdmin=!!(window.ACL&&ACL.isAdmin()); // прайс (колонки, цены) меняет только администратор
       loaded=true;lastLoad=Date.now();
-    }).catch(function(e){if(!quiet)toast('Не удалось загрузить данные: '+(e&&e.message||e))}).then(function(){loading=false});
+    }).catch(function(e){if(seq===loadSeq&&!quiet)toast('Не удалось загрузить данные: '+(e&&e.message||e))}).then(function(){if(seq===loadSeq){loading=false;loadP=null}});
     return loadP;
   }
 
@@ -862,7 +863,7 @@
       return load0().then(go);
     },
     paint:paintInfo,
-    reset:function(){draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
+    reset:function(){loadSeq++;loading=false;draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
     isDirty:isDirty,
     _t:{eff:eff,total:total,vatOf:vatOf,debt:debt,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients;flags=d.flags||{}}}
   };
