@@ -136,6 +136,8 @@
   function show(m){
     mode=m||'acc';if(SEGS[mode].indexOf(seg)<0||(!admin()&&mode==='todo'))seg=SEGS[mode][0];
     var pn=$(mode==='acc'?'accPane':'todoPane');
+    // список задач сам загружает свои данные: показываем его сразу, не дожидаясь групп, сотрудников и доступов
+    if(mode==='todo'&&seg==='tasks'){render();load().then(function(){if(mode==='todo'&&seg!=='tasks'&&!dirty())render()},err);return}
     pn.innerHTML='<p class="empty">Загрузка…</p>';
     load().then(render,function(e){pn.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
   }

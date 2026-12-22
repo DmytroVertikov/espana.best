@@ -40,7 +40,8 @@
   }
 
   /* ---------- загрузка ---------- */
-  function load(){
+  // early: вызывается, когда задачи уже есть, а сроки по клиентам и отклонённые правки ещё грузятся
+  function load(early){
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
@@ -52,8 +53,8 @@
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
-    return Promise.all([Promise.all(ps),pg,pr,pj,pn]).then(function(all){
-      var rs=all[0];grants=all[1]||[];changes=all[2]||[];rejected=all[3]||[];
+    return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
+      var rs=all[0];grants=all[1]||[];changes=all[2]||[];
       tasks=rs[0]||[];
       if(admin()){
         // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
@@ -62,6 +63,8 @@
           .sort(function(a,b){return ((ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]))||a.i-b.i}).map(function(o){return o.s});
         people=rs[3]||[];uid=rs[4];
       }else uid=rs[1];
+      if(early)early();
+      return Promise.all([pj,pn]).then(function(x){rejected=x[0]||[]});
     });
   }
   function reload(){return load().then(function(){draw();refresh()})}
@@ -501,7 +504,12 @@
     el.addEventListener('click',function(e){if(e.target.id==='tkClQ')pop(true)});
     el.addEventListener('toggle',function(e){var d=e.target;if(d&&d.hasAttribute&&d.hasAttribute('data-h'))openHist[d.getAttribute('data-h')]=d.open},true);
     el.innerHTML='<p class="empty">Загрузка…</p>';
-    return load().then(draw,function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
+    var shown=false;
+    return load(function(){shown=true;draw()}).then(function(){
+      // не перерисовываем, если уже начали что-то вводить
+      var f=document.activeElement;
+      if(!(shown&&f&&el.contains(f)&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)))draw();
+    },function(e){el.innerHTML='<p class="empty">Не удалось загрузить: '+esc(e.message||e)+'</p>'});
   }
   function refresh(){
     if(!window.ACL||!ACL.me())return Promise.resolve();
