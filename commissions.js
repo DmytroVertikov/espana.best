@@ -69,7 +69,7 @@
     if(!want)return;
     var w=want;want=null;
     var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn&&(!w.product||r.product===w.product)})[0];
-    flt={q:'',company:'',product:hit?w.product:'',client:hit&&hit.client_name||'',status:''};
+    flt={q:'',company:'',product:hit?w.product:'',client:hit&&hit.client_name?CLIENTPICK.label(hit):'',status:''};
     var i=$('cmQ');if(i)i.value='';
   }
 
@@ -113,7 +113,7 @@
     if(r.id==null)return true; // новая строка не должна прятаться фильтром
     if(!skipCompany&&flt.company&&String(r.company_id)!==flt.company)return false;
     if(flt.product&&r.product!==flt.product)return false;
-    if(flt.client&&(r.client_name||'')!==flt.client)return false;
+    if(flt.client&&CLIENTPICK.label(r)!==flt.client)return false;
     if(flt.status&&status(r)!==flt.status)return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
@@ -178,8 +178,8 @@
     return '<select class="inl cmsel hflt" data-flt="'+f+'" aria-label="Фильтр: '+esc(all)+'"><option value="">'+esc(all)+'</option>'+opts+'</select>';
   }
   function clientOpts(sel){
-    var seen={};rows.forEach(function(r){if(r.client_name)seen[r.client_name]=1});
-    return Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+    var seen={};rows.forEach(function(r){if(r.client_name)seen[CLIENTPICK.label(r)]=1});
+    return Object.keys(seen).sort(function(a,b){return (/^\d/.test(b)-/^\d/.test(a))||a.localeCompare(b,'ru',{numeric:true})}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
   }
   function headCell(i,h){
     var sel='';
