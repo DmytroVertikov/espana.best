@@ -1291,7 +1291,6 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tk .tkh .lnkb{display:inline-flex;align-items:baseline;gap:10px;color:var(--ink);text-decoration:none}
 .tklist .tkh .cno{min-width:40px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .tklist .tkh .cnm{font-weight:700;font-size:15px}
-.tklist .tk .tkh .lnkb:hover .cnm{color:var(--accent)}
 .tklist .nt .tkh>span{font-weight:500}
 /* форма задачи: «Срочно» у подписи, «Кому» узкое слева, срок и клиенты справа */
 .tkform .tkhrow{justify-content:flex-start;gap:20px}
@@ -1414,6 +1413,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tk>.tkdu{background:transparent;font-weight:600}
 .tklist .tk .tkt{font-weight:500}
 .tklist .tk .tkst.st-hi{background:var(--surface)}
+/* наведение: меняется фон карточки, как строки в «Комиссиях» */
+.tklist .tk:hover{background:var(--sel)!important}
 </style>
 </head>
 <body data-mv="list">
