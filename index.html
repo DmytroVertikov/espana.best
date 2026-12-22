@@ -1439,6 +1439,14 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 /* «Сотрудник:» как «Сортировка:» */
 #todoPane .tkwho{flex:0 1 320px;font-size:14px;font-weight:400}
 #todoPane .tkbar .tkwho .inl{box-sizing:border-box;height:32px;padding:3px 10px;border:1px solid var(--line2);border-radius:8px;font-size:14px;cursor:pointer}
+/* кнопки задач: в один ряд и по правому краю, как «Открыть в Подачах» */
+.tklist .tk:not(.nt)>.tkact{justify-content:flex-end;justify-self:stretch}
+.tklist .tk:not(.nt):not(.tkopen)>.tkact{margin:0;padding:0;border:0}
+.tklist .tk:not(.nt) .tkbtn{justify-content:flex-end;margin-left:auto;gap:6px}
+.tklist .tk:not(.nt) .tkbtn .btn.small{padding-left:8px;padding-right:8px}
+@media (min-width:1600px){
+  .tklist .tk:not(.nt),.tklist .tk.tk2:not(.nt):not(.tkopen){grid-template-columns:minmax(0,1fr) 600px 200px}
+}
 </style>
 </head>
 <body data-mv="list">
