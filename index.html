@@ -1158,6 +1158,79 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .price .pr{grid-template-columns:52px minmax(0,1fr) 28px}
   .pr.prh{display:none}
 }
+
+/* ---------- Оформление задач и таблиц «Доступ» ---------- */
+:root{--blue:#2b5f9e;--blue-soft:#e3ecf7;--green:var(--ok);--green-soft:var(--ok-soft);--amber:#a86f00;--amber-soft:var(--warn-soft);--amber-line:#e3bd6a;--shadow:rgba(20,38,47,.07)}
+@media (prefers-color-scheme: dark){:root{--blue:#8fbaf0;--blue-soft:#1c2a3d;--green:var(--ok);--green-soft:var(--ok-soft);--amber:#f0c36a;--amber-soft:var(--warn-soft);--amber-line:#7a5d22;--shadow:rgba(0,0,0,.35)}}
+
+/* карточки */
+.tklist{gap:14px}
+.tk{border-left-width:6px;border-radius:14px;padding:16px 20px;box-shadow:0 2px 10px var(--shadow)}
+.tk-in_progress{border-left-color:var(--blue)}
+.tk-review{border-left-color:var(--amber)}
+.tk-over{border-left-color:var(--crit)}
+.tk.tk-hi:not(.tk-done):not(.tk-cancelled){background:linear-gradient(105deg,var(--accent-soft),var(--surface) 65%)}
+.tk.tk2,.tk.tk2:not(.tkopen){display:block}
+.tk .tkact{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2);justify-content:flex-start}
+
+/* статусы */
+.tkst{display:inline-flex;align-items:center;gap:6px;padding:3px 10px}
+.tkst::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.tkst.st-in_progress{background:var(--blue-soft);border-color:var(--blue)}
+.st-in_progress::before{background:var(--blue)}
+.tkst.st-review{background:var(--amber-soft);border-color:var(--amber)}
+.st-review::before{background:var(--amber)}
+.st-done::before{background:var(--green)}
+.tkst.st-hi::before{background:#fff}
+
+/* форма */
+.tkform{border-radius:14px;padding:18px 20px;box-shadow:0 2px 10px var(--shadow)}
+.tkform .tkgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tkform .tkgrid>.tkw,.tkform .tkgrid>.tkcl,.tkform .tkgrid>.tkdue{grid-column:1/-1}
+.tkform .inl{border-radius:10px}
+.tkform .inl:focus,.tk .tkcm:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:0}
+
+/* фильтры */
+.tkbar .dseg{gap:2px;padding:3px;background:var(--line);border-radius:11px}
+.tkbar .dseg .dsb{background:transparent;border:0;border-radius:8px;padding:6px 12px}
+.tkbar .dseg .dsb[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 4px var(--shadow)}
+.tkbar .dseg .dn{color:var(--muted);opacity:1}
+
+/* новая задача */
+.btn.tknew{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);box-shadow:0 3px 8px var(--shadow)}
+.btn.tknew[aria-expanded="true"]{background:var(--surface);color:var(--accent)}
+
+/* нет доступа к клиенту */
+.tkgrant{position:relative;background:var(--amber-soft);border-color:var(--amber-line);border-radius:10px;padding:10px 12px 10px 40px}
+.tkgrant::before{content:"";position:absolute;left:13px;top:12px;width:18px;height:18px;background:var(--amber);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2 1 21h22zM11 9h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 2 1 21h22zM11 9h2v6h-2zm0 8h2v2h-2z'/%3E%3C/svg%3E") center/contain no-repeat}
+.tkgrant .btn,.tkgrant .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--amber-line)}
+
+/* история и комментарии */
+.tkhist summary{list-style:none}
+.tkhist summary::-webkit-details-marker{display:none}
+.tkhist summary::before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 1px 2px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);transition:transform .15s}
+.tkhist[open] summary::before{transform:rotate(135deg)}
+.tkcms{padding:8px 12px}
+.tknote,.tkres{padding:8px 12px;border-radius:0 8px 8px 0;border-left:3px solid var(--amber)}
+.tkres{background:var(--green-soft);border-left-color:var(--green)}
+
+/* ссылки на клиентов */
+.tk .tkcls .lnkb,.tkchip .lnkb{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+
+/* таблицы «Доступ» */
+.acwrap{max-height:70vh}
+.actbl th{position:sticky;top:0;z-index:2}
+.actbl th,.actbl td{padding:10px 12px}
+.actbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.actbl tbody tr:hover td{background:var(--sel)}
+
+@media (max-width:760px){
+  .tk{padding:12px}
+  .tkform{padding:12px}
+  .tkform .tkgrid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .tkbar .btn.tknew{width:100%}
+  .actbl th,.actbl td{padding:8px}
+}
 </style>
 </head>
 <body data-mv="list">
