@@ -201,9 +201,9 @@
   }
 
   /* ---------- список ---------- */
-  // 0 = сегодня; urg задаёт цвет: просрочено, сегодня, завтра, 2–3 дня, 4–5 дней, дальше без цвета
+  // 0 = сегодня; urg задаёт цвет: просрочено, сегодня, завтра, 2–3 дня, 4 дня и больше; без срока без цвета
   function dayDiff(ms){return Math.round((new Date(ms).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/864e5)}
-  function urg(ms){if(!isFinite(ms))return '';var d=dayDiff(ms);return ms<Date.now()?' u-over':d<=0?' u-today':d===1?' u-tomorrow':d<=3?' u-soon':d<=5?' u-later':''}
+  function urg(ms){if(!isFinite(ms))return '';var d=dayDiff(ms);return ms<Date.now()?' u-over':d<=0?' u-today':d===1?' u-tomorrow':d<=3?' u-soon':' u-later'}
   function dueHtml(t){
     if(!t.due_at)return '<span class="tkdu">без срока</span>';
     return dueBadge(t.due_at,isActive(t)&&t.status!=='review');
