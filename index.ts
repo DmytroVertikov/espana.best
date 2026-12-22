@@ -216,9 +216,12 @@ Deno.serve(async (req) => {
   // Отметка «отправлено» — только если все чаты получили сообщение; иначе следующий запуск повторит
   const ok = results.length > 0 && results.every((s) => s === 200);
   if (ok && !force) {
-    await supabase.from("daily_report_log").upsert({ sent_on: todayStr });
+    const { error: logError } = await supabase
+      .from("daily_report_log")
+      .upsert({ sent_on: todayStr });
+    if (logError) return new Response(`Telegram sent, but report log failed: ${logError.message}`, { status: 500 });
   }
 
-  return new Response(JSON.stringify(results), { status: ok || force ? 200 : 502 });
+  return new Response(JSON.stringify(results), { status: ok ? 200 : 502 });
 });
 
