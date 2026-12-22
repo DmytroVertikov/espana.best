@@ -11,7 +11,7 @@
   var RESP_DAYS=10;
   var ISO=/^(\d{4})-(\d{2})-(\d{2})$/;
 
-  var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false;
+  var apps=[],hol={},holYears={},holList=[],svcList=[],isAdmin=false,loaded=false,loading=false,loadP=null,loadSeq=0;
   var showDone=true,hideResult=true,showDates=true,openReqs={},query='',newSeq=0;
   var cur=null,askCb=null;
 
@@ -82,23 +82,25 @@
 
   /* ---------- загрузка ---------- */
   function load(){
-    if(loading)return Promise.resolve();
-    loading=true;
-    return Promise.all([
+    if(loading)return loadP||Promise.resolve();
+    loading=true;var seq=++loadSeq;
+    loadP=Promise.all([
       sb.from('applications').select('*,clients(id,case_no,member_no,first_name,last_name),application_requests(id,requested_on,answered_on)'),
       sb.from('holidays').select('day,name,scope').order('day'),
       Promise.resolve({}),
       sb.from('services').select('id,name,sort_order,docs').order('sort_order').order('name')
     ]).then(function(rs){
+      if(seq!==loadSeq)return false;
       var err=rs[0].error||rs[1].error||rs[3].error;
-      if(err){toast('Не удалось загрузить подачи: '+err.message);return}
+      if(err)throw err;
       apps=rs[0].data||[];
       apps.forEach(function(a){(a.application_requests||[]).forEach(function(q){q._k=String(q.id)})});
       holList=rs[1].data||[];hol={};holYears={};
       holList.forEach(function(h){hol[h.day]=h;holYears[h.day.slice(0,4)]=1});
       svcList=rs[3].data||[];
       isAdmin=!!(window.ACL&&ACL.isAdmin());
-    }).then(function(){takeOrig();loaded=true},function(e){toast('Не удалось загрузить подачи: '+(e&&e.message||e))}).then(function(){loading=false});
+    }).then(function(ok){if(ok!==false&&seq===loadSeq){takeOrig();loaded=true}},function(e){if(seq===loadSeq){loaded=false;toast('Не удалось загрузить подачи: '+(e&&e.message||e))}}).then(function(){if(seq===loadSeq){loading=false;loadP=null}});
+    return loadP;
   }
 
   /* ---------- таблица ---------- */
@@ -997,7 +999,7 @@
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
     filter:function(q){query=q||'';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){hideResult=true;openReqs={};apps=[];loaded=false;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    reset:function(){loadSeq++;hideResult=true;openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
