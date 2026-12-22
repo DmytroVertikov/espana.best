@@ -1204,21 +1204,24 @@
   var priceItemCache=null,priceItemCacheAt=0;
   function clearClientLabelCache(){clientLabelCache=null;clientLabelCacheAt=0}
   function clearPriceItemCache(){priceItemCache=null;priceItemCacheAt=0}
+  function copyRows(p){return p.then(function(a){return a.map(function(x){return Object.assign({},x)})})}
   function getClientLabels(){
-    if(clientLabelCache&&Date.now()-clientLabelCacheAt<60000)return clientLabelCache;
-    clientLabelCache=sb.from('clients').select('id,case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(function(r){
-      if(r.error)throw r.error;
-      clientLabelCacheAt=Date.now();return r.data||[];
-    }).catch(function(e){clientLabelCache=null;throw e});
-    return clientLabelCache;
+    if(!clientLabelCache||Date.now()-clientLabelCacheAt>=60000){
+      clientLabelCache=sb.from('clients').select('id,case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(function(r){
+        if(r.error)throw r.error;
+        clientLabelCacheAt=Date.now();return r.data||[];
+      }).catch(function(e){clientLabelCache=null;throw e});
+    }
+    return copyRows(clientLabelCache);
   }
   function getPriceItems(){
-    if(priceItemCache&&Date.now()-priceItemCacheAt<60000)return priceItemCache;
-    priceItemCache=sb.from('price_items').select('*').order('section').order('sort_order').order('id').then(function(r){
-      if(r.error)throw r.error;
-      priceItemCacheAt=Date.now();return r.data||[];
-    }).catch(function(e){priceItemCache=null;throw e});
-    return priceItemCache;
+    if(!priceItemCache||Date.now()-priceItemCacheAt>=60000){
+      priceItemCache=sb.from('price_items').select('*').order('section').order('sort_order').order('id').then(function(r){
+        if(r.error)throw r.error;
+        priceItemCacheAt=Date.now();return r.data||[];
+      }).catch(function(e){priceItemCache=null;throw e});
+    }
+    return copyRows(priceItemCache);
   }
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={

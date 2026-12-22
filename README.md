@@ -225,6 +225,15 @@ Dashboard -> **Edge Functions -> Secrets** (или `supabase secrets set ИМЯ=
 Секреты `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` Supabase подставляет сам. Свои с такими
 именами создавать не нужно.
 
+Сгенерируй случайное значение `REPORT_FORCE_TOKEN` локально в PowerShell (одной строкой):
+
+```powershell
+$b=New-Object byte[] 32;$r=[Security.Cryptography.RandomNumberGenerator]::Create();$r.GetBytes($b);[BitConverter]::ToString($b).Replace('-','');$r.Dispose()
+```
+
+Скопируй результат сразу в Supabase Secrets. Не храни токен в репозитории и не отправляй в чат.
+Плановый cron вызывает функцию с `{}` и этот токен не использует.
+
 ### 4. Деплой функции
 
 Код лежит в `index.ts` в корне репозитория.
