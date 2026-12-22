@@ -1283,6 +1283,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tklist .tk:not(.nt)>.tkdu{grid-column:2}
   .tklist .tk:not(.nt)>.tkact{grid-column:1/-1;grid-row:2}
 }
+/* открытая «История» остаётся на своём месте, список раскрывается под ней */
+.tklist .tk:not(.nt) .tkmain{align-items:baseline}
+.tklist .tk:not(.nt) .tkmain>.tkhist[open]{order:3;flex:1 1 200px;min-width:0;margin:0}
+.tklist .tk:not(.nt):has(.tkhist[open]){align-items:start}
 </style>
 </head>
 <body data-mv="list">
