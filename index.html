@@ -1295,6 +1295,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tkh .cnm{font-weight:700;font-size:15px}
 .tklist .tk .tkh .lnkb:hover .cnm{color:var(--accent)}
 .tklist .nt .tkh>span{font-weight:500}
+/* форма задачи: «Срочно» у подписи, «Кому» узкое слева, срок и клиенты справа */
+.tkform .tkhrow{justify-content:flex-start;gap:20px}
+.tkform .tkgrid{grid-template-columns:minmax(0,260px) minmax(0,1fr);column-gap:28px;align-items:start}
+.tkform .tkgrid>label{grid-column:1}
+.tkform .tkgrid>.tkdue,.tkform .tkgrid>.tkcl{grid-column:2}
+@media (max-width:900px){
+  .tkform .tkgrid{grid-template-columns:minmax(0,1fr)}
+  .tkform .tkgrid>.tkdue,.tkform .tkgrid>.tkcl{grid-column:1}
+}
 </style>
 </head>
 <body data-mv="list">
