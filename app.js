@@ -1198,7 +1198,7 @@
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
-    notice:{minusMonths:minusMonths,isNoticeDay:isNoticeDay,nextNotice:nextNotice},
+    notice:{minusMonths:minusMonths},
     getClients:function(){return clients},
     // справочник резиденций: после сохранения перечитать виды и названия у клиентов
     reloadClients:function(){return isDirty()?loadRes():reload(selCase,focusM)},

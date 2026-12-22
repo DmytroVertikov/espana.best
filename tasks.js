@@ -326,28 +326,21 @@
     h+='</div>'+side+'</article>';
     return side?h.replace('<article class="tk ','<article class="tk tk2 '+(cm?'tkopen ':'')):h;
   }
-  // Активные задачи по срокам; внутри группы сначала срочные, затем по сроку
-  function groupsHtml(list){
-    var now=Date.now(),today=endOfDay(now).getTime(),week=today+6*864e5;
-    var G=['Просроченные','На проверке','Сегодня','В ближайшие 7 дней','Позже','Без срока'],by=G.map(function(){return []});
-    function due(t){return t.due_at?new Date(t.due_at).getTime():Infinity}
-    list.forEach(function(t){
-      var d=due(t);
-      by[t.status==='review'?1:d<now?0:d<=today?2:d<=week?3:d<Infinity?4:5].push(t);
-    });
-    return by.map(function(a,i){
-      if(!a.length)return '';
-      a.sort(function(x,y){return ((y.priority==='high')-(x.priority==='high'))||(due(x)-due(y))||0});
-      return '<h3 class="tkgh">'+G[i]+' <span class="mut">'+a.length+'</span></h3>'+a.map(cardHtml).join('');
-    }).join('');
+  // Активные задачи и сроки по клиентам (notices.js) одним списком: от ближайшего срока, без срока в конце
+  function mergedHtml(list,extra){
+    var all=list.map(function(t){return {due:t.due_at?new Date(t.due_at).getTime():Infinity,hi:t.priority==='high',html:cardHtml(t)}}).concat(extra);
+    all.sort(function(x,y){return (x.due===y.due?0:x.due<y.due?-1:1)||((y.hi?1:0)-(x.hi?1:0))});
+    return all.map(function(x){return x.html}).join('');
   }
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
     if(adm&&(!form.cases||(!form.text&&!form.assignee&&!editId&&!form.due&&!form.cases.length&&!form.cq)))form=emptyForm();
     var base=tasks.filter(function(t){return !who||t.assignee===who});
+    // сроки по клиентам не закреплены за сотрудником, поэтому при фильтре по сотруднику скрыты
+    var extra=adm&&!who&&window.NOTICES?NOTICES.list():[];
     h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
-      var n=base.filter(function(t){return match(t,f[0])}).length;
+      var n=base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:0);
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
     if(adm)h+='<label class="tkwho">Сотрудник <select class="inl" id="tkFilter"><option value="">все</option>'
@@ -358,10 +351,10 @@
     if(adm&&flt==='active')h+=looseHtml();
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
-    h+=list.length?'<div class="tklist">'+(flt==='active'?groupsHtml(list):list.map(cardHtml).join(''))+'</div>'
+    if(flt!=='active')extra=[];
+    else if(window.NOTICES&&adm&&!who)h+=NOTICES.error();
+    h+=list.length||extra.length?'<div class="tklist">'+(flt==='active'?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
-    // сроки из уведомлений Telegram: не задачи сотрудников, поэтому при фильтре по сотруднику скрыты
-    if(adm&&flt==='active'&&!who&&window.NOTICES)h+=NOTICES.html();
     if(adm&&flt==='closed')h+=rejectedHtml();
     var sy=window.scrollY;
     box.innerHTML=h;

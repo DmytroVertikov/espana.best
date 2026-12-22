@@ -1,7 +1,7 @@
-/* «Список дел» администратора: дела, о которых приходят уведомления в Telegram (index.ts, функция daily-report).
+/* «Список дел» администратора: сроки по клиентам, о которых напоминает отчёт в Telegram (index.ts, функция daily-report).
    Правила те же, что в отчёте: дозапросы без ответа — за 14 дней до срока и просроченные; резиденции — с первого
    уведомления (за N месяцев из Справочника); страховки — с двух месяцев. Резиденция и страховка остаются в списке
-   и между днями уведомлений; пропадают, когда срок в карточке изменён или нажата «Прекратить уведомления». */
+   постоянно; пропадают, когда срок в карточке изменён или нажата «Прекратить уведомления». */
 (function(){
   'use strict';
   var C=window.CRM;if(!C)return;
@@ -37,15 +37,14 @@
         if(!c||!r.requested_on||r.answered_on||app.decided_on)return;
         var due=addBusinessDays(r.requested_on,BUSINESS_DAYS,hol),n=left(due);
         if(n>SOON_DAYS)return;
-        add(c,c.case_no+'.'+c.member_no,{kind:'Дозапрос',what:'Дозапрос '+(i+1),until:due,days:n,tg:true});
+        add(c,c.case_no+'.'+c.member_no,{kind:'Дозапрос',what:'Дозапрос '+(i+1),until:due,days:n});
       });
     });
 
     (C.getClients()||[]).forEach(function(c){
       var u=c.residence_until,n=months[c.residence_type||''];
       if(!u||n==null||c.residence_notify_stop===u||(td<N.minusMonths(u,n)&&left(u)>0))return;
-      add(c,c.case_no+'.'+c.member_no,{kind:'Резиденция',what:'Резиденция: '+c.residence_type,until:u,days:left(u),
-        tg:N.isNoticeDay('res',u,n,td),next:N.nextNotice('res',u,n,td)});
+      add(c,c.case_no+'.'+c.member_no,{kind:'Резиденция',what:'Резиденция: '+c.residence_type,until:u,days:left(u)});
     });
 
     d.ins.forEach(function(x){ins[x.commission_id]=x});
@@ -55,7 +54,7 @@
       if(!u||i.notify_stop===u||(td<N.minusMonths(u,INS_MONTHS)&&left(u)>0))return;
       var no=r.case_no+'.'+r.member_no;
       add(byNo[no],no,{kind:'Страховка',what:'Страховка '+INS_LABEL[r.product]+(r.company_id&&comp[r.company_id]?' — '+comp[r.company_id]:''),
-        until:u,days:left(u),tg:N.isNoticeDay('ins',u,INS_MONTHS,td),next:N.nextNotice('ins',u,INS_MONTHS,td)});
+        until:u,days:left(u)});
     });
     return out.sort(function(a,b){return a.days-b.days});
   }
@@ -79,18 +78,13 @@
     var cls=d<0?' over':d<=14?' soon':'';
     return '<article class="tk nt'+(d<0?' tk-over':'')+'"><div class="tkh">'
       +'<button class="lnkb" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'" title="Открыть карточку клиента">'+esc(x.no+' · '+x.name)+'</button>'
-      +'<span>'+esc(x.what)+'</span>'
-      +(x.tg?'<span class="tkst st-tg">сегодня в Telegram</span>':'')+'</div>'
-      +'<div class="tkm"><span>Срок: до '+C.isoToRu(x.until)+' <span class="tkrel'+cls+'">'+rel+'</span></span>'
-      +(!x.tg&&x.next?'<span class="mut">следующее уведомление '+C.isoToRu(x.next)+'</span>':'')+'</div></article>';
+      +'<span>'+esc(x.what)+'</span></div>'
+      +'<div class="tkm"><span>Срок: до '+C.isoToRu(x.until)+' <span class="tkrel'+cls+'">'+rel+'</span></span></div></article>';
   }
-  function html(){
-    if(failed)return '<p class="empty">Не удалось загрузить сроки из уведомлений: '+esc(failed)+'</p>';
-    if(!items.length)return '';
-    return '<section class="ntbox"><h3 class="tkgh">Сроки из уведомлений Telegram <span class="mut">'+items.length+'</span></h3>'
-      +'<div class="tklist">'+items.map(rowHtml).join('')+'</div></section>';
-  }
+  // Строки для общего списка дел: due — конец дня срока, чтобы сортировать вместе с задачами
+  function list(){return items.map(function(x){return {due:new Date(x.until+'T23:59').getTime(),html:rowHtml(x)}})}
+  function error(){return failed?'<p class="empty">Не удалось загрузить сроки по клиентам: '+esc(failed)+'</p>':''}
   function reset(){items=[];failed=''}
 
-  window.NOTICES={load:load,html:html,reset:reset};
+  window.NOTICES={load:load,list:list,error:error,reset:reset};
 })();
