@@ -413,11 +413,19 @@
   function onClick(e){
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
-    // «Открыть в Подачах / страховках»: переход на вкладку
+    // «Открыть в Подачах / страховках»: вкладка сразу с выбранным клиентом
     if(b.hasAttribute('data-go')){
-      var tab=$(b.getAttribute('data-go')==='apps'?'tabApps':'tabCom');
+      var apps=b.getAttribute('data-go')==='apps',cn=+b.getAttribute('data-nc'),mn=+b.getAttribute('data-nm');
+      var tab=$(apps?'tabApps':'tabCom');
       if(!tab||tab.hidden){toast('Эта вкладка вам недоступна');return}
-      tab.click();return;
+      // комиссии запоминают фильтр до открытия вкладки, подачи фильтруются после (как «Показать подачи клиента»)
+      if(!apps&&window.COMM)COMM.filter(cn,mn,b.getAttribute('data-prod'));
+      if(!C.showTab(apps?'apps':'com'))return;
+      if(apps&&window.APPS){
+        var cl=(C.getClients()||[]).filter(function(x){return x.case_no===cn&&(x.member_no||0)===mn})[0];
+        if(cl)APPS.filter(C.nameOf(cl));
+      }
+      return;
     }
     if(b.hasAttribute('data-nopen')){
       var nc=+b.getAttribute('data-nopen');
