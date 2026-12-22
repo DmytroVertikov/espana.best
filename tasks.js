@@ -337,7 +337,7 @@
   function mergedHtml(list,extra){
     var all=list.map(function(t){return {due:t.due_at?new Date(t.due_at).getTime():Infinity,hi:t.priority==='high',html:cardHtml(t)}}).concat(extra);
     all.sort(function(x,y){return (x.due===y.due?0:x.due<y.due?-1:1)||((y.hi?1:0)-(x.hi?1:0))});
-    return all.map(function(x){return x.html.replace('class="tk ','class="tk'+urg(x.due)+' ')}).join('');
+    return all.map(function(x){return String(x.html==null?'':x.html).replace('class="tk ','class="tk'+urg(x.due)+' ')}).join('');
   }
   function draw(){
     if(!box)return;
