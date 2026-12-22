@@ -1304,6 +1304,16 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .tkform .tkgrid{grid-template-columns:minmax(0,1fr)}
   .tkform .tkgrid>.tkdue,.tkform .tkgrid>.tkcl{grid-column:1}
 }
+/* широкий экран: текст задачи занимает половину формы, остальные поля справа */
+@media (min-width:1101px){
+  .tkform .tkgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr}
+  .tkform .tkgrid>.tkw{grid-column:1;grid-row:1/span 3;align-self:stretch}
+  .tkform .tkgrid>.tkw textarea{flex:1;min-height:110px}
+  .tkform .tkgrid>label{grid-column:2;grid-row:1;max-width:260px}
+  .tkform .tkgrid>.tkdue{grid-column:2;grid-row:2}
+  .tkform .tkgrid>.tkcl{grid-column:2;grid-row:3}
+  .tkform .tkpre{flex-wrap:wrap}
+}
 </style>
 </head>
 <body data-mv="list">
