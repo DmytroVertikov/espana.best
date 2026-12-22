@@ -142,8 +142,8 @@
   }
   // Исполнитель по умолчанию: Аделина (если есть среди активных сотрудников)
   function defWho(){var s=staff.filter(function(x){return /^\s*аделина/i.test(x.name||'')})[0];return s?s.user_id:''}
-  function todayStr(){return localInput(new Date()).slice(0,10)}
-  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:todayStr(),time:'23:59'}}
+  function tomorrowStr(){var d=new Date();d.setDate(d.getDate()+1);return localInput(d).slice(0,10)}
+  function emptyForm(){return {text:'',assignee:defWho(),cases:[],cq:'',priority:false,due:tomorrowStr(),time:'23:59'}}
   function formFor(t){
     return {text:t.title,assignee:t.assignee||'',cases:(t.clients||[]).filter(function(c){return c.case_no!=null}).map(function(c){return c.case_no}),priority:t.priority==='high',due:t.due_at?localInput(new Date(t.due_at)).slice(0,10):'',time:t.due_at?localInput(new Date(t.due_at)).slice(11):'23:59'};
   }
