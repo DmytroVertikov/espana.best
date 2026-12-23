@@ -1491,6 +1491,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .ccard .nbl .nbt>span>b{padding-left:0;padding-right:0}
   .ccard .nbl .nbt>.t-get>b{padding-left:6px;padding-right:6px}
 }
+/* телефон: таблицы и списки не оттягиваются за край вслед за пальцем */
+@media (max-width:760px){
+  html,body,.apwrap,.scroll,.pane,.list{overscroll-behavior:none}
+}
 </style>
 </head>
 <body data-mv="list">
