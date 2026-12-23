@@ -127,7 +127,7 @@
     var v=a.service||'',o='<option value="">▾</option>';
     svcList.forEach(function(x){o+='<option>'+esc(x.name)+'</option>'});
     o+='<option value="__own">✎ Ввести своё значение</option>';
-    return '<div class="svcw"><textarea class="ce" rows="1" data-k="service" spellcheck="false">'+esc(v)+'</textarea>'
+    return '<div class="svcw"><textarea class="ce" rows="1" data-k="service" placeholder="Выбрать услугу" spellcheck="false">'+esc(v)+'</textarea>'
       +'<select class="svcpick" tabindex="-1" aria-label="Выбрать из справочника">'+o+'</select></div>';
   }
   function decSel(a){
