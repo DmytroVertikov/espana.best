@@ -136,7 +136,7 @@
   function reqLines(r,key){
     var h=r.reqs.map(function(q,i){
       var v=q[key]?isoToRu(q[key]):'';
-      var inp='<input class="ce dt" type="text" inputmode="numeric" placeholder="'+(key==='answered_on'?'нет ответа':'ДД.ММ.ГГГГ')+'" maxlength="10" autocomplete="off" data-rq="'+q._k+'" data-rf="'+key+'" value="'+esc(v)+'">';
+      var inp='<input class="ce dt" type="text" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10" autocomplete="off" data-rq="'+q._k+'" data-rf="'+key+'" value="'+esc(v)+'">';
       var x=key==='answered_on'?'<button type="button" class="lnx" data-delreq="'+q._k+'" title="Удалить дозапрос" aria-label="Удалить дозапрос '+(i+1)+'">×</button>':'';
       return '<div class="ln"><span class="ln-n">'+(i+1)+'</span>'+inp+x+'</div>';
     }).join('');
