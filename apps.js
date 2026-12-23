@@ -360,6 +360,15 @@
     if(b)b.hidden=!filtered();
   }
   function resetFilters(){query='';var q=$('apQ');if(q)q.value='';render()}
+  // телефон: какие карточки развёрнуты
+  var openCards={};
+  $('apTbl').addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('button[data-card]');if(!b)return;
+    var id=b.getAttribute('data-card'),tr=b.closest('tr');
+    openCards[id]=tr.classList.toggle('open');
+    b.textContent=openCards[id]?'Свернуть':'Все поля';
+    autosize(tr);
+  });
   function render(){
     var pane=$('appsPane');if(!pane)return;
     var vr=visibleRows(),rows=vr.rows,cnt={};
@@ -375,7 +384,8 @@
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(query.trim()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
-      h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+c.f(r)+'</td>'}).join('')+'</tr>';
+      h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+(openCards[r.a.id]?' open':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+c.f(r)+'</td>'}).join('')
+        +'<td class="mo"><button type="button" class="lnadd" data-card="'+r.a.id+'">'+(openCards[r.a.id]?'Свернуть':'Все поля')+'</button></td></tr>';
     });
     $('apTbl').innerHTML=h+'</tbody>';
     syncFilters();

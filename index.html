@@ -1499,6 +1499,40 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (max-width:760px){
   .acwrap{overscroll-behavior:none;flex:none}
 }
+/* «Подачи в процессе» на телефоне: каждая строка таблицы — карточка */
+#apTbl td.mo{display:none}
+@media (max-width:760px){
+  .apwrap{border:0;background:transparent}
+  #apTbl,#apTbl tbody,#apTbl tr{display:block;width:100%}
+  #apTbl thead{display:none}
+  #apTbl tr.row{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;column-gap:10px;padding:10px 12px;margin-bottom:10px;border:1px solid var(--line2);border-left:4px solid var(--line2);border-radius:10px;background:var(--surface)}
+  #apTbl tr.row.fam{background:var(--tb-violet)}
+  #apTbl tr.row.res{background:var(--tb-res)}
+  #apTbl tr.row:has(.due.crit){border-left-color:var(--crit)}
+  #apTbl tr.row>td{display:block;grid-column:1/-1;position:static;min-width:0;max-width:none;padding:4px 0;border:0;box-shadow:none;background:transparent;text-align:left}
+  #apTbl tr.row>td:empty{display:none}
+  #apTbl tr.row>td.c-no{grid-column:1;align-self:center}
+  #apTbl tr.row>td.c-nm{grid-column:2;font-size:16px}
+  #apTbl tr.row>td[data-col]::before{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+  #apTbl td[data-col=svc]::before{content:"Услуга"}
+  #apTbl td[data-col=exp]::before{content:"Expediente"}
+  #apTbl td[data-col=docs]::before{content:"Документы для подачи"}
+  #apTbl td[data-col=arr]::before{content:"Дата приезда"}
+  #apTbl td[data-col=visa]::before{content:"Виза до"}
+  #apTbl td[data-col=filed]::before{content:"Дата подачи"}
+  #apTbl td[data-col=rq]::before{content:"Дозапросы (дата)"}
+  #apTbl td[data-col=ra]::before{content:"Ответы на дозапросы"}
+  #apTbl td[data-col=due]::before{content:"Срок ответа на дозапрос"}
+  #apTbl td[data-col=dec]::before{content:"Решение"}
+  #apTbl td[data-col=decd]::before{content:"Дата решения"}
+  #apTbl td[data-col=cmt]::before{content:"Комментарий"}
+  #apTbl td[data-col=res]::before{content:"Получен результат"}
+  #apTbl tr.row:not(.open):not(.newrow)>td:not([data-col=no],[data-col=nm],[data-col=svc],[data-col=stg],[data-col=due],.mo){display:none}
+  #apTbl tr.row>td.mo{display:block;text-align:right}
+  #apTbl tr.newrow>td.mo{display:none}
+  #apTbl td .ce:not([type=checkbox]){width:100%;font-size:16px;border:1px solid var(--line2);border-radius:8px;min-height:36px;background:var(--surface)}
+  #apTbl td .resck{justify-content:flex-start}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1630,7 +1664,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=tp3"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=addr2"></script>
-<script src="apps.js?v=rq2"></script>
+<script src="apps.js?v=m1"></script>
 <script src="dict.js?v=tp3"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards13"></script>
