@@ -1495,6 +1495,10 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 @media (max-width:760px){
   html,body,.apwrap,.scroll,.pane,.list{overscroll-behavior:none}
 }
+/* телефон: таблицы «Доступа» не оттягиваются за край и не сжимаются до одной строки */
+@media (max-width:760px){
+  .acwrap{overscroll-behavior:none;flex:none}
+}
 </style>
 </head>
 <body data-mv="list">
