@@ -1705,6 +1705,67 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #cmRatesBtn,#mdListBtn{order:1}
   :is(#comPane,#medPane) .apbar>.apsum{order:2}
 }
+/* ---------- «Список дел» на телефоне ---------- */
+@media (max-width:760px){
+  #todoPane .dsub{display:none}
+  #todoPane .dh{margin-bottom:8px}
+  /* фильтры одной прокручиваемой лентой; под ними «Новая задача», «Доступ» и выбор сотрудника */
+  #todoPane .tkbar .dseg{flex:0 0 100%;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #todoPane .tkbar .dseg::-webkit-scrollbar{display:none}
+  #todoPane .tkbar .dseg .dsb{flex:none;white-space:nowrap;padding:8px 12px}
+  #todoPane .tkbar .tknew{order:1;flex:1 1 0;width:auto;min-height:42px;margin:0;white-space:nowrap}
+  #todoPane .tkbar .tkacc{order:2;flex:none;min-height:42px;margin:0;font-size:13px}
+  #todoPane .tkaccx{display:none}
+  #todoPane .tkbar .tkwho{order:3;flex:0 0 100%}
+  #todoPane .tkbar .tkwho .inl{height:40px;font-size:16px}
+  #todoPane .tklogh .tkwho{flex:0 0 100%}
+
+  /* каждое дело отдельной карточкой */
+  #todoPane .tklist{gap:8px;background:transparent!important;border:0;border-radius:0;overflow:visible}
+  #todoPane .tklist .tk{position:relative;display:block;border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;padding:10px 12px}
+  #todoPane .tklist .tk.u-over{border-left-color:var(--s-over)}
+  #todoPane .tklist .tk.u-today{border-left-color:var(--s-today)}
+  #todoPane .tklist .tk.u-tomorrow{border-left-color:var(--s-tom)}
+  #todoPane .tklist .tk.u-soon{border-left-color:var(--s-soon)}
+  #todoPane .tklist .tk.u-later{border-left-color:var(--s-later)}
+  #todoPane .tklist .tk.u-far{border-left-color:var(--s-far)}
+  #todoPane .tklist .tk>.tkdu{position:absolute;top:10px;right:10px;min-width:0;margin:0;padding:0;font-size:12.5px;text-align:right}
+  #todoPane .tklist .tkh .lnkb{gap:8px;text-align:left}
+  #todoPane .tklist .tkh .cno{min-width:0}
+  #todoPane .tklist .tkh .cnm{font-size:15px}
+
+  /* задача: клиент и срок сверху, текст во всю ширину, затем статус, исполнитель, история */
+  #todoPane .tklist .tk:not(.nt) .tkmain{display:block}
+  #todoPane .tklist .tk:not(.nt) .tkrow.tkh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  #todoPane .tklist .tk:not(.nt) .tkrow>:first-child{flex:0 0 100%;min-height:20px;padding-right:150px;box-sizing:border-box}
+  #todoPane .tklist .tk:not(.nt) .tkrow>.tkt{flex:0 0 100%;font-size:15px;line-height:1.35}
+  #todoPane .tklist .tk:not(.nt) .tkrow>:not(:first-child):not(.tkt){flex:0 0 auto}
+  #todoPane .tklist .tk:not(.nt) .tkrow>span:empty:not(:first-child){display:none}
+  #todoPane .tklist .tk:not(.nt) .tkwhom{font-size:13px}
+  #todoPane .tklist .tkpills{display:flex;gap:6px}
+  #todoPane .tklist .tk:not(.nt) .tkrow>.tkt{margin:0;padding:0}
+  #todoPane .tkpre{flex-wrap:wrap}
+  #todoPane .tklist .tk:not(.nt)>.tkact{display:block;margin-top:10px;padding:0;border:0}
+  #todoPane .tklist .tk:not(.nt) .tkbtn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;margin:0}
+  #todoPane .tklist .tk:not(.nt) .tkbtn .btn{min-height:38px;width:100%;font-size:13px}
+  #todoPane .tklist .tk:not(.nt) .tkbtn>:last-child:nth-child(odd){grid-column:1/-1}
+  #todoPane .tklist .tkcm{width:100%;margin-bottom:6px;font-size:16px;box-sizing:border-box}
+
+  /* срок по клиенту: имя и срок, ниже — что за дело и кнопка */
+  #todoPane .tklist .tk.nt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center}
+  #todoPane .tklist .nt .tkbody,#todoPane .tklist .nt .tkh{display:contents}
+  #todoPane .tklist .nt .tkh>.lnkb{grid-column:1;grid-row:1;justify-self:start}
+  #todoPane .tklist .nt>.tkdu{position:static;grid-column:2;grid-row:1;justify-self:end}
+  #todoPane .tklist .nt .tkh>span{grid-column:1;grid-row:2;margin:0;font-size:14px}
+  #todoPane .tklist .nt .tkm{grid-column:2;grid-row:2;justify-self:end;margin:0}
+  #todoPane .tklist .nt .btn.small{min-height:36px;padding:4px 10px;font-size:0}
+  #todoPane .tklist .nt .btn.small::after{content:"Карточка →";font-size:13px}
+  #todoPane .tklist .nt .btn.small[data-go="apps"]::after{content:"В Подачи →"}
+  #todoPane .tklist .nt .btn.small[data-go="com"]::after{content:"В Страховки →"}
+
+  #todoPane .tkform .tkgrid{grid-template-columns:minmax(0,1fr)}
+  #todoPane .tkform .tkgrid>*{grid-column:1!important}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1847,7 +1908,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=mob1"></script>
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=cmp26"></script>
+<script src="tasks.js?v=mob1"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>

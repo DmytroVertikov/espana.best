@@ -399,7 +399,7 @@
     }).join('')+'</div>';
     // на «Изменениях» выбор сотрудника стоит в строке фильтров этой вкладки
     if(adm&&flt!=='log')h+=whoHtml();
-    if(adm)h+='<button type="button" class="dsb tkacc" data-seg="grants">Доступ сотрудников к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>';
+    if(adm)h+='<button type="button" class="dsb tkacc" data-seg="grants">Доступ <span class="tkaccx">сотрудников </span>к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>';
     if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
     h+='</div>';
     if(adm&&formOpen)h+=formHtml();   // форма над списком
