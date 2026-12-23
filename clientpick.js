@@ -3,7 +3,9 @@
   /* Список выбора клиента для вкладок комиссий.
      Стандартный <datalist> фильтрует по уже вписанному имени, поэтому в заполненной строке показывал только его.
      Здесь при открытии виден весь список, фильтр включается, только когда начинают печатать. */
-  var box=null,input=null,list=[],shown=[],idx=-1;
+  var box=null,input=null,list=[],shown=[],idx=-1,timer=null;
+  var vv=window.visualViewport;
+  function phone(){return !!(window.matchMedia&&matchMedia('(max-width:760px)').matches)}
 
   function name(c){return ((c.first_name||'')+' '+(c.last_name||'')).trim()}
   function no(c){return c.case_no+'.'+c.member_no}
@@ -23,16 +25,24 @@
   }
   // Что показать в поле
   function label(r){return ((r.case_no==null?'':r.case_no+'.'+(r.member_no||0))+' '+(r.client_name||'')).trim()}
-  function close(){if(box){box.remove();box=null}input=null}
+  function close(){clearTimeout(timer);if(box){box.remove();box=null}input=null}
   function place(){
-    var r=input.getBoundingClientRect(),w=Math.max(r.width,280),below=window.innerHeight-r.bottom-8;
-    var up=below<220&&r.top>below;
+    // видимая часть экрана: на телефоне клавиатура закрывает низ, window.innerHeight этого не учитывает
+    var top=vv?vv.offsetTop:0,bottom=vv?vv.offsetTop+vv.height:window.innerHeight;
+    var r=input.getBoundingClientRect(),w=Math.max(r.width,280),below=bottom-r.bottom-8,above=r.top-top-8;
+    var up=below<(phone()?130:220)&&above>below;
     box.style.width=w+'px';
     box.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';
-    box.style.maxHeight=Math.min(300,up?r.top-8:below)+'px';
+    box.style.maxHeight=Math.max(80,Math.min(300,up?above:below))+'px';
     box.style.top=up?'auto':(r.bottom+2)+'px';
     box.style.bottom=up?(window.innerHeight-r.top+2)+'px':'auto';
   }
+  // телефон: поднять поле к верху, когда клавиатура уже открылась
+  function reveal(){
+    if(!box||!phone())return;
+    input.scrollIntoView({block:'start'});place();
+  }
+  function moved(){if(!box)return;if(phone())place();else close()}
   function mark(){
     Array.prototype.forEach.call(box.children,function(el,i){el.classList.toggle('on',i===idx)});
     if(box.children[idx])box.children[idx].scrollIntoView({block:'nearest'});
@@ -62,6 +72,7 @@
     box.addEventListener('click',function(e){var o=e.target.closest('.cbopt');if(o)choose(shown[+o.getAttribute('data-i')])});
     document.body.appendChild(box);
     place();draw('');el.select();
+    if(phone())timer=setTimeout(reveal,350);
   }
   // номер стоит в начале значения, поэтому у тёзок подставляется именно выбранный человек
   function choose(c){
@@ -94,6 +105,11 @@
       },true);
     }
   };
-  window.addEventListener('scroll',function(e){if(box&&e.target!==box)close()},true);
-  window.addEventListener('resize',close);
+  // на компьютере прокрутка и смена размера закрывают список, на телефоне он переезжает вслед за полем
+  window.addEventListener('scroll',function(e){if(e.target!==box)moved()},true);
+  window.addEventListener('resize',moved);
+  if(vv){
+    vv.addEventListener('resize',function(){if(box&&phone()){clearTimeout(timer);timer=setTimeout(reveal,60)}});
+    vv.addEventListener('scroll',function(){if(box&&phone())place()});
+  }
 })();

@@ -1673,17 +1673,20 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #mdTbl tr.row>td{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:10px;min-width:0;max-width:none;width:auto;padding:4px 0;border:0;background:transparent;text-align:left}
   #mdTbl tr.row>td::before{content:attr(data-l);flex:none;font-size:12px;font-weight:600;color:var(--muted)}
   #mdTbl tr.row:not(.open)>td:not(.mo,.mdmd,.cmst,.cmcl,.mdam,.mddb){display:none}
-  #mdTbl tr.row>td.mdmd{grid-column:1;grid-row:1}
-  #mdTbl tr.row>td.cmst{grid-column:2;grid-row:1}
-  #mdTbl tr.row>td.mdmd::before,#mdTbl tr.row>td.cmst::before,#mdTbl td.mo::before,#mdTbl td.cmx::before{display:none}
-  #mdTbl tr.row>td:is(.cmcl,.cmad){display:block}
+  #mdTbl tr.row>td.cmst{grid-row:1;justify-content:flex-end}
+  #mdTbl tr.row>td.cmst::before,#mdTbl td.mo::before,#mdTbl td.cmx::before{display:none}
+  #mdTbl tr.row>td:is(.mdmd,.cmcl,.cmad){display:block}
   #mdTbl tr.row>td.mo,#mdTbl tr.row>td.cmx{justify-content:flex-end}
   #mdTbl td .ce{margin:0;width:100%;min-width:0;min-height:36px;font-size:16px;border:1px solid var(--line2);border-radius:8px;background:var(--surface)}
   #mdTbl td .ce.dt,#mdTbl td .ce.mn{width:140px;flex:none}
+  #mdTbl td .ce{height:44px}
+  #mdTbl td select.ce{padding:0 10px}
   #mdTbl tr.row>td.mddb>span{width:140px;padding:0 10px;font-size:16px;font-weight:600;border:1px solid transparent;box-sizing:border-box}
   #mdTbl td.cmx .lnx{width:auto;height:auto;padding:6px 0;font-size:0;color:var(--crit);background:transparent;border:0}
   #mdTbl td.cmx .lnx::after{content:"Удалить";font-size:14px;font-weight:600}
 }
+/* телефон: при выборе клиента поле поднимается к верху экрана, чтобы список был над клавиатурой */
+@media (max-width:760px){:is(#cmTbl,#mdTbl) .cmcl input{scroll-margin-top:40px}}
 /* телефон, карточки комиссий: «Удалить» слева, «Свернуть» справа в той же строке */
 @media (max-width:760px){
   :is(#cmTbl,#mdTbl) tr.row>td.cmx{grid-column:1;justify-content:flex-start}
@@ -1832,7 +1835,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards13"></script>
 <script src="history.js?v=h1"></script>
-<script src="clientpick.js?v=cl4"></script>
+<script src="clientpick.js?v=cl5"></script>
 <script src="commissions.js?v=m2"></script>
 <script src="mediators.js?v=mob1"></script>
 <script src="notices.js?v=nt6"></script>
