@@ -25,7 +25,7 @@
   var ST={open:'Новая',in_progress:'В работе',review:'На проверке',done:'Выполнена',cancelled:'Отменена'};
   var EV={created:'Задача поставлена',edited:'Изменена',started:'Взята в работу',submitted:'Сдана на проверку',accepted:'Принята',
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
-  var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые'],['log','Изменения']];
+  var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые'],['log','Изменения сотрудников']];
 
   var changes=[],rejected=[],approved=[],logSt='',grants=[],scopedRole={},adminRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
@@ -266,7 +266,8 @@
   // «Изменения»: принятые и отклонённые правки сотрудников за 30 дней, по дням, новые сверху.
   // Отклонённые можно подтвердить или вернуть на проверку (в данных снова будут значения сотрудника)
   function decided(){
-    return approved.concat(rejected).filter(function(g){return !who||g.user_id===who})
+    var w=isAdm(who)?'':who;
+    return approved.concat(rejected).filter(function(g){return !w||g.user_id===w})
       .sort(function(a,b){return new Date(b.updated_at)-new Date(a.updated_at)||b.id-a.id});
   }
   function logHtml(){
@@ -377,9 +378,13 @@
     if(who&&!a.some(function(s){return s.user_id===who}))return [];
     return NOTICES.list(a.map(function(s){return s.name||s.email}).join(', '));
   }
+  // Изменения бывают только у сотрудников: администратора в фильтре этой вкладки нет,
+  // а выбранный на другой вкладке администратор здесь считается как «все»
+  function isAdm(id){return staff.some(function(s){return s.user_id===id&&adminRole[s.role_id]})}
   function whoHtml(){
+    var l=flt==='log'?staff.filter(function(s){return !adminRole[s.role_id]}):staff;
     return '<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
-      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+      +l.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
   }
   function draw(){
     if(!box)return;
