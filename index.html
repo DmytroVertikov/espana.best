@@ -1475,6 +1475,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .scroll,.pane{min-width:0}
   select,textarea{font-size:16px}
 }
+/* свёрнутая карточка нотариальных переводов на телефоне: три суммы в ряд, подпись над суммой */
+@media (max-width:760px){
+  .ccard .ctot.nbt.cl{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ccard .ctot.nbt.cl>span{grid-column:auto;grid-row:auto;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px;padding:4px 6px;border:0}
+  .ccard .ctot.nbt.cl>span>span:first-child{flex:none}
+}
 </style>
 </head>
 <body data-mv="list">
