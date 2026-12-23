@@ -1784,6 +1784,43 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tkgrp>h3 .dn{font-size:13px;font-weight:600;color:var(--muted)}
 .tkgrp-staff>h3{border-bottom-color:var(--ink)}
 .tkgrp>.empty{margin:0;padding:8px 2px}
+/* ---------- «Список дел» на компьютере: общие колонки — клиент | дело | кнопки | срок ---------- */
+@media (min-width:761px){
+  #todoPane{--tk-cl:180px;--tk-act:270px;--tk-due:200px;--tk-btn:131px}
+  #todoPane .tklist .tk.nt,#todoPane .tklist .tk:not(.nt){display:grid;column-gap:16px;row-gap:6px;align-items:center;padding:8px 14px 8px 12px;min-height:52px;box-sizing:border-box}
+  /* срок по клиенту */
+  #todoPane .tklist .tk.nt{grid-template-columns:var(--tk-cl) minmax(0,1fr) var(--tk-act) var(--tk-due)}
+  #todoPane .tklist .nt .tkbody,#todoPane .tklist .nt .tkh{display:contents}
+  #todoPane .tklist .nt .tkh>.lnkb{grid-column:1;grid-row:1;justify-self:start;text-align:left}
+  #todoPane .tklist .nt .tkh>span{grid-column:2;grid-row:1;margin:0;font-size:14px}
+  #todoPane .tklist .nt .tkm{grid-column:3;grid-row:1;justify-self:end;margin:0}
+  #todoPane .tklist .nt .tkm .btn.small{width:230px;min-height:32px;justify-content:center;text-align:center}
+  #todoPane .tklist .nt>.tkdu{grid-column:4;grid-row:1}
+  /* задача */
+  #todoPane .tklist .tk:not(.nt){grid-template-columns:minmax(0,1fr) var(--tk-act) var(--tk-due)}
+  #todoPane .tklist .tk:not(.nt)>.tkmain{grid-column:1;grid-row:1;display:block;min-width:0}
+  #todoPane .tklist .tk:not(.nt) .tkmain>.tkrow.tkh{display:grid;grid-template-columns:var(--tk-cl) minmax(0,1fr);gap:4px 16px;align-items:center}
+  #todoPane .tklist .tk:not(.nt) .tkrow>:first-child{grid-column:1;grid-row:1/span 2}
+  #todoPane .tklist .tk:not(.nt) .tkrow>.tkt{grid-column:2;grid-row:1;margin:0;padding:0;font-size:14px}
+  #todoPane .tklist .tk:not(.nt) .tkrow>.tkmeta{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+  #todoPane .tklist .tkmeta>.tkpills{display:flex;gap:6px}
+  #todoPane .tklist .tkmeta>.tkwhom{font-size:12.5px;white-space:nowrap}
+  #todoPane .tklist .tkmeta>span:empty{display:none}
+  #todoPane .tklist .tkmain>:not(.tkrow){margin-left:calc(var(--tk-cl) + 16px)}
+  #todoPane .tklist .tk:not(.nt)>.tkact{grid-column:2;grid-row:1;justify-self:end}
+  #todoPane .tklist .tk:not(.nt).tkopen>.tkact{grid-column:1/-1;grid-row:2;justify-self:stretch}
+  #todoPane .tklist .tk:not(.nt) .tkbtn{justify-content:flex-end;gap:6px}
+  #todoPane .tklist .tk:not(.nt) .tkbtn .btn.small{width:var(--tk-btn);height:auto;min-height:32px;line-height:1.2;justify-content:center;text-align:center;padding-left:4px;padding-right:4px}
+  #todoPane .tklist .tk:not(.nt)>.tkdu{grid-column:3;grid-row:1}
+  #todoPane .tklist .tk>.tkdu{justify-self:end;margin:0;padding:0;min-width:0;text-align:right;font-size:13px;white-space:nowrap}
+  #todoPane .tkgrp>h3{font-size:16px}
+}
+.tkmeta{display:contents}
+@media (min-width:1300px){
+  #todoPane{--tk-cl:310px;--tk-act:462px;--tk-due:200px;--tk-btn:150px}
+}
+/* в группе сотрудника его имя уже в заголовке, «Кому» в строках не повторяется */
+#todoPane .tkgrp .tklist .tkwhom{display:none}
 </style>
 </head>
 <body data-mv="list">
@@ -1926,7 +1963,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=mob1"></script>
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=grp1"></script>
+<script src="tasks.js?v=grp3"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>

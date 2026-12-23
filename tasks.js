@@ -326,10 +326,10 @@
     var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
       // колонки строки: клиент, название, статусы, кому, история
       +'<div class="tkmain"><div class="tkrow tkh">'+(clientsHtml(t)||'<span></span>')+'<b class="tkt" title="'+esc(t.title)+'">'+esc(t.title)+'</b>'
-      +'<span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
+      +'<span class="tkmeta"><span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
       // у дел администратора «Кому» не пишется
       +(adm&&isAdm(t.assignee)?'<span></span>':'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а):<br>'+esc(t.creator_name||'администратор'))+'</span>')
-      +((t.events||[]).length?'<button type="button" class="tkhbtn" data-hb="'+t.id+'" aria-expanded="'+!!openHist[t.id]+'">История ('+t.events.length+')</button>':'<span></span>')+'</div>'
+      +((t.events||[]).length?'<button type="button" class="tkhbtn" data-hb="'+t.id+'" aria-expanded="'+!!openHist[t.id]+'">История ('+t.events.length+')</button>':'<span></span>')+'</span></div>'
       +(t.closed_at?'<div class="tkm"><span class="mut">закрыта '+fmt(t.closed_at)+'</span></div>':'');
     h+=grantHtml(t);
     if(t.admin_note&&act)h+='<p class="tknote"><b>Нужно сделать:</b> '+esc(t.admin_note)+'</p>';
@@ -387,7 +387,7 @@
     return '<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
       +l.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
   }
-  // «Сотрудник: все»: дела администратора отдельной группой наверху, задачи сотрудников ниже
+  // «Сотрудник: все»: дела администратора отдельной группой наверху, ниже своя таблица на каждого сотрудника
   function groupsHtml(list,extra){
     var names=staff.filter(function(s){return adminRole[s.role_id]}).map(function(s){return s.name||s.email}).join(', ');
     var mine=list.filter(function(t){return isAdm(t.assignee)}),rest=list.filter(function(t){return !isAdm(t.assignee)});
@@ -396,7 +396,14 @@
       return '<section class="tkgrp '+cls+'"><h3>'+title+' <span class="dn">'+n+'</span></h3>'
         +(n?'<div class="tklist">'+mergedHtml(l,x)+'</div>':'<p class="empty">Дел нет.</p>')+'</section>';
     }
-    return group('tkgrp-adm','Администратор'+(names?': '+esc(names):''),mine,extra)+group('tkgrp-staff','Сотрудники',rest,[]);
+    var h=group('tkgrp-adm','Администратор'+(names?': '+esc(names):''),mine,extra),by={},order=[];
+    rest.forEach(function(t){var k=t.assignee||'';if(!by[k]){by[k]=[];order.push(k)}by[k].push(t)});
+    function pos(k){for(var i=0;i<staff.length;i++)if(staff[i].user_id===k)return i;return staff.length}
+    order.sort(function(a,b){return pos(a)-pos(b)}).forEach(function(k){
+      var s=staff[pos(k)],nm=s?s.name||s.email:by[k][0].assignee_name;
+      h+=group('tkgrp-staff',nm?'Сотрудник: '+esc(nm):'Без исполнителя',by[k],[]);
+    });
+    return h;
   }
   function draw(){
     if(!box)return;
