@@ -1684,6 +1684,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #mdTbl td.cmx .lnx{width:auto;height:auto;padding:6px 0;font-size:0;color:var(--crit);background:transparent;border:0}
   #mdTbl td.cmx .lnx::after{content:"Удалить";font-size:14px;font-weight:600}
 }
+/* телефон, карточки комиссий: «Удалить» слева, «Свернуть» справа в той же строке */
+@media (max-width:760px){
+  :is(#cmTbl,#mdTbl) tr.row>td.cmx{grid-column:1;justify-content:flex-start}
+  :is(#cmTbl,#mdTbl) tr.row>td.mo{grid-column:2}
+}
 /* телефон, обе вкладки комиссий: кнопка «… — в Справочнике» на следующей строке */
 @media (max-width:760px){
   :is(#comPane,#medPane) .apbar::after{content:"";flex-basis:100%;margin-top:-8px}
