@@ -274,7 +274,7 @@
     var h='<div class="tklogh"><div class="dseg">'+[['','Все'],['approved','Принятые'],['rejected','Отклонённые']].map(function(o){
       var n=all.filter(function(g){return !o[0]||g.status===o[0]}).length;
       return '<button type="button" class="dsb" data-lg="'+o[0]+'" aria-selected="'+(logSt===o[0])+'">'+o[1]+'<span class="dn">'+n+'</span></button>';
-    }).join('')+'</div><span class="mut">за последние 30 дней</span>';
+    }).join('')+'</div>'+whoHtml()+'<span class="mut">за последние 30 дней</span>';
     if(rej.length>1)h+='<span class="tkbtn"><button class="btn small" type="button" data-rv="re-ok" data-ids="'+ids(rej).join(',')+'">Подтвердить все отклонённые</button>'
       +'<button class="btn small ghost" type="button" data-rv="re-pend" data-ids="'+ids(rej).join(',')+'">Вернуть все на проверку</button></span>';
     h+='</div>';
@@ -377,6 +377,10 @@
     if(who&&!a.some(function(s){return s.user_id===who}))return [];
     return NOTICES.list(a.map(function(s){return s.name||s.email}).join(', '));
   }
+  function whoHtml(){
+    return '<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
+      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+  }
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
@@ -387,8 +391,8 @@
       var n=f[0]==='log'?decided().length:base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:f[0]==='over'?late.length:0);
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
-    if(adm)h+='<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
-      +staff.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
+    // на «Изменениях» выбор сотрудника стоит в строке фильтров этой вкладки
+    if(adm&&flt!=='log')h+=whoHtml();
     if(adm)h+='<button type="button" class="dsb tkacc" data-seg="grants">Доступ сотрудников к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span></button>';
     if(adm)h+='<button class="btn tknew" type="button" id="tkNew" aria-expanded="'+formOpen+'">+ Новая задача</button>';
     h+='</div>';
