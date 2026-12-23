@@ -1548,6 +1548,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl tr.row>td[data-col]::before{margin-bottom:4px}
   #apTbl td .ce:not([type=checkbox]){margin-left:0;margin-right:0}
 }
+/* телефон: услуга — просто название; нажатие по нему открывает список */
+@media (max-width:760px){
+  #apTbl td[data-col=svc]::before{display:none}
+  #apTbl .svcw:not(.manual) textarea.ce{border-color:transparent;background:transparent;box-shadow:none;min-height:0;padding:4px 24px 4px 0}
+  #apTbl .svcw:not(.manual)::after{right:4px;font-size:14px}
+  #apTbl .svcw:not(.manual):has(textarea:empty)::before{content:"Выбрать услугу";position:absolute;left:0;top:6px;color:var(--accent);pointer-events:none}
+}
 </style>
 </head>
 <body data-mv="list">
