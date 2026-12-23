@@ -154,6 +154,7 @@
   function resCell(r){var v=commission(r);return v==null?'':'<b>'+money(v)+'</b>'}
   function stCell(r){var s=ST[status(r)];return '<span class="bdg '+s[1]+'">'+s[0]+'</span>'}
   var HEAD=['Дата','Компания','№ комп.','Услуга','Комиссия','Клиент','Адрес объекта','Сумма договора, €','Наша комиссия, €','Номер нашей фактуры','Счёт выставлен','Комиссия получена','Статус',''];
+  var openCards={}; // телефон: какие карточки развёрнуты
   function tr(r){
     var cells=[
       ['dt',dinp(r,'deal_date','Дата')],
@@ -171,7 +172,9 @@
       ['cmst',stCell(r)],
       ['cmx','<button type="button" class="lnx" data-del="'+key(r)+'" title="Удалить строку" aria-label="Удалить строку">×</button>']
     ];
-    return '<tr class="row" data-k="'+key(r)+'">'+cells.map(function(c){return '<td class="'+c[0]+'">'+c[1]+'</td>'}).join('')+'</tr>';
+    var open=r.id==null||openCards[key(r)];
+    return '<tr class="row'+(open?' open':'')+'" data-k="'+key(r)+'">'+cells.map(function(c,i){return '<td class="'+c[0]+'" data-l="'+HEAD[i]+'">'+c[1]+'</td>'}).join('')
+      +'<td class="mo"><button type="button" class="lnadd" data-card="'+key(r)+'">'+(open?'Свернуть':'Все поля')+'</button></td></tr>';
   }
   // фильтры стоят прямо в шапке таблицы, под названием колонки
   function fSel(f,all,opts){
@@ -292,6 +295,12 @@
     p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
     p.addEventListener('click',function(e){
       var b=e.target.closest('button');if(!b)return;
+      if(b.hasAttribute('data-card')){
+        var k=b.getAttribute('data-card'),card=b.closest('tr');
+        openCards[k]=card.classList.toggle('open');
+        b.textContent=openCards[k]?'Свернуть':'Все поля';
+        return;
+      }
       if(b.hasAttribute('data-unit')){
         var r=row(b.getAttribute('data-unit'));
         r.rate_type=r.rate_type==='fix'?'pct':'fix';r.rate=null;
