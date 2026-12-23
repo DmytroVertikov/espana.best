@@ -1482,6 +1482,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .ccard .ctot.nbt.cl>span>span:first-child{flex:none}
 }
 @media (max-width:760px){.ccard .chead>.resck br{display:none}.ccard .chead>.resck span{white-space:nowrap}}
+/* развёрнутый перевод на телефоне: подпись над суммой или полем, чтобы они не наезжали друг на друга */
+@media (max-width:760px){
+  .ccard .nbl .nbt>span{flex-direction:column;justify-content:space-between;align-items:flex-start;gap:4px;border-top:0}
+  .ccard .nbl .nbt>span:nth-child(n+3){border-top:1px solid var(--line2)}
+  .ccard .nbl .nbt>span>span:first-child{flex:none}
+  .ccard .nbl .nbt .nbi{width:100%;max-width:140px;height:36px}
+  .ccard .nbl .nbt>span>b{padding-left:0;padding-right:0}
+  .ccard .nbl .nbt>.t-get>b{padding-left:6px;padding-right:6px}
+}
 </style>
 </head>
 <body data-mv="list">
