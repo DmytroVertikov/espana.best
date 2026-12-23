@@ -1533,6 +1533,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl td .ce:not([type=checkbox]){width:100%;font-size:16px;border:1px solid var(--line2);border-radius:8px;min-height:36px;background:var(--surface)}
   #apTbl td .resck{justify-content:flex-start}
 }
+/* телефон: нажатие на поле «Услуга» открывает системный список */
+@media (max-width:760px){
+  #apTbl .svcw select.svcpick{width:100%;height:100%;font-size:16px;z-index:1}
+  #apTbl .svcw.manual select.svcpick{width:48px}
+  #apTbl .svcw textarea.ce{padding-right:40px}
+  #apTbl .svcw::after{right:14px;top:50%;transform:translateY(-50%);font-size:20px}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1664,7 +1671,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=tp3"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=addr2"></script>
-<script src="apps.js?v=m1"></script>
+<script src="apps.js?v=m2"></script>
 <script src="dict.js?v=tp3"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards13"></script>
