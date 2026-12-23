@@ -1634,6 +1634,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:760px){.top.open .who{flex:1 0 100%}}
 @media (max-width:760px){.top .stat,.top.open .stat{display:none}}
+/* телефон: «+ Новая подача» и поиск в одной строке */
+@media (max-width:760px){
+  #appsPane .apbar{display:flex;flex-wrap:wrap;gap:8px}
+  #appsPane #apNew{flex:none;width:auto;padding-left:10px;padding-right:10px;font-size:14px}
+  #appsPane #apQ{flex:1 1 0;width:0;min-width:0}
+}
 </style>
 </head>
 <body data-mv="list">
