@@ -1562,6 +1562,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl tr.row>td .ce.dt:not([type=checkbox]){width:140px;flex:none;padding:0 10px}
   #apTbl td.rl .ln .ce.dt:not([type=checkbox]){width:140px;flex:none}
 }
+/* телефон: дозапросы и ответы в два столбика */
+@media (max-width:760px){
+  #apTbl tr.row{grid-template-columns:48px calc(50% - 63px) minmax(0,1fr)}
+  #apTbl tr.row>td.c-nm{grid-column:2/-1}
+  #apTbl tr.row>td[data-col=rq]{grid-column:1/3;align-self:start}
+  #apTbl tr.row>td[data-col=ra]{grid-column:3;align-self:start}
+  #apTbl td.rl .ln{gap:4px}
+  #apTbl td.rl .ln .ce.dt:not([type=checkbox]){flex:1 1 0;width:0;max-width:140px;padding:0 8px}
+}
 </style>
 </head>
 <body data-mv="list">
