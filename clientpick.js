@@ -3,7 +3,7 @@
   /* Список выбора клиента для вкладок комиссий.
      Стандартный <datalist> фильтрует по уже вписанному имени, поэтому в заполненной строке показывал только его.
      Здесь при открытии виден весь список, фильтр включается, только когда начинают печатать. */
-  var box=null,input=null,list=[],shown=[],idx=-1,timer=null;
+  var box=null,input=null,list=[],shown=[],idx=-1,sheet=null;
   var vv=window.visualViewport;
   function phone(){return !!(window.matchMedia&&matchMedia('(max-width:760px)').matches)}
 
@@ -25,24 +25,16 @@
   }
   // Что показать в поле
   function label(r){return ((r.case_no==null?'':r.case_no+'.'+(r.member_no||0))+' '+(r.client_name||'')).trim()}
-  function close(){clearTimeout(timer);if(box){box.remove();box=null}input=null}
+  function close(){if(box){box.remove();box=null}if(sheet){sheet.remove();sheet=null}input=null}
   function place(){
-    // видимая часть экрана: на телефоне клавиатура закрывает низ, window.innerHeight этого не учитывает
-    var top=vv?vv.offsetTop:0,bottom=vv?vv.offsetTop+vv.height:window.innerHeight;
-    var r=input.getBoundingClientRect(),w=Math.max(r.width,280),below=bottom-r.bottom-8,above=r.top-top-8;
-    var up=below<(phone()?130:220)&&above>below;
+    var r=input.getBoundingClientRect(),w=Math.max(r.width,280),below=window.innerHeight-r.bottom-8;
+    var up=below<220&&r.top>below;
     box.style.width=w+'px';
     box.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';
-    box.style.maxHeight=Math.max(80,Math.min(300,up?above:below))+'px';
+    box.style.maxHeight=Math.min(300,up?r.top-8:below)+'px';
     box.style.top=up?'auto':(r.bottom+2)+'px';
     box.style.bottom=up?(window.innerHeight-r.top+2)+'px':'auto';
   }
-  // телефон: поднять поле к верху, когда клавиатура уже открылась
-  function reveal(){
-    if(!box||!phone())return;
-    input.scrollIntoView({block:'start'});place();
-  }
-  function moved(){if(!box)return;if(phone())place();else close()}
   function mark(){
     Array.prototype.forEach.call(box.children,function(el,i){el.classList.toggle('on',i===idx)});
     if(box.children[idx])box.children[idx].scrollIntoView({block:'nearest'});
@@ -58,11 +50,50 @@
       d.appendChild(n);d.appendChild(document.createTextNode(' '+name(c)));
       box.appendChild(d);
     });
-    if(!shown.length){var e=document.createElement('div');e.className='cbnone';e.textContent='Никого не найдено';box.appendChild(e)}
+    if(!shown.length&&!sheet){var e=document.createElement('div');e.className='cbnone';e.textContent='Никого не найдено';box.appendChild(e)}
     // подсвечиваем уже выбранного клиента
     var cur=input.value.split(' ')[0];idx=q?(shown.length?0:-1):-1;
     if(!q)shown.forEach(function(c,i){if(no(c)===cur)idx=i});
+    // в окне на телефоне само поле не редактируется: свободный текст и очистка — отдельными строками
+    if(sheet){
+      var raw=sheet.querySelector('input').value.trim();
+      if(raw&&!shown.length)extra('Записать «'+raw+'»',raw);
+      else if(!raw&&input.value)extra('Очистить поле','');
+    }
     mark();
+  }
+  function extra(text,value){
+    var d=document.createElement('div');d.className='cbopt cbextra';d.textContent=text;d.setAttribute('data-v',value);box.appendChild(d);
+  }
+  // Телефон: выбор клиента в отдельном окне поверх страницы. Страница не сдвигается, клавиатура не закрывает список
+  function fit(){
+    if(!sheet||!vv)return;
+    sheet.style.top=vv.offsetTop+'px';sheet.style.height=vv.height+'px';
+  }
+  function openSheet(el,clients){
+    close();input=el;list=clients;
+    var row=el.closest('tr'),who=row&&row.querySelector('.cmco .selt, .mdmd select');
+    who=who?(who.options?who.options[who.selectedIndex].text:who.textContent).trim():'';
+    sheet=document.createElement('div');sheet.className='cbsheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Выбор клиента');
+    sheet.innerHTML='<div class="cbsh"><div class="cbst"><b>Выбор клиента</b><button type="button" class="btn small ghost">Закрыть</button></div>'
+      +'<div class="cbsw"></div><input class="inl" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Номер или имя"></div><div class="cbin" role="listbox"></div>';
+    sheet.querySelector('.cbsw').textContent=[who,el.value?'сейчас: '+el.value:'клиент не выбран'].filter(Boolean).join(' · ');
+    box=sheet.querySelector('.cbin');
+    var q=sheet.querySelector('input');
+    sheet.querySelector('button').addEventListener('click',close);
+    q.addEventListener('input',function(){draw(q.value)});
+    q.addEventListener('keydown',function(e){
+      if(e.key!=='Enter')return;
+      e.preventDefault();
+      var o=box.children[idx>=0?idx:0];
+      if(q.value.trim()&&o)o.click();else q.blur();
+    });
+    box.addEventListener('click',function(e){
+      var o=e.target.closest('.cbopt');if(!o)return;
+      if(o.hasAttribute('data-v'))put(o.getAttribute('data-v'));else choose(shown[+o.getAttribute('data-i')]);
+    });
+    document.body.appendChild(sheet);
+    fit();draw('');q.focus();
   }
   function open(el,clients){
     if(input===el&&box)return;
@@ -72,12 +103,12 @@
     box.addEventListener('click',function(e){var o=e.target.closest('.cbopt');if(o)choose(shown[+o.getAttribute('data-i')])});
     document.body.appendChild(box);
     place();draw('');el.select();
-    if(phone())timer=setTimeout(reveal,350);
   }
   // номер стоит в начале значения, поэтому у тёзок подставляется именно выбранный человек
-  function choose(c){
+  function choose(c){put(full(c))}
+  function put(value){
     var el=input;
-    el.value=full(c);
+    el.value=value;
     close();
     el.dispatchEvent(new Event('change',{bubbles:true}));
     el.blur();
@@ -87,9 +118,13 @@
     parse:parse,label:label,
     attach:function(root,getClients){
       function is(el){return el.matches&&el.matches('input[data-f="client_name"]')}
-      root.addEventListener('focusin',function(e){if(is(e.target))open(e.target,getClients())});
-      root.addEventListener('click',function(e){if(is(e.target))open(e.target,getClients())});
-      root.addEventListener('focusout',function(e){if(e.target===input)close()});
+      // на телефоне поле только для чтения: касание не поднимает клавиатуру и не прокручивает страницу
+      function arm(e){if(is(e.target))e.target.readOnly=phone()}
+      root.addEventListener('pointerdown',arm,true);
+      root.addEventListener('touchstart',arm,{capture:true,passive:true});
+      root.addEventListener('focusin',function(e){if(is(e.target)&&!phone())open(e.target,getClients())});
+      root.addEventListener('click',function(e){if(is(e.target))(phone()?openSheet:open)(e.target,getClients())});
+      root.addEventListener('focusout',function(e){if(e.target===input&&!sheet)close()});
       root.addEventListener('input',function(e){
         if(!is(e.target))return;
         if(!box)open(e.target,getClients());
@@ -105,11 +140,7 @@
       },true);
     }
   };
-  // на компьютере прокрутка и смена размера закрывают список, на телефоне он переезжает вслед за полем
-  window.addEventListener('scroll',function(e){if(e.target!==box)moved()},true);
-  window.addEventListener('resize',moved);
-  if(vv){
-    vv.addEventListener('resize',function(){if(box&&phone()){clearTimeout(timer);timer=setTimeout(reveal,60)}});
-    vv.addEventListener('scroll',function(){if(box&&phone())place()});
-  }
+  window.addEventListener('scroll',function(e){if(box&&!sheet&&e.target!==box)close()},true);
+  window.addEventListener('resize',function(){if(sheet)fit();else close()});
+  if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
 })();
