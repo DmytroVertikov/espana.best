@@ -1540,7 +1540,14 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl .svcw textarea.ce{padding-right:40px}
   #apTbl .svcw::after{right:14px;top:50%;transform:translateY(-50%);font-size:20px}
 }
-@media (max-width:760px){#apTbl .svcw textarea.ce{text-align:center;line-height:20px;padding:8px 40px}}
+@media (max-width:760px){#apTbl .svcw textarea.ce{text-align:left;line-height:20px;padding:8px 40px 8px 10px}}
+/* телефон: строки дозапросов растут по высоте поля и не наезжают на подписи */
+@media (max-width:760px){
+  #apTbl td.rl .ln{height:auto;min-height:40px;gap:6px;padding:2px 0}
+  #apTbl td.rl .ln .ce.dt{height:36px;flex:1;width:auto;margin:0;padding:0 10px}
+  #apTbl tr.row>td[data-col]::before{margin-bottom:4px}
+  #apTbl td .ce:not([type=checkbox]){margin-left:0;margin-right:0}
+}
 </style>
 </head>
 <body data-mv="list">
