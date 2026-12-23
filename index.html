@@ -1827,6 +1827,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #todoPane .tklist .tkh .cno{flex:none;min-width:0}
   #todoPane .tklist .tkh .cnm{min-width:0;overflow-wrap:anywhere}
 }
+/* «Список дел»: длинный список членов семьи переносится на новые строки, а не обрезается */
+.tklist .tk:not(.nt) .tkmain>.tkrow>.tkcls{min-width:0;overflow:visible;white-space:normal;text-overflow:clip}
+.tklist .tkrow>.tkcls .lnkb{max-width:100%;white-space:normal}
+.tklist .tkrow>.tkcls .cno{flex:none}
+.tklist .tkrow>.tkcls .cnm{min-width:0;white-space:normal;overflow-wrap:anywhere}
 </style>
 </head>
 <body data-mv="list">
