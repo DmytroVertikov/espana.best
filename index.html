@@ -1833,7 +1833,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tkrow>.tkcls .cno{flex:none}
 .tklist .tkrow>.tkcls .cnm{min-width:0;white-space:normal;overflow-wrap:anywhere}
 /* «Список дел»: закрытые задачи на одном фоне, как «Изменения сотрудников» */
-.tklist .tk.tk-done,.tklist .tk.tk-cancelled,.tklist .tk.tk-done:hover,.tklist .tk.tk-cancelled:hover{background:var(--surface)!important}
+@media not all and (prefers-color-scheme: dark){.tklist .tk.tk-done,.tklist .tk.tk-cancelled,.tklist .tk.tk-done:hover,.tklist .tk.tk-cancelled:hover{background:rgb(220,195,163)!important;opacity:1}}
 </style>
 </head>
 <body data-mv="list">
