@@ -327,7 +327,8 @@
       // колонки строки: клиент, название, статусы, кому, история
       +'<div class="tkmain"><div class="tkrow tkh">'+(clientsHtml(t)||'<span></span>')+'<b class="tkt" title="'+esc(t.title)+'">'+esc(t.title)+'</b>'
       +'<span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
-      +'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а):<br>'+esc(t.creator_name||'администратор'))+'</span>'
+      // у дел администратора «Кому» не пишется
+      +(adm&&isAdm(t.assignee)?'<span></span>':'<span class="tkwhom">'+(adm?'Кому: <b>'+esc(t.assignee_name||'—')+'</b>':'Поставил(а):<br>'+esc(t.creator_name||'администратор'))+'</span>')
       +((t.events||[]).length?'<button type="button" class="tkhbtn" data-hb="'+t.id+'" aria-expanded="'+!!openHist[t.id]+'">История ('+t.events.length+')</button>':'<span></span>')+'</div>'
       +(t.closed_at?'<div class="tkm"><span class="mut">закрыта '+fmt(t.closed_at)+'</span></div>':'');
     h+=grantHtml(t);
@@ -376,7 +377,7 @@
     if(!admin()||!window.NOTICES)return [];
     var a=staff.filter(function(s){return adminRole[s.role_id]});
     if(who&&!a.some(function(s){return s.user_id===who}))return [];
-    return NOTICES.list(a.map(function(s){return s.name||s.email}).join(', '));
+    return NOTICES.list();
   }
   // Изменения бывают только у сотрудников: администратора в фильтре этой вкладки нет,
   // а выбранный на другой вкладке администратор здесь считается как «все»

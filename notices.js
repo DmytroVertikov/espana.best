@@ -81,14 +81,14 @@
     return '<button class="btn small ghost" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'">Открыть карточку →</button>';
   }
   // big — крупный срок справа (рисует tasks.js)
-  function rowHtml(x,big,urgent,whom){
+  function rowHtml(x,big,urgent){
     return '<article class="tk nt'+(urgent?' tk-urgent':'')+'"><div class="tkbody"><div class="tkh">'
       +'<button class="lnkb" type="button" data-nopen="'+x.case_no+'" data-nm="'+x.member_no+'" title="Открыть карточку клиента">'+'<span class="cno">'+esc(x.no)+'</span><span class="cnm">'+esc(x.name)+'</span></button>'
-      +'<span>'+esc(x.what)+'</span>'+(whom?'<span class="tkwhom">Кому: <b>'+esc(whom)+'</b></span>':'')+'</div>'
+      +'<span>'+esc(x.what)+'</span>'+'</div>'
       +'<div class="tkm">'+linkHtml(x)+'</div></div>'+big+'</article>';
   }
   // Строки для общего списка дел: due — конец дня срока, чтобы сортировать вместе с задачами
-  function list(whom){return items.map(function(x){return {due:new Date(x.until+'T23:59').getTime(),until:x.until,html:function(big,u){return rowHtml(x,big,u,whom)}}})}
+  function list(){return items.map(function(x){return {due:new Date(x.until+'T23:59').getTime(),until:x.until,html:function(big,u){return rowHtml(x,big,u)}}})}
   function error(){return failed?'<p class="empty">Не удалось загрузить сроки по клиентам: '+esc(failed)+'</p>':''}
   function reset(){items=[];failed=''}
 
