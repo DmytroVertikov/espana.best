@@ -175,7 +175,7 @@
   }
   function ivaTxt(a){var v=itVatSum(a);return v?'+'+money(v):''}
   function flagCell(c,f,label){
-    return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'><span>'+label.replace(' ','<br>')+'</span></label>';
+    return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'><span>'+label.replace(' ',' <br>')+'</span></label>';
   }
   /* ---------- «Услуги»: блок на каждого клиента ---------- */
   function today(){var d=new Date();return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear()}
