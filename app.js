@@ -900,35 +900,84 @@
         var a=agreed();
         if(a){best.last_name=a.last_name;best.first_name=a.first_name;best.namesSure=true}
       });
-      // У карты TIE над МЧЗ напечатан адрес: читаем его отдельно, моделью испанского языка.
+      // У карты TIE над МЧЗ напечатан адрес: читаем его отдельно, моделью испанского языка. Если нижние строки
+      // «<<<» не видны или адрес от них не нашёлся, ищем по всему снимку подпись «DOMICILIO / ADDRESS».
       chain=chain.then(function(){
-        if(!best||best.kind!=='tie'||!best.box||!window.TieAddr)return;
+        if(!window.TieAddr||!Tess||(best&&best.kind!=='tie'))return;
         status('Читаю адрес…');
-        var box=best.box;
         return Tess.createWorker('spa',1).then(function(sw){
-          // несколько проходов с разной отсечкой фона, берётся самый полный разбор
-          var passes=sw.setParameters({tessedit_pageseg_mode:'6'}),max=0;
-          [0,150,170].forEach(function(th){
-            passes=passes.then(function(){
-              if(max>=6)return;
-              return sw.recognize(TieAddr.crop(bmp,box,th)).then(function(r){
-                var text=r&&r.data&&r.data.text,ad=TieAddr.parse(text,PROV),sc=TieAddr.score(ad);
-                if(!best.addrText||sc>max)best.addrText=text;
-                if(sc>max){max=sc;best.addr=ad}
+          var found={addr:null,text:'',sc:0};
+          // несколько проходов с разной отсечкой фона, берётся самый полный разбор; cut(порог, только провинция)
+          function passes(cut,levels,lineLevels){
+            var chain=sw.setParameters({tessedit_pageseg_mode:'6'});
+            levels.forEach(function(th){
+              chain=chain.then(function(){
+                if(found.sc>=7)return;
+                return sw.recognize(cut(th)).then(function(r){
+                  var text=r&&r.data&&r.data.text,ad=TieAddr.parse(text,PROV),sc=TieAddr.score(ad);
+                  if(!found.text||sc>found.sc)found.text=text;
+                  if(sc>found.sc){found.sc=sc;found.addr=ad}
+                });
               });
             });
-          });
-          // провинция не прочиталась вместе с блоком: читаем её строку отдельно
-          passes=passes.then(function(){return sw.setParameters({tessedit_pageseg_mode:'7'})});
-          [150,130].forEach(function(th){
-            passes=passes.then(function(){
-              if(!best.addr||best.addr.addr_province)return;
-              return sw.recognize(TieAddr.crop(bmp,box,th,true)).then(function(r){
-                best.addr.addr_province=TieAddr.parseProvince(r&&r.data&&r.data.text,PROV);
+            // провинция не прочиталась вместе с блоком: читаем её строку отдельно
+            chain=chain.then(function(){return sw.setParameters({tessedit_pageseg_mode:'7'})});
+            lineLevels.forEach(function(th){
+              chain=chain.then(function(){
+                if(!found.addr||found.addr.addr_province)return;
+                return sw.recognize(cut(th,true)).then(function(r){
+                  found.addr.addr_province=TieAddr.parseProvince(r&&r.data&&r.data.text,PROV);
+                });
               });
             });
-          });
-          return passes.then(function(){return sw.terminate()},function(e){sw.terminate();throw e});
+            return chain;
+          }
+          // Подпись ищется на всём снимке; если карта лежит «на боку» или вверх ногами, снимок поворачивается.
+          function byLabel(){
+            var tries=Promise.resolve(),done=false;
+            // [поворот, ширина увеличенного снимка]: мелкая подпись находится не при всяком размере
+            [[0,2200],[0,1600],[0,2600],[1,2200],[-1,2200],[2,2200]].forEach(function(step){
+              var turn=step[0];
+              tries=tries.then(function(){
+                if(done)return;
+                var side=turn===1||turn===-1,pic=document.createElement('canvas');
+                pic.width=side?bmp.height:bmp.width;pic.height=side?bmp.width:bmp.height;
+                var px=pic.getContext('2d');
+                px.translate(pic.width/2,pic.height/2);px.rotate(turn*Math.PI/2);px.drawImage(bmp,-bmp.width/2,-bmp.height/2);
+                var scale=Math.min(3,Math.max(1,step[1]/pic.width));
+                while(pic.width*pic.height*scale*scale>12000000)scale*=0.8;
+                var whole={x:0,y:0,w:pic.width*scale,h:pic.height*scale,scale:scale,angle:0},lab=null,look=Promise.resolve();
+                // разреженный текст и обычная разметка страницы находят подпись на разных снимках
+                [['11',0],['3',0],['11','flat'],['11',0.7]].forEach(function(v){
+                  look=look.then(function(){
+                    if(lab)return;
+                    return sw.setParameters({tessedit_pageseg_mode:v[0]})
+                      .then(function(){return sw.recognize(TieAddr.region(pic,whole,v[1],Math.round(whole.w)))})
+                      .then(function(r){
+                        lab=TieAddr.findLabel(r&&r.data&&r.data.words);
+                        if(lab){lab.cx-=30;lab.cy-=30} // белое поле вокруг вырезки
+                      });
+                  });
+                });
+                return look.then(function(){
+                  if(!lab)return;
+                  done=true;
+                  return passes(function(th,line){return TieAddr.cropLabel(pic,lab,scale,th,line)},
+                    ['flat',0.75,0.65,0,150,170],['flat',0.75,0.65,150,0]);
+                });
+              });
+            });
+            return tries;
+          }
+          var run=best&&best.box?passes(function(th,line){return TieAddr.crop(bmp,best.box,th,line)},[0,150,170],[150,130]):Promise.resolve();
+          run=run.then(function(){
+            if(found.sc<7){status('Ищу адрес на карте…');return byLabel()}
+          }).then(function(){
+            if(!found.addr)return;
+            if(!best)best={kind:'tie',addrOnly:true,ok:{},first_name:'',last_name:''};
+            best.addr=found.addr;
+          }).then(function(){if(best)best.addrText=found.text});
+          return run.then(function(){return sw.terminate()},function(e){sw.terminate();throw e});
         }).catch(function(e){if(window.console)console.warn('TieAddr:',e)}); // без адреса остальные поля всё равно заполняются
       });
       return chain.then(function(){try{bmp.close()}catch(_){}},function(e){try{bmp.close()}catch(_){}throw e});
@@ -938,13 +987,13 @@
       try{if(worker)worker.terminate()}catch(_){}
       throw e;
     }).then(function(){
-      if(!best){toast('Не нашёл машиночитаемые строки (с «<<<»). Сфотографируйте разворот паспорта или обратную сторону карты TIE целиком, ровно и без бликов.');return}
-      best.passes=all.map(function(q){return q.l1}).join(' / ');
+      if(!best){toast('Не нашёл ни строк «<<<», ни адреса. Сфотографируйте разворот паспорта или обратную сторону карты TIE целиком, ровно и без бликов.');return}
+      if(!best.addrOnly)best.passes=all.map(function(q){return q.l1}).join(' / ');
       if(m<0){
         dropPending();
         pending={file:file,view:view,p:best,url:URL.createObjectURL(view)};
         showNew();
-        toast('Распознано. Проверьте имя и фамилию и нажмите «Создать».');
+        toast(best.addrOnly?'Прочитан только адрес. Введите имя и фамилию и нажмите «Создать».':'Распознано. Проверьте имя и фамилию и нажмите «Создать».');
         return;
       }
       applyScan(m,best);
@@ -967,6 +1016,7 @@
     return true;
   }
   function dbgText(p){
+    if(p.addrOnly)return 'Строки «<<<» не прочитаны, адрес найден по подписи на карте.'+(p.addrText?'\nАдрес на карте:\n'+p.addrText.trim():'');
     return (p.loc?'Поиск МЧЗ: угол '+p.loc.angle+'°, групп '+p.loc.groups+', строк '+p.loc.lines.join('+')+', модель '+(p.model||'')+'\n':'')+'МЧЗ, строка с именами: '+(p.l1||'')+(p.passes?'\nВсе проходы: '+p.passes:'')+'\nМЧЗ, строка с датами: '+(p.l2||'')+'\nСлова с видимой части: '+(p.vis||'(нет)')+(p.addrText?'\nАдрес на карте:\n'+p.addrText.trim():'');
   }
   function applyScan(m,p){
@@ -1006,7 +1056,7 @@
       got.push('адрес');bad.push(ad.split?'адрес':'адрес (не разделён на номер, этаж и дверь)');
     }
     updateBar();
-    var msg=(p.kind==='tie'?'Карта TIE распознана: ':'Распознано: ')+got.join(', ')+'.';
+    var msg=(p.addrOnly?'Строки «<<<» не видны, с карты TIE прочитан только ':p.kind==='tie'?'Карта TIE распознана: ':'Распознано: ')+got.join(', ')+'.';
     if(bad.length)msg+=' Сверьте с документом: '+bad.join(', ')+' (жёлтые поля).';
     else msg+=' Сверьте с документом и нажмите «Сохранить».';
     toast(msg);
@@ -1093,7 +1143,8 @@
     if(pending){
       $('nFirst').value=pending.p.first_name||'';$('nLast').value=pending.p.last_name||'';
       var h=$('nHint');
-      if(pending.p.namesSure){h.textContent='Сверьте имя и фамилию со сканом. Остальные данные подставятся после создания.'}
+      if(pending.p.addrOnly){h.textContent='Прочитан только адрес: введите имя и фамилию. Адрес подставится после создания.'}
+      else if(pending.p.namesSure){h.textContent='Сверьте имя и фамилию со сканом. Остальные данные подставятся после создания.'}
       else{h.textContent='Имя или фамилия могли распознаться неточно: сверьте со сканом. Остальные данные подставятся после создания.';h.className='hint bad';
         $('nFirst').classList.add('chk');$('nLast').classList.add('chk')}
     }
