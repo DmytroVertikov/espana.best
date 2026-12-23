@@ -25,9 +25,9 @@
   var ST={open:'Новая',in_progress:'В работе',review:'На проверке',done:'Выполнена',cancelled:'Отменена'};
   var EV={created:'Задача поставлена',edited:'Изменена',started:'Взята в работу',submitted:'Сдана на проверку',accepted:'Принята',
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
-  var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
+  var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые'],['log','Изменения']];
 
-  var changes=[],rejected=[],grants=[],scopedRole={},adminRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
+  var changes=[],rejected=[],approved=[],logSt='',grants=[],scopedRole={},adminRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -53,6 +53,7 @@
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);
+    var pa=admin()&&window.REVIEW&&REVIEW.approved?REVIEW.approved().catch(function(e){err(e);return []}):Promise.resolve([]);
     return Promise.all([Promise.all(ps),pg,pr]).then(function(all){
       var rs=all[0];grants=all[1]||[];changes=all[2]||[];
       tasks=rs[0]||[];
@@ -64,7 +65,7 @@
         people=rs[3]||[];uid=rs[4];
       }else uid=rs[1];
       if(early)early();
-      return Promise.all([pj,pn]).then(function(x){rejected=x[0]||[]});
+      return Promise.all([pj,pn,pa]).then(function(x){rejected=x[0]||[];approved=x[2]||[]});
     });
   }
   function reload(){return load().then(function(){draw();refresh()})}
@@ -262,14 +263,30 @@
     return '<div class="tkchg tkloose"><b>Изменения вне задач: '+l.length+'</b>'
       +l.map(function(g){return '<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
   }
-  // Отклонённые изменения (30 дней): можно подтвердить или вернуть на проверку (в данных снова будут значения сотрудника)
-  function rejectedHtml(){
-    var l=rejected.filter(function(g){return !who||g.user_id===who});
-    if(!l.length)return '';
-    return '<div class="tkchg tkrej"><div class="tkrejh"><b>Отклонённые изменения за 30 дней: '+l.length+'</b>'
-      +'<span class="tkbtn"><button class="btn small" type="button" data-rv="re-ok" data-ids="'+ids(l).join(',')+'">Подтвердить все</button>'
-      +'<button class="btn small ghost" type="button" data-rv="re-pend" data-ids="'+ids(l).join(',')+'">Вернуть все на проверку</button></span></div>'
-      +l.map(function(g){return '<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))+'</div>'+REVIEW.itemHtml(g)}).join('')+'</div>';
+  // «Изменения»: принятые и отклонённые правки сотрудников за 30 дней, по дням, новые сверху.
+  // Отклонённые можно подтвердить или вернуть на проверку (в данных снова будут значения сотрудника)
+  function decided(){
+    return approved.concat(rejected).filter(function(g){return !who||g.user_id===who})
+      .sort(function(a,b){return new Date(b.updated_at)-new Date(a.updated_at)||b.id-a.id});
+  }
+  function logHtml(){
+    var all=decided(),l=all.filter(function(g){return !logSt||g.status===logSt}),rej=l.filter(function(g){return g.status==='rejected'});
+    var h='<div class="tklogh"><div class="dseg">'+[['','Все'],['approved','Принятые'],['rejected','Отклонённые']].map(function(o){
+      var n=all.filter(function(g){return !o[0]||g.status===o[0]}).length;
+      return '<button type="button" class="dsb" data-lg="'+o[0]+'" aria-selected="'+(logSt===o[0])+'">'+o[1]+'<span class="dn">'+n+'</span></button>';
+    }).join('')+'</div><span class="mut">за последние 30 дней</span>';
+    if(rej.length>1)h+='<span class="tkbtn"><button class="btn small" type="button" data-rv="re-ok" data-ids="'+ids(rej).join(',')+'">Подтвердить все отклонённые</button>'
+      +'<button class="btn small ghost" type="button" data-rv="re-pend" data-ids="'+ids(rej).join(',')+'">Вернуть все на проверку</button></span>';
+    h+='</div>';
+    if(!l.length)return h+'<p class="empty">Записей нет.</p>';
+    var day='';
+    l.forEach(function(g){
+      var d=fmt(g.updated_at).slice(0,10),ok=g.status==='approved';
+      if(d!==day){h+=(day?'</div>':'')+'<div class="tkchg tklog"><b>'+d+'</b>';day=d}
+      h+='<div class="tkchgc">'+esc(g.user_name||'—')+' · '+esc(g.case_no==null?'Справочники':g.client_name||('Дело №'+g.case_no))
+        +' <span class="tkst '+(ok?'st-done':'st-no')+'">'+(ok?'Принято':'Отклонено')+'</span></div>'+REVIEW.itemHtml(g);
+    });
+    return h+'</div>';
   }
   function ids(list){return list.map(function(g){return g.id})}
   function changesHtml(t){
@@ -366,8 +383,8 @@
     if(adm&&(!form.cases||(!formOpen&&!form.text&&!editId&&!form.cases.length&&!form.cq)))form=emptyForm();
     var base=tasks.filter(function(t){return !who||t.assignee===who});
     var extra=noticeList(),late=extra.filter(function(x){return x.due<Date.now()});
-    h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
-      var n=base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:f[0]==='over'?late.length:0);
+    h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||(f[0]!=='log'&&(f[0]!=='review'||tasks.some(function(t){return t.status==='review'})))}).map(function(f){
+      var n=f[0]==='log'?decided().length:base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:f[0]==='over'?late.length:0);
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
     if(adm)h+='<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
@@ -382,9 +399,9 @@
     var merged=flt==='active'||flt==='over';
     extra=flt==='active'?extra:flt==='over'?late:[];
     if(merged&&adm&&window.NOTICES)h+=NOTICES.error();
-    h+=list.length||extra.length?'<div class="tklist">'+(merged?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
+    if(flt==='log'&&adm)h+=logHtml();
+    else h+=list.length||extra.length?'<div class="tklist">'+(merged?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
-    if(adm&&flt==='closed')h+=rejectedHtml();
     var sy=window.scrollY;
     box.innerHTML=h;
     if(adm&&formOpen)paintAcc();
@@ -429,6 +446,7 @@
     var b=e.target.closest&&e.target.closest('button');if(!b||busy)return;
     if(b.hasAttribute('data-hb')){var hid=b.getAttribute('data-hb');openHist[hid]=!openHist[hid];draw();return}
     if(b.hasAttribute('data-tf')){flt=b.getAttribute('data-tf');draw();return}
+    if(b.hasAttribute('data-lg')){logSt=b.getAttribute('data-lg');draw();return}
     // «Открыть в Подачах / страховках»: вкладка сразу с выбранным клиентом
     if(b.hasAttribute('data-go')){
       var apps=b.getAttribute('data-go')==='apps',cn=+b.getAttribute('data-nc'),mn=+b.getAttribute('data-nm');
@@ -548,7 +566,7 @@
     },300000);
   }
   function stop(){if(timer)clearInterval(timer);timer=null}
-  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
+  function reset(){stop();if(window.NOTICES)NOTICES.reset();tasks=[];staff=[];people=[];uid=null;box=null;flt='active';who='';changes=[];rejected=[];approved=[];logSt='';editId=null;formOpen=false;form={};drafts={};openHist={};openCm={};lastFresh=null}
 
   window.TASKS={mount:mount,refresh:refresh,start:start,stop:stop,reset:reset};
 })();

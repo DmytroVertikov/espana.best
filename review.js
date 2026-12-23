@@ -212,6 +212,7 @@
     // изменения на проверке для карточек задач
     // отклонённые изменения за 30 дней (их можно подтвердить или вернуть на проверку)
     rejected:function(){return Promise.all([sb.rpc('review_list',{p_status:'rejected',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
+    approved:function(){return Promise.all([sb.rpc('review_list',{p_status:'approved',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     pending:function(){return Promise.all([sb.rpc('review_list',{p_status:'pending',p_days:30}).then(chk),loadLook()]).then(function(r){return r[0]||[]})},
     refreshLook:refreshLook,
     start:function(){
