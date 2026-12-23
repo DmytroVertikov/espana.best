@@ -131,7 +131,7 @@
       +'<select class="svcpick" tabindex="-1" aria-label="Выбрать из справочника">'+o+'</select></div>';
   }
   function decSel(a){
-    return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value=""></option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select></div>';
+    return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value="">нет решения</option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select></div>';
   }
   function reqLines(r,key){
     var h=r.reqs.map(function(q,i){

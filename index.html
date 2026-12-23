@@ -1571,6 +1571,14 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl td.rl .ln{gap:4px}
   #apTbl td.rl .ln .ce.dt:not([type=checkbox]){flex:1 1 0;width:0;max-width:140px;padding:0 8px}
 }
+/* телефон: «Решение» — видимое поле с подсказкой, по нажатию открывается список */
+@media (max-width:760px){
+  #apTbl tr.row.open>td[data-col=dec],#apTbl tr.row.newrow>td[data-col=dec]{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #apTbl tr.row>td[data-col=dec]::before{margin:0}
+  #apTbl td[data-col=dec] .selw{position:relative;display:flex;align-items:center;justify-content:space-between;width:140px;height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--surface)}
+  #apTbl td[data-col=dec] .selw::after{content:"▾";position:static;color:var(--muted)}
+  #apTbl td[data-col=dec] .selt:empty::before{content:"нет решения";color:var(--muted);font-size:14px}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1702,7 +1710,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=tp3"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=addr2"></script>
-<script src="apps.js?v=m3"></script>
+<script src="apps.js?v=m4"></script>
 <script src="dict.js?v=tp3"></script>
 <script src="docs.js?v=acl1"></script>
 <script src="bill.js?v=cards13"></script>
