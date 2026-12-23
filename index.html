@@ -1652,6 +1652,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   :is(#svcPane,#notPane) .apbar>.btn{order:2;font-size:14px;padding-left:10px;padding-right:10px}
   :is(#svcPane,#notPane) .apbar>.apsum{order:3}
 }
+/* телефон: в «Комиссиях компаний» поиск и «+ Новая комиссия» в одной строке, как в «Подачах» */
+@media (max-width:760px){
+  #comPane .apbar{display:flex;flex-wrap:wrap;gap:8px}
+  #comPane #cmQ{order:-2;flex:1 1 0;width:0;min-width:0}
+  #comPane #cmNew{order:-1;flex:none;width:auto;padding-left:10px;padding-right:10px;font-size:14px}
+}
 </style>
 </head>
 <body data-mv="list">
