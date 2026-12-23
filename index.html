@@ -1555,6 +1555,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl .svcw:not(.manual)::after{right:4px;font-size:14px}
   #apTbl .svcw:not(.manual):has(textarea:empty)::before{content:"Выбрать услугу";position:absolute;left:0;top:6px;color:var(--accent);pointer-events:none}
 }
+/* телефон: короткие поля дат, подпись и дата в одной строке */
+@media (max-width:760px){
+  #apTbl tr.row.open>td:is([data-col=arr],[data-col=visa],[data-col=filed],[data-col=decd]),#apTbl tr.row.newrow>td:is([data-col=arr],[data-col=visa],[data-col=filed],[data-col=decd]){display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #apTbl tr.row>td:is([data-col=arr],[data-col=visa],[data-col=filed],[data-col=decd])::before{margin:0}
+  #apTbl tr.row>td .ce.dt:not([type=checkbox]){width:140px;flex:none;padding:0 10px}
+  #apTbl td.rl .ln .ce.dt:not([type=checkbox]){width:140px;flex:none}
+}
 </style>
 </head>
 <body data-mv="list">
