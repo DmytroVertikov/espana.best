@@ -1641,6 +1641,17 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #appsPane #apQ{flex:1 1 0;width:0;min-width:0}
 }
 @media (max-width:760px){#appsPane #apQ{order:-2}#appsPane #apNew{order:-1}}
+/* телефон, «Услуги» и «Переводы»: поиск и сортировка в строке, кнопки под ними */
+@media (max-width:760px){
+  :is(#svcPane,#notPane) .apbar{display:flex;flex-wrap:wrap;gap:8px}
+  :is(#svcPane,#notPane) .apbar>.clifld{flex:1 1 0;min-width:0;width:0}
+  :is(#svcPane,#notPane) .apbar .apq{width:100%}
+  :is(#svcPane,#notPane) .apbar>.chk2{flex:none;font-size:0;gap:0;margin:0}
+  :is(#svcPane,#notPane) .apbar>.chk2 select{width:150px;font-size:16px;min-height:40px}
+  :is(#svcPane,#notPane) .apbar::after{content:"";order:1;flex-basis:100%;margin-top:-8px}
+  :is(#svcPane,#notPane) .apbar>.btn{order:2;font-size:14px;padding-left:10px;padding-right:10px}
+  :is(#svcPane,#notPane) .apbar>.apsum{order:3}
+}
 </style>
 </head>
 <body data-mv="list">
