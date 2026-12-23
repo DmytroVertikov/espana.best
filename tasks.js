@@ -27,7 +27,7 @@
     returned:'Возвращена на доработку',cancelled:'Отменена',reopened:'Открыта заново',comment:'Комментарий'};
   var FL=[['active','Активные'],['review','На проверке'],['over','Просроченные'],['closed','Закрытые']];
 
-  var changes=[],rejected=[],grants=[],scopedRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
+  var changes=[],rejected=[],grants=[],scopedRole={},adminRole={},tasks=[],staff=[],people=[],uid=null,box=null,flt='active',who='',editId=null,formOpen=false,busy=false,timer=null,lastFresh=null;
   var openHist={},openCm={},drafts={},form={};
 
   function isActive(t){return t.status==='open'||t.status==='in_progress'||t.status==='review'}
@@ -45,7 +45,7 @@
     var ps=[sb.rpc('tasks_list').then(chk)];
     if(admin()){
       ps.push(sb.rpc('staff_list').then(chk));
-      ps.push(sb.from('roles').select('id,perms').order('sort_order').order('id').then(chk));
+      ps.push(sb.from('roles').select('id,perms,is_admin').order('sort_order').order('id').then(chk));
       ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
@@ -58,7 +58,7 @@
       tasks=rs[0]||[];
       if(admin()){
         // сотрудники в порядке групп: администратор, затем сотрудник, затем только просмотр (как в «Доступ → Группы и права»)
-        var ord={};scopedRole={};(rs[2]||[]).forEach(function(r,i){ord[r.id]=i;scopedRole[r.id]=!!(r.perms&&r.perms.scope==='granted')});
+        var ord={};scopedRole={};adminRole={};(rs[2]||[]).forEach(function(r,i){ord[r.id]=i;adminRole[r.id]=!!r.is_admin;scopedRole[r.id]=!!(r.perms&&r.perms.scope==='granted')});
         staff=(rs[1]||[]).filter(function(s){return s.active}).map(function(s,i){return {s:s,i:i}})
           .sort(function(a,b){return ((ord[a.s.role_id]==null?99:ord[a.s.role_id])-(ord[b.s.role_id]==null?99:ord[b.s.role_id]))||a.i-b.i}).map(function(o){return o.s});
         people=rs[3]||[];uid=rs[4];
@@ -353,15 +353,21 @@
       return String(h==null?'':h).replace('class="tk ','class="tk'+urg(x.due)+' ');
     }).join('');
   }
+  // Сроки по клиентам (notices.js) числятся за сотрудниками с ролью «Администратор»
+  function noticeList(){
+    if(!admin()||!window.NOTICES)return [];
+    var a=staff.filter(function(s){return adminRole[s.role_id]});
+    if(who&&!a.some(function(s){return s.user_id===who}))return [];
+    return NOTICES.list(a.map(function(s){return s.name||s.email}).join(', '));
+  }
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
     if(adm&&(!form.cases||(!formOpen&&!form.text&&!editId&&!form.cases.length&&!form.cq)))form=emptyForm();
     var base=tasks.filter(function(t){return !who||t.assignee===who});
-    // сроки по клиентам не закреплены за сотрудником, поэтому при фильтре по сотруднику скрыты
-    var extra=adm&&!who&&window.NOTICES?NOTICES.list():[];
+    var extra=noticeList(),late=extra.filter(function(x){return x.due<Date.now()});
     h+='<div class="tkbar"><div class="dseg">'+FL.filter(function(f){return adm||f[0]!=='review'||tasks.some(function(t){return t.status==='review'})}).map(function(f){
-      var n=base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:0);
+      var n=base.filter(function(t){return match(t,f[0])}).length+(f[0]==='active'?extra.length:f[0]==='over'?late.length:0);
       return '<button type="button" class="dsb" data-tf="'+f[0]+'" aria-selected="'+(flt===f[0])+'">'+f[1]+'<span class="dn">'+n+'</span></button>';
     }).join('')+'</div>';
     if(adm)h+='<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
@@ -373,9 +379,10 @@
     if(adm&&flt==='active')h+=looseHtml();
     var list=base.filter(function(t){return match(t,flt)});
     if(flt==='closed')list.sort(function(a,b){return new Date(b.closed_at||0)-new Date(a.closed_at||0)});
-    if(flt!=='active')extra=[];
-    else if(window.NOTICES&&adm&&!who)h+=NOTICES.error();
-    h+=list.length||extra.length?'<div class="tklist">'+(flt==='active'?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
+    var merged=flt==='active'||flt==='over';
+    extra=flt==='active'?extra:flt==='over'?late:[];
+    if(merged&&adm&&window.NOTICES)h+=NOTICES.error();
+    h+=list.length||extra.length?'<div class="tklist">'+(merged?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
     if(adm&&flt==='closed')h+=rejectedHtml();
     var sy=window.scrollY;
