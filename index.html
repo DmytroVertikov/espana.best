@@ -1619,6 +1619,19 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #cmTbl td.cmx .lnx{width:auto;height:auto;padding:6px 0;font-size:0;color:var(--crit);background:transparent;border:0}
   #cmTbl td.cmx .lnx::after{content:"Удалить";font-size:14px;font-weight:600}
 }
+/* телефон: вместо ленты вкладок — кнопка с названием раздела и список под ней */
+.mmenu{display:none}
+@media (max-width:760px){
+  .top .mmenu{display:block;order:0;max-width:calc(100% - 130px)}
+  .top::after{display:none}
+  .top .mnav{order:1}
+  .top:not(.open) .tabs,.top:not(.open) .stat,.top:not(.open) .tools>.btn{display:none}
+  .top.open{max-height:80dvh;overflow-y:auto}
+  .top.open .tabs{order:2;flex-direction:column;align-items:stretch;flex:1 0 100%;overflow:visible}
+  .top.open .tab{justify-content:flex-start;min-height:44px;font-size:16px}
+  .top.open .stat{order:3}
+  .top.open .tools>.btn{order:4;min-height:40px}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1635,6 +1648,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 
 <div class="app" id="app" hidden>
   <div class="top">
+    <button class="btn small mmenu" id="mMenu" type="button" aria-expanded="false">Меню ▾</button>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" id="tabData" type="button">Данные клиентов<span class="dot" id="tabDot" hidden>●</span></button>
       <button class="tab" role="tab" aria-selected="false" id="tabApps" type="button">Подачи в процессе</button>
@@ -1764,5 +1778,22 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>
+<script>
+(function(){
+  var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');
+  function label(){
+    var t=tabs.querySelector('.tab[aria-selected="true"]');
+    btn.textContent=(t?t.firstChild.textContent.trim():'Меню')+(top.classList.contains('open')?' ▴':' ▾');
+  }
+  function set(open){top.classList.toggle('open',open);btn.setAttribute('aria-expanded',open);label()}
+  btn.addEventListener('click',function(){set(!top.classList.contains('open'))});
+  document.addEventListener('click',function(e){
+    if(!top.classList.contains('open')||btn.contains(e.target))return;
+    if(!top.contains(e.target)||e.target.closest('.tab,.tools .btn,.mnav'))set(false);
+  },true);
+  new MutationObserver(label).observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-selected']});
+  label();
+})();
+</script>
 </body>
 </html>
