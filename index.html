@@ -1458,6 +1458,23 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tkmain>.tkhlist{background:var(--surface);border:1px solid var(--line2);color:var(--ink);font-size:13px;line-height:1.6;padding:8px 12px}
 .tklist .tkhlist .mut{opacity:1;color:var(--muted)}
 @media not all and (prefers-color-scheme: dark){.tklist .tkmain>.tkhlist{background:#FFFFFF;color:#202124}.tklist .tkhlist .mut{color:#55514b}}
+/* --- мобильная шапка: всё помещается в ширину экрана --- */
+@media (max-width:760px){
+  .app,.top,.body,.center{min-width:0;max-width:100%}
+  .top{row-gap:6px;column-gap:8px}
+  .top .tabs{flex:1 0 100%;max-width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .top .tabs::-webkit-scrollbar{display:none}
+  .top .tab{flex:none;padding:8px 12px}
+  .top .tools{display:contents}
+  .top .stat{order:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+  .top .stat:empty{display:none}
+  .top .who{flex:1 1 0}
+  .top .mnav{order:2;margin-left:auto}
+  .top::after{content:"";order:3;flex-basis:100%;margin-top:-6px}
+  .top .tools>.btn{order:4;flex:1 1 auto;font-size:14px;line-height:1.2;padding:4px 8px}
+  .scroll,.pane{min-width:0}
+  select,textarea{font-size:16px}
+}
 </style>
 </head>
 <body data-mv="list">
