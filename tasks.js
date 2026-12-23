@@ -387,6 +387,17 @@
     return '<label class="tkwho">Сотрудник: <select class="inl" id="tkFilter"><option value="">все</option>'
       +l.map(function(s){return '<option value="'+s.user_id+'"'+(s.user_id===who?' selected':'')+'>'+esc(s.name||s.email)+'</option>'}).join('')+'</select></label>';
   }
+  // «Сотрудник: все»: дела администратора отдельной группой наверху, задачи сотрудников ниже
+  function groupsHtml(list,extra){
+    var names=staff.filter(function(s){return adminRole[s.role_id]}).map(function(s){return s.name||s.email}).join(', ');
+    var mine=list.filter(function(t){return isAdm(t.assignee)}),rest=list.filter(function(t){return !isAdm(t.assignee)});
+    function group(cls,title,l,x){
+      var n=l.length+x.length;
+      return '<section class="tkgrp '+cls+'"><h3>'+title+' <span class="dn">'+n+'</span></h3>'
+        +(n?'<div class="tklist">'+mergedHtml(l,x)+'</div>':'<p class="empty">Дел нет.</p>')+'</section>';
+    }
+    return group('tkgrp-adm','Администратор'+(names?': '+esc(names):''),mine,extra)+group('tkgrp-staff','Сотрудники',rest,[]);
+  }
   function draw(){
     if(!box)return;
     var adm=admin(),h='';
@@ -410,6 +421,7 @@
     extra=flt==='active'?extra:flt==='over'?late:[];
     if(merged&&adm&&window.NOTICES)h+=NOTICES.error();
     if(flt==='log'&&adm)h+=logHtml();
+    else if(merged&&adm&&!who&&(list.length||extra.length))h+=groupsHtml(list,extra);
     else h+=list.length||extra.length?'<div class="tklist">'+(merged?mergedHtml(list,extra):list.map(cardHtml).join(''))+'</div>'
       :'<p class="empty">'+(flt==='active'?(adm?'Активных задач нет.':'Для вас задач нет.'):flt==='closed'?'Закрытых задач за последние 60 дней нет.':'Здесь пусто.')+'</p>';
     var sy=window.scrollY;

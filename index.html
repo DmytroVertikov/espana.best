@@ -1778,6 +1778,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   :is(#cmTbl,#mdTbl) tbody tr.row:has(.cmst .bdg.info){border-left-color:var(--accent)}
   :is(#cmTbl,#mdTbl) tbody tr.row:has(.cmst .bdg.bad){border-left-color:var(--crit)}
 }
+/* «Список дел», «все»: группы «Администратор» и «Сотрудники» */
+.tkgrp{margin:0 0 22px}
+.tkgrp>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 2px;font-size:15px;border-bottom:2px solid var(--accent)}
+.tkgrp>h3 .dn{font-size:13px;font-weight:600;color:var(--muted)}
+.tkgrp-staff>h3{border-bottom-color:var(--ink)}
+.tkgrp>.empty{margin:0;padding:8px 2px}
 </style>
 </head>
 <body data-mv="list">
@@ -1920,7 +1926,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=mob1"></script>
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=mob1"></script>
+<script src="tasks.js?v=grp1"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>
