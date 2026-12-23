@@ -1832,6 +1832,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tkrow>.tkcls .lnkb{max-width:100%;white-space:normal}
 .tklist .tkrow>.tkcls .cno{flex:none}
 .tklist .tkrow>.tkcls .cnm{min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* «Список дел»: закрытые задачи на одном фоне, как «Изменения сотрудников» */
+.tklist .tk.tk-done,.tklist .tk.tk-cancelled,.tklist .tk.tk-done:hover,.tklist .tk.tk-cancelled:hover{background:var(--surface)!important}
 </style>
 </head>
 <body data-mv="list">
@@ -1974,7 +1976,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mediators.js?v=mob1"></script>
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
-<script src="tasks.js?v=grp4"></script>
+<script src="tasks.js?v=grp3"></script>
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>

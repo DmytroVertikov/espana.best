@@ -323,7 +323,7 @@
   }
   function cardHtml(t){
     var adm=admin(),mine=t.assignee===uid,over=isOver(t),act=isActive(t);
-    var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
+    var h='<article class="tk tk-'+t.status+(over?' tk-over':'')+(act&&t.status!=='review'&&t.due_at?urg(new Date(t.due_at).getTime()):'')+(t.priority==='high'?' tk-hi':'')+'" data-t="'+t.id+'">'
       // колонки строки: клиент, название, статусы, кому, история
       +'<div class="tkmain"><div class="tkrow tkh">'+(clientsHtml(t)||'<span></span>')+'<b class="tkt" title="'+esc(t.title)+'">'+esc(t.title)+'</b>'
       +'<span class="tkmeta"><span class="tkpills"><span class="tkst st-'+t.status+'">'+ST[t.status]+'</span>'+(t.priority==='high'&&act?'<span class="tkst st-hi">Срочно</span>':'')+'</span>'
