@@ -135,7 +135,7 @@
     return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания"><option value=""></option>'
       +byName().map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join('')+'</select>';
   }
-  function prodText(r){return PROD[r.product]?esc(PROD[r.product].l).replace(': ',':<br>'):''}
+  function prodText(r){return PROD[r.product]?esc(PROD[r.product].l).replace(': ',': <br>'):''}
   function selProd(r){
     return '<select class="ce" data-k="'+key(r)+'" data-f="product" aria-label="Услуга"><option value=""></option>'
       +GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(r.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join('')+'</select>';

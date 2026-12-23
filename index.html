@@ -1612,6 +1612,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #cmTbl td.cmco .selt:empty::before{content:"Выбрать компанию";color:var(--accent)}
   #cmTbl td.cmpr .selt:empty::before{content:"Выбрать услугу";color:var(--accent)}
 }
+/* телефон, карточка комиссии: услуга в строку, «Наша комиссия» как поля, удаление ссылкой */
+@media (max-width:760px){
+  #cmTbl td.cmpr .selt br{display:none}
+  #cmTbl tr.row>td.cmres b{width:140px;padding:0 10px;text-align:left;font-size:16px;border:1px solid transparent}
+  #cmTbl td.cmx .lnx{width:auto;height:auto;padding:6px 0;font-size:0;color:var(--crit);background:transparent;border:0}
+  #cmTbl td.cmx .lnx::after{content:"Удалить";font-size:14px;font-weight:600}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -1749,7 +1756,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="bill.js?v=cards13"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=cl4"></script>
-<script src="commissions.js?v=m1"></script>
+<script src="commissions.js?v=m2"></script>
 <script src="mediators.js?v=cl4"></script>
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
