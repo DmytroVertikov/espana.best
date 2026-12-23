@@ -1579,6 +1579,12 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #apTbl td[data-col=dec] .selw::after{content:"▾";position:static;color:var(--muted)}
   #apTbl td[data-col=dec] .selt:empty::before{content:"нет решения";color:var(--muted);font-size:14px}
 }
+/* телефон: «Получен результат» — подпись и галочка в одной строке */
+@media (max-width:760px){
+  #apTbl tr.row.open>td[data-col=res],#apTbl tr.row.newrow>td[data-col=res]{display:flex;align-items:center;justify-content:space-between;gap:10px;width:auto;min-width:0;max-width:none}
+  #apTbl tr.row>td[data-col=res]::before{margin:0;white-space:nowrap}
+  #apTbl td[data-col=res] .resck{flex:none;margin:0}
+}
 </style>
 </head>
 <body data-mv="list">
