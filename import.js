@@ -29,6 +29,8 @@
   }
   // 195.2 → дело 195, человек 2
   function caseNo(v){
+    var t=/^(\d+)\.(\d{2})$/.exec(typeof v==='string'?v.trim():'');
+    if(t&&+t[2]>9)return {cn:+t[1],mn:+t[2]};
     var n=num(v);if(n==null||n<=0)return null;
     var cn=Math.floor(n+1e-9),f=r2(n-cn);
     var mn=f?(Math.abs(f*10-Math.round(f*10))<1e-9?Math.round(f*10):Math.round(f*100)):0;
@@ -91,7 +93,24 @@
     ['bank_account',['Номер счёта'],function(v){return txt(v)||null}],
     ['mother',['Мама'],function(v){return up(v)||null}],
     ['father',['Папа'],function(v){return up(v)||null}],
-    ['birth_place',['Место Рождения'],function(v){return up(v)||null}]
+    ['birth_place',['Место Рождения'],function(v){return up(v)||null}],
+    ['second_last_name',['Вторая фамилия'],function(v){return up(v)||null}],
+    ['sex',['Пол'],function(v){return txt(v)||null}],
+    ['marital_status',['Семейное положение'],function(v){return txt(v)||null}],
+    ['addr_type',['Tipo de vía'],function(v){return up(v)||null}],
+    ['addr_no',['Número'],function(v){return up(v)||null}],
+    ['addr_stair',['Escalera'],function(v){return up(v)||null}],
+    ['addr_floor',['Piso'],function(v){return up(v)||null}],
+    ['addr_door',['Puerta'],function(v){return up(v)||null}],
+    ['addr_city',['Municipio'],function(v){return up(v)||null}],
+    ['addr_province',['Provincia'],function(v){return up(v)||null}],
+    ['addr_zip',['Código postal'],function(v){return txt(v)||null}],
+    ['addr_home',['Адрес в своей стране'],function(v){return txt(v)||null}],
+    ['bank_name',['Банк'],function(v){return txt(v)||null}],
+    ['tax_id',['Налоговый номер'],function(v){return up(v)||null}],
+    ['snils',['СНИЛС'],function(v){return txt(v)||null}],
+    ['residence_type',['Резиденция'],function(v){return txt(v)||null}],
+    ['residence_until',['Срок резиденции'],date]
   ];
   function nameKey(f,l){return up(f)+'|'+up(l)}
 
@@ -199,7 +218,7 @@
       var end=iTotal>=0?iTotal:h.length,colsSvc=[],qtyCol=null,unknown=[];
       for(var j=0;j<end;j++){
         if(j===sNo||j===sF||j===sL||j===iNot)continue;
-        var title=txt(val(h[j]));if(!title)continue;
+        var title=txt(val(h[j]));if(!title||title==='IVA 21%')continue; // IVA считается, это не услуга
         if(/^кол-во/i.test(title)){qtyCol=j;continue}
         var it=itemBy.services[norm(title)]||null;
         // в Excel часы для «переводов после первого часа» пишутся в колонку «Консультация», она входит и в сумму как евро
@@ -340,7 +359,7 @@
           else if(!f&&byNo[key]){ref=dbRef(byNo[key]);P.notes.push('Посредники, строка '+(i+1)+': клиент найден только по номеру: №'+key+' = '+ref.name+'. Проверьте')}
           if(ref){cn=ref.cn;mn=ref.mn;cname=ref.name}
           else{cname=f?f.name:'№'+key;P.notes.push('Посредники, строка '+(i+1)+': клиент №'+key+' не найден, строка добавится без ссылки на карточку')}
-        }
+        }else cname=txt(val(row[dC]))||null;
         var mk=norm(who),med=medBy[mk];
         if(!med&&!newMed[mk]){newMed[mk]=1;P.mediators.push({key:mk,name:who,phone:dT>=0&&val(row[dT])!=null?phone(val(row[dT]),'+'):null})}
         var base=num(val(row[dB])),pct=num(val(row[dP])),paidV=num(val(row[dG])),on=dD>=0?date(val(row[dD])):null;
@@ -567,5 +586,6 @@
     }).then(function(){busy=false;$('imGo').disabled=false;$('imGo').hidden=true;$('imClose').disabled=false;$('imFile').disabled=false;if(C.clearClientLabelCache)C.clearClientLabelCache()});
   }
 
+  window.XLSXLIB=lib;
   var btn=$('impBtn');if(btn)btn.addEventListener('click',open);
 })();

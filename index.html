@@ -1879,6 +1879,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <button class="btn small ghost" id="dictBtn" type="button">Справочник</button>
       <button class="btn small ghost" id="accBtn" type="button" hidden>Доступ сотрудников</button>
       <button class="btn small ghost" id="impBtn" type="button" hidden>Импорт из Excel</button>
+      <button class="btn small ghost" id="expBtn" type="button" hidden>Экспорт в Excel</button>
       <button class="btn small ghost" id="outBtn" type="button">Выйти</button>
     </span>
   </div>
@@ -1973,7 +1974,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mrz.js?v=es1"></script>
 <script src="mrzscan.js?v=addr1"></script>
 <script src="tieaddr.js?v=addr2"></script>
-<script src="acl.js?v=imp1"></script>
+<script src="acl.js?v=exp1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=addr2"></script>
 <script src="apps.js?v=m5"></script>
@@ -1990,7 +1991,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>
-<script src="import.js?v=imp1"></script>
+<script src="import.js?v=imp2"></script>
+<script src="export.js?v=exp1"></script>
 <script>
 (function(){
   var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');

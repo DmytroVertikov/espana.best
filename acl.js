@@ -56,6 +56,7 @@
     var a=$('tabTodo');if(a)a.hidden=!me;
     var ab=$('accBtn');if(ab)ab.hidden=!(me&&me.admin);
     var ib=$('impBtn');if(ib)ib.hidden=!(me&&me.admin);
+    var eb=$('expBtn');if(eb)eb.hidden=!(me&&me.admin);
     paintWho();
     document.body.classList.toggle('no-clients',!can('clients','view'));
   }
