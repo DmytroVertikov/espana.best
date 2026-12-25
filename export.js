@@ -175,6 +175,13 @@
     return wb;
   }
 
+  // окно «Сохранить как» есть в Chrome и Edge; null — браузер его не умеет (обычная загрузка), false — отменили
+  function place(name){
+    if(!window.showSaveFilePicker)return Promise.resolve(null);
+    return window.showSaveFilePicker({suggestedName:name,types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]})
+      .catch(function(e){return e&&e.name==='AbortError'?false:null});
+  }
+
   if(typeof module!=='undefined'){module.exports={build:build};return}
 
   var C=window.CRM;if(!C)return;
@@ -192,14 +199,22 @@
   document.addEventListener('click',function(e){
     var btn=e.target.closest&&e.target.closest('#expBtn');
     if(!btn||busy)return;
-    busy=true;btn.disabled=true;toast('Готовлю файл…');
-    Promise.all([window.XLSXLIB(),sb.rpc('clients_list').then(chk),all('price_items','id'),all('client_amounts','id'),all('client_payments','id'),
-      all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id')
-    ]).then(function(r){
-      var X=r[0],d=new Date(),p=function(n){return ('0'+n).slice(-2)};
-      var wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10]});
-      X.writeFile(wb,'База услуг '+p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+'.xlsx');
-      toast('Файл скачан');
+    busy=true;btn.disabled=true;
+    var d=new Date(),p=function(n){return ('0'+n).slice(-2)};
+    var name='База услуг '+p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+'.xlsx';
+    // место сохранения спрашиваем сразу: позже браузер уже не даст открыть окно без нового клика
+    place(name).then(function(handle){
+      if(handle===false)return; // окно закрыли — ничего не делаем
+      toast('Готовлю файл…');
+      return Promise.all([window.XLSXLIB(),sb.rpc('clients_list').then(chk),all('price_items','id'),all('client_amounts','id'),all('client_payments','id'),
+        all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id')
+      ]).then(function(r){
+        var X=r[0],wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10]});
+        if(!handle){X.writeFile(wb,name);toast('Файл скачан в папку загрузок');return}
+        return handle.createWritable().then(function(w){
+          return w.write(X.write(wb,{type:'array',bookType:'xlsx'})).then(function(){return w.close()});
+        }).then(function(){toast('Файл сохранён: '+handle.name)});
+      });
     }).catch(function(e){toast('Экспорт не получился: '+(e&&e.message||e))}).then(function(){busy=false;btn.disabled=false});
   });
 })();
