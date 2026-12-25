@@ -1869,7 +1869,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <button class="tab" role="tab" aria-selected="false" id="tabMed" type="button" hidden>Комиссии посредникам</button>
       <button class="tab" role="tab" aria-selected="false" id="tabDict" type="button" hidden>Справочник</button>
       <button class="tab" role="tab" aria-selected="false" id="tabTodo" type="button" hidden>Список дел<span class="acbadge" id="accBadge" hidden></span></button>
-      <button class="tab" role="tab" aria-selected="false" id="tabAcc" type="button" hidden>Доступ сотрудников</button>
+      <button class="tab" role="tab" aria-selected="false" id="tabAcc" type="button" hidden>Управление</button>
     </div>
     <button class="btn small mnav" id="mList" type="button">☰ Клиенты</button>
     <span class="tools">
@@ -1877,9 +1877,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <span class="stat who" id="whoAmI"></span>
       <button class="btn small ghost" id="docRoot" type="button" hidden>📁 Папка документов</button>
       <button class="btn small ghost" id="dictBtn" type="button">Справочник</button>
-      <button class="btn small ghost" id="accBtn" type="button" hidden>Доступ сотрудников</button>
-      <button class="btn small ghost" id="impBtn" type="button" hidden>Импорт из Excel</button>
-      <button class="btn small ghost" id="expBtn" type="button" hidden>Экспорт в Excel</button>
+      <button class="btn small ghost" id="accBtn" type="button" hidden>Управление</button>
       <button class="btn small ghost" id="outBtn" type="button">Выйти</button>
     </span>
   </div>
@@ -1921,7 +1919,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
           <button class="btn" type="button" id="dictSave">Сохранить</button>
         </div>
       </section>
-      <section class="pane accpane" id="accPane" aria-label="Доступ сотрудников" hidden></section>
+      <section class="pane accpane" id="accPane" aria-label="Управление" hidden></section>
       <section class="pane accpane" id="todoPane" aria-label="Список дел" hidden></section>
       <div class="savebar" id="savebar" role="region" aria-label="Сохранение карточки" hidden>
         <span class="sbmsg">Есть несохранённые изменения</span>
@@ -1974,9 +1972,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mrz.js?v=es1"></script>
 <script src="mrzscan.js?v=addr1"></script>
 <script src="tieaddr.js?v=addr2"></script>
-<script src="acl.js?v=exp1"></script>
+<script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=addr2"></script>
+<script src="app.js?v=mg1"></script>
 <script src="apps.js?v=m5"></script>
 <script src="dict.js?v=tp3"></script>
 <script src="docs.js?v=acl1"></script>
@@ -1988,11 +1986,11 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="notices.js?v=nt6"></script>
 <script src="datefield.js?v=df1"></script>
 <script src="tasks.js?v=grp3"></script>
-<script src="access.js?v=perf1"></script>
-<script src="grants.js?v=df1"></script>
+<script src="access.js?v=mg1"></script>
+<script src="grants.js?v=mg1"></script>
 <script src="review.js?v=rv4"></script>
-<script src="import.js?v=imp2"></script>
-<script src="export.js?v=exp1"></script>
+<script src="import.js?v=mg1"></script>
+<script src="export.js?v=mg1"></script>
 <script>
 (function(){
   var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');

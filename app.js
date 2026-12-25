@@ -1196,7 +1196,7 @@
     if(t==='com'&&window.COMM&&COMM.isDirty())return 'Сначала сохраните или отмените изменения комиссий';
     if(t==='med'&&window.MED&&MED.isDirty())return 'Сначала сохраните или отмените изменения выплат';
     if(t==='dict'&&window.DICT&&DICT.isDirty())return 'Сначала сохраните или отмените изменения справочника';
-    if(t==='acc'&&window.ACCESS&&ACCESS.isDirty())return 'Сначала сохраните или отмените изменения на вкладке «Доступ сотрудников»';
+    if(t==='acc'&&window.ACCESS&&ACCESS.isDirty())return 'Сначала сохраните или отмените изменения в разделе «Управление»';
     return '';
   }
   function setTab(t){

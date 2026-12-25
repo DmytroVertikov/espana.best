@@ -5,7 +5,7 @@
   'use strict';
   var C=window.CRM,sb=C.sb,esc=C.esc,toast=C.toast;
   var $=function(id){return document.getElementById(id)};
-  var mode='acc',SEGS={acc:['staff','roles'],todo:['tasks','grants']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false,loadSeq=0,grantSeq=0;
+  var mode='acc',SEGS={acc:['staff','roles','xl'],todo:['tasks','grants']},seg='staff',rvCount=0,tkCount=0,roles=[],staff=[],grants=[],showOldGr=false,edits={},busy=false,loadSeq=0,grantSeq=0;
   
   function chk(r){if(r.error)throw r.error;return r.data}
   function fmt(ts){if(!ts)return '';var d=new Date(ts),p=function(n){return n<10?'0'+n:''+n};return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())}
@@ -34,22 +34,28 @@
     var p=$(mode==='acc'?'accPane':'todoPane');
     if(!admin()&&mode==='acc'){p.innerHTML='';return}
     var segs=admin()?SEGS[mode]:['tasks'];
-    var h=mode==='acc'?'<h2 class="dh">Доступ сотрудников</h2><p class="dsub">Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.</p>'
+    var h=mode==='acc'?'<h2 class="dh">Управление</h2><p class="dsub">'+(seg==='xl'?'Загрузка данных из файла «База услуг» и выгрузка в такой же файл.':'Кто входит в CRM и что ему разрешено. Права проверяет сама база: закрытые данные сотруднику даже не передаются.')+'</p>'
       :'<h2 class="dh">Список дел</h2><p class="dsub">'+(admin()?'Задачи сотрудникам со сроками и проверкой исполнения, доступ сотрудников к клиентам на время и проверка изменений, которые они внесли.':'Ваши задачи со сроками: возьмите в работу и сдайте на проверку с отчётом.')+'</p>';
     var B={
       tasks:'Задачи',
       staff:'Сотрудники <span class="dn">'+staff.length+'</span>',
       roles:'Группы и права <span class="dn">'+roles.length+'</span>',
       grants:'Доступ к клиентам <span class="dn">'+grants.filter(function(g){return g.active}).length+'</span>',
+      xl:'Импорт и экспорт',
       review:'Согласование'+(rvCount?' <span class="acbadge">'+rvCount+'</span>':'')
     };
     // в «Списке дел» отдельного ряда разделов нет: кнопка «Доступ к клиентам» стоит справа в ряду фильтров (tasks.js)
     if(mode==='todo'&&seg==='grants')h+='<div class="tkbar tkback"><button type="button" class="dsb" data-seg="tasks">← К списку дел</button></div>';
     if(mode!=='todo'&&segs.length>1)h+='<div class="dseg" role="tablist">'+segs.map(function(k){return '<button type="button" class="dsb" role="tab" data-seg="'+k+'" aria-selected="'+(seg===k)+'">'+B[k]+'</button>'}).join('')+'</div>';
-    h+=seg==='tasks'?'<div id="tkBox"></div>':seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():'<div id="rvBox"></div>';
+    h+=seg==='tasks'?'<div id="tkBox"></div>':seg==='staff'?staffHtml():seg==='roles'?rolesHtml():seg==='grants'?grantsHtml():seg==='xl'?xlHtml():'<div id="rvBox"></div>';
     p.innerHTML=h;
     if(seg==='tasks'&&window.TASKS)TASKS.mount($('tkBox'));
     if(seg==='review'&&window.REVIEW)REVIEW.mount($('rvBox'));
+  }
+  // клики по кнопкам обрабатывают import.js и export.js
+  function xlHtml(){
+    return '<div class="tkbar"><button class="btn" type="button" id="impBtn">Импорт из Excel</button> <button class="btn" type="button" id="expBtn">Экспорт в Excel</button></div>'
+      +'<p class="dsub">Импорт сначала показывает, что запишется. В скачанном файле есть паспортные и банковские данные: храните его так же аккуратно, как саму базу.</p>';
   }
   function roleOpts(sel){return roles.map(function(r){return '<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.name)+'</option>'}).join('')}
   function staffHtml(){
@@ -118,7 +124,7 @@
   }
   function grantsHtml(){
     var list=grants.filter(function(g){return showOldGr||g.active});
-    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» («Доступ сотрудников → Группы и права»). Выдать доступ можно в форме новой задачи или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
+    var h='<p class="hint">Доступы действуют только для сотрудников из групп с флагом «Только клиенты с выданным доступом» («Управление → Группы и права»). Выдать доступ можно в форме новой задачи или в карточке клиента кнопкой «Доступ сотрудникам».</p>'
       +'<div class="gfright"><h4 class="grh">Кому выдан доступ</h4>'
       +'<div class="acbar"><label class="chk2"><input type="checkbox" id="grOld"'+(showOldGr?' checked':'')+'> Показать и закончившиеся (за 30 дней)</label></div>';
     if(!list.length)return h+'<p class="empty">'+(showOldGr?'Доступов пока нет.':'Действующих доступов нет.')+'</p></div>';

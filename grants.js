@@ -79,7 +79,7 @@
     var u=$('grUser').value,s=staff.filter(function(x){return x.user_id===u})[0],r=s&&roles.filter(function(x){return x.id===s.role_id})[0],w=$('grWarn');
     var scoped=r&&r.perms&&r.perms.scope==='granted';
     w.hidden=!s||scoped;
-    if(s&&!scoped)w.textContent='Группа «'+r.name+'» и так видит всех клиентов, поэтому доступ ничего не ограничит. Чтобы сотрудник видел только выданных клиентов, включите это в «Доступ сотрудников → Группы и права» (флаг «Только клиенты с выданным доступом»).';
+    if(s&&!scoped)w.textContent='Группа «'+r.name+'» и так видит всех клиентов, поэтому доступ ничего не ограничит. Чтобы сотрудник видел только выданных клиентов, включите это в «Управление → Группы и права» (флаг «Только клиенты с выданным доступом»).';
   }
   function loadList(){
     return sb.rpc('grants_list',{p_case:ctx.cn}).then(chk).then(function(list){
@@ -118,7 +118,7 @@
       staff=(rs[0]||[]).filter(function(s){return s.active&&!adm[s.role_id]}).map(function(s,i){return {s:s,i:i}})
         .sort(function(a,b){return (ord[a.s.role_id]-ord[b.s.role_id])||a.i-b.i}).map(function(o){return o.s});
       $('grUser').innerHTML=staff.length?staff.map(function(s){return '<option value="'+s.user_id+'">'+esc(s.name||s.email||'')+' · '+esc(rname[s.role_id]||'')+'</option>'}).join('')
-        :'<option value="">Нет сотрудников — создайте их в «Доступ сотрудников»</option>';
+        :'<option value="">Нет сотрудников — создайте их в «Управление → Сотрудники»</option>';
       warn();return loadList();
     }).then(null,err);
   }
@@ -166,7 +166,7 @@
     function warn2(){
       var s=st.filter(function(x){return x.user_id===F.user})[0],r=s&&rr[s.role_id],w=el.querySelector('#gfWarn');
       var sc=r&&r.perms&&r.perms.scope==='granted';w.hidden=!s||sc;
-      if(s&&!sc)w.textContent='Группа «'+r.name+'» и так видит всех клиентов, поэтому доступ ничего не ограничит. Чтобы сотрудник видел только выданных клиентов, включите флаг «Только клиенты с выданным доступом» в «Доступ сотрудников → Группы и права».';
+      if(s&&!sc)w.textContent='Группа «'+r.name+'» и так видит всех клиентов, поэтому доступ ничего не ограничит. Чтобы сотрудник видел только выданных клиентов, включите флаг «Только клиенты с выданным доступом» в «Управление → Группы и права».';
     }
     function paintList(){
       var f=fMatch(all);

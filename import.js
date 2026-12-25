@@ -587,5 +587,5 @@
   }
 
   window.XLSXLIB=lib;
-  var btn=$('impBtn');if(btn)btn.addEventListener('click',open);
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#impBtn'))open()});
 })();

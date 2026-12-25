@@ -178,7 +178,7 @@
   if(typeof module!=='undefined'){module.exports={build:build};return}
 
   var C=window.CRM;if(!C)return;
-  var sb=C.sb,toast=C.toast,btn=document.getElementById('expBtn');
+  var sb=C.sb,toast=C.toast,busy=false;
   function chk(r){if(r.error)throw r.error;return r.data||[]}
   function all(table,order){
     var out=[];
@@ -189,8 +189,10 @@
     }
     return page(0);
   }
-  if(btn)btn.addEventListener('click',function(){
-    btn.disabled=true;toast('Готовлю файл…');
+  document.addEventListener('click',function(e){
+    var btn=e.target.closest&&e.target.closest('#expBtn');
+    if(!btn||busy)return;
+    busy=true;btn.disabled=true;toast('Готовлю файл…');
     Promise.all([window.XLSXLIB(),sb.rpc('clients_list').then(chk),all('price_items','id'),all('client_amounts','id'),all('client_payments','id'),
       all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id')
     ]).then(function(r){
@@ -198,6 +200,6 @@
       var wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10]});
       X.writeFile(wb,'База услуг '+p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+'.xlsx');
       toast('Файл скачан');
-    }).catch(function(e){toast('Экспорт не получился: '+(e&&e.message||e))}).then(function(){btn.disabled=false});
+    }).catch(function(e){toast('Экспорт не получился: '+(e&&e.message||e))}).then(function(){busy=false;btn.disabled=false});
   });
 })();
