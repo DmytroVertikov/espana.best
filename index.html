@@ -1834,6 +1834,15 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .tklist .tkrow>.tkcls .cnm{min-width:0;white-space:normal;overflow-wrap:anywhere}
 /* «Список дел»: закрытые задачи на одном фоне, как «Изменения сотрудников» */
 @media not all and (prefers-color-scheme: dark){.tklist .tk.tk-done,.tklist .tk.tk-cancelled,.tklist .tk.tk-done:hover,.tklist .tk.tk-cancelled:hover{background:var(--surface)!important;opacity:1}}
+.imbox{background:var(--surface);color:var(--ink);border-radius:14px;padding:18px;width:min(640px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.imbox h3,.imbox p{margin:0}
+.imhint,.imrow small{opacity:.7}
+.imrow{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.imsec{margin-top:10px}
+.imsec ul{margin:6px 0;padding-left:18px;max-height:200px;overflow:auto;font-size:13px}
+.imconf{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:4px 0;font-size:14px}
+.imbtns{display:flex;gap:8px;justify-content:flex-end}
+.imerr{color:var(--crit)}
 </style>
 </head>
 <body data-mv="list">
@@ -1869,6 +1878,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <button class="btn small ghost" id="docRoot" type="button" hidden>📁 Папка документов</button>
       <button class="btn small ghost" id="dictBtn" type="button">Справочник</button>
       <button class="btn small ghost" id="accBtn" type="button" hidden>Доступ сотрудников</button>
+      <button class="btn small ghost" id="impBtn" type="button" hidden>Импорт из Excel</button>
       <button class="btn small ghost" id="outBtn" type="button">Выйти</button>
     </span>
   </div>
@@ -1963,7 +1973,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="mrz.js?v=es1"></script>
 <script src="mrzscan.js?v=addr1"></script>
 <script src="tieaddr.js?v=addr2"></script>
-<script src="acl.js?v=tp3"></script>
+<script src="acl.js?v=imp1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=addr2"></script>
 <script src="apps.js?v=m5"></script>
@@ -1980,6 +1990,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="access.js?v=perf1"></script>
 <script src="grants.js?v=df1"></script>
 <script src="review.js?v=rv4"></script>
+<script src="import.js?v=imp1"></script>
 <script>
 (function(){
   var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');
