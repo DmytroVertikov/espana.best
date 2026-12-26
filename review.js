@@ -18,7 +18,7 @@
 
   var TBL={clients:'Данные клиента',client_history:'История обращений',client_amounts:'Услуга клиента',client_billing:'Расчёты клиента',
     client_payments:'Платёж клиента',client_insurances:'Страховка',applications:'Подача',application_requests:'Дозапрос по подаче',
-    application_mediator:'Посредник по подаче',commissions:'Комиссия компании',mediator_commissions:'Комиссия посреднику',
+    commissions:'Комиссия компании',mediator_commissions:'Комиссия посреднику',
     mediators:'Справочник: посредник',commission_companies:'Справочник: компания',commission_rates:'Справочник: ставка комиссии',
     price_items:'Справочник: прайс',services:'Справочник: услуга',residence_types:'Справочник: резиденция'};
   // Общие подписи столбцов и особые для таблицы
@@ -26,7 +26,7 @@
     phone:'Телефон',kind:'Вид',base:'Основа',rate:'Ставка',rate_type:'Тип ставки',client_name:'Клиент',address:'Адрес',product:'Услуга'};
   var COL={
     clients:{first_name:'Имя',last_name:'Фамилия',second_last_name:'Вторая фамилия',phone_wa:'WhatsApp (тел.)',phone_es:'Испанский телефон',phone_es_wa:'WhatsApp (исп.)',
-      passport_no:'Паспорт №',passport_expires:'Срок паспорта',birth_date:'Дата рождения',nie:'NIE',address:'Адрес (старое поле)',email:'E-mail',country:'Страна',
+      passport_no:'Паспорт №',passport_expires:'Срок паспорта',birth_date:'Дата рождения',nie:'NIE',email:'E-mail',country:'Страна',
       people_count:'Кол-во чел',children_count:'Детей',bank_account:'Номер счёта',bank_name:'Банк',more_accounts:'Ещё счета',mother:'Мама',father:'Папа',
       birth_place:'Место рождения',tax_id:'Налоговый номер',snils:'СНИЛС',residence_type:'Резиденция',residence_until:'Срок резиденции',
       residence_notify_stop:'Уведомления прекращены на срок',addr_type:'Tipo de vía',addr_street:'Nombre de la vía',addr_no:'Número',addr_stair:'Escalera',
@@ -34,11 +34,10 @@
       sex:'Пол',marital_status:'Семейное положение',member_no:'Номер в семье'},
     client_history:{happened_on:'Дата',topics:'Темы',summary:'Кратко',prices:'Цены',next_steps:'Следующие шаги',follow_up_on:'Напомнить',done:'Выполнено',source:'Источник',kind:'Тип'},
     applications:{service:'Услуга',expediente:'Expediente',arrival_on:'Дата прибытия',visa_until:'Виза до',filed_on:'Дата подачи',decision:'Решение',decided_on:'Дата решения',
-      fee_filing:'Подача',fee_translation:'Перевод',fee_state:'Пошлина',debt:'Долг',docs_provided:'Документы (предоставлены)',docs_own:'Документы (свои)'},
+      docs_provided:'Документы (предоставлены)',docs_own:'Документы (свои)'},
     application_requests:{requested_on:'Дата дозапроса',answered_on:'Дата ответа'},
-    application_mediator:{mediator:'Посредник',owed:'Должна посреднику',paid:'Отдано посреднику'},
     client_amounts:{item_id:'Позиция прайса',qty:'Количество',amount:'Сумма',vat:'IVA',name:'Название',tarifa:'Тариф'},
-    client_billing:{notary_note:'Заметка к переводам',notary_tarifa:'Тариф (переводы)'},
+    client_billing:{notary_note:'Заметка к переводам'},
     client_payments:{kind:'Вид',paid_on:'Дата',note:'Примечание',method:'Способ'},
     client_insurances:{until:'Срок страховки',notify_stop:'Уведомления прекращены на срок'},
     commissions:{deal_date:'Дата сделки',company_id:'Компания',invoice_no:'Фактура №',invoiced_on:'Дата фактуры',paid_on:'Дата оплаты'},
