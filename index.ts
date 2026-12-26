@@ -26,7 +26,7 @@ const MAX_LEN = 4000; // лимит Telegram 4096 символов
 const LEVELS: [string, (i: Item) => boolean][] = [
   ["🚨 ПРОСРОЧЕНО", (i) => i.over],
   ["🔴 СЕГОДНЯ", (i) => i.days <= 0],
-  ["🩷 ЗАВТРА", (i) => i.days === 1],
+  ["🟣 ЗАВТРА", (i) => i.days === 1],
   ["🟠 2–3 ДНЯ", (i) => i.days <= 3],
   ["🟡 4–7 ДНЕЙ", (i) => i.days <= 7],
   ["🟢 ПОЗЖЕ", () => true],
