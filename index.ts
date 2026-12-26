@@ -1,4 +1,4 @@
-// Ежедневный отчёт о сроках дозапросов, резиденций и страховок -> Telegram
+// Ежедневный список дел администратора: задачи и сроки по клиентам -> Telegram
 // Запускается из pg_cron в :00, :15, :30 часов 08 и 09 UTC, а отправляет только когда в Мадриде 10:xx.
 // Повторные запуски нужны на случай сбоя платформы (503): после успешной отправки в таблицу
 // daily_report_log пишется отметка за сегодняшнюю дату, и последующие запуски в этот день ничего не шлют.
@@ -15,7 +15,34 @@ const INS_MONTHS = 2;     // страховка: уведомить за N ме�
 const INS_LABEL: Record<string, string> = { health: "здоровья", home: "жилья", life: "смерти", car: "автомобиль" };
 const SHORT_NAMES = Deno.env.get("NAMES") === "short"; // "short" -> «А. П.» вместо полного имени
 
-type Row = { name: string; stage: string; deadline: string; days: number };
+type Row = { no: string; name: string; stage: string; deadline: string; days: number };
+// строка отчёта: over — просрочено, days — дней до срока, at — для порядка внутри дня
+type Item = { over: boolean; days: number; at: string; line: string };
+
+const CRM_URL = "https://espana.best";
+const MAX_LEN = 4000; // лимит Telegram 4096 символов
+
+// Те же ступени и тот же порядок, что цвета в «Списке дел» на сайте (tasks.js -> urg)
+const LEVELS: [string, (i: Item) => boolean][] = [
+  ["🚨 ПРОСРОЧЕНО", (i) => i.over],
+  ["🔴 СЕГОДНЯ", (i) => i.days <= 0],
+  ["🩷 ЗАВТРА", (i) => i.days === 1],
+  ["🟠 2–3 ДНЯ", (i) => i.days <= 3],
+  ["🟡 4–7 ДНЕЙ", (i) => i.days <= 7],
+  ["🟢 ПОЗЖЕ", () => true],
+];
+
+// Сообщения не длиннее MAX_LEN, разрыв только между строками (чтобы не разрезать разметку)
+function split(lines: string[]) {
+  const out: string[] = [];
+  let cur = "";
+  for (const l of lines) {
+    if (cur && cur.length + l.length + 1 > MAX_LEN) { out.push(cur); cur = ""; }
+    cur += (cur ? "\n" : "") + l;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -104,11 +131,14 @@ Deno.serve(async (req) => {
     { data: com, error: e5 },
     { data: comp, error: e6 },
     { data: ci, error: e7 },
+    { data: tasks, error: e8 },
+    { data: staff, error: e9 },
+    { data: roles, error: e10 },
   ] = await Promise.all([
     supabase
       .from("application_requests")
       .select(
-        "id, application_id, requested_on, answered_on, applications(expediente, decided_on, clients(first_name, last_name))",
+        "id, application_id, requested_on, answered_on, applications(expediente, decided_on, clients(case_no, member_no, first_name, last_name))",
       ),
     supabase.from("holidays").select("day"),
     supabase.from("clients").select(
@@ -119,8 +149,13 @@ Deno.serve(async (req) => {
       .in("product", Object.keys(INS_LABEL)),
     supabase.from("commission_companies").select("id, name, number"),
     supabase.from("client_insurances").select("commission_id, until, notify_stop"),
+    // только незакрытые и не сданные на проверку
+    supabase.from("staff_tasks").select("id, title, assignee, due_at, case_nos")
+      .in("status", ["open", "in_progress"]),
+    supabase.from("staff").select("user_id, role_id"),
+    supabase.from("roles").select("id, is_admin"),
   ]);
-  const dbErr = e1 || e2 || e3 || e4 || e5 || e6 || e7;
+  const dbErr = e1 || e2 || e3 || e4 || e5 || e6 || e7 || e8 || e9 || e10;
   if (dbErr) return new Response(dbErr.message, { status: 500 });
 
   const holidays = new Set((hol ?? []).map((h) => h.day as string));
@@ -143,6 +178,7 @@ Deno.serve(async (req) => {
       );
       if (days > SOON_DAYS) return;
       rows.push({
+        no: `${app.clients.case_no}.${app.clients.member_no}`,
         name: nameOf(app.clients.first_name, app.clients.last_name),
         stage: `Дозапрос ${i + 1}`,
         deadline,
@@ -154,70 +190,90 @@ Deno.serve(async (req) => {
 
   // Резиденции и страховки: в отчёт попадают те, у кого сегодня день уведомления (см. isNoticeDay)
   // и уведомления не прекращены кнопкой на сайте (notify_stop = текущий срок).
-  type Exp = { line: string; days: number };
   const when = (until: string, days: number) =>
-    days > 0 ? `до ${ru(until)} (осталось ${days} дн.)`
+    days > 0 ? `до ${ru(until)}`
     : days === 0 ? `истекает сегодня`
-    : `истекла ${ru(until)} (просрочено на ${-days} дн.)`;
+    : `истекла ${ru(until)} (${-days} дн. назад)`;
   const left = (until: string) => Math.round(dayNo(until) - dayNo(todayStr));
+  const items: Item[] = [];
+  const add = (days: number, line: string, at = "23:59", over = days < 0) =>
+    items.push({ days, at, over, line });
   const months = new Map((rt ?? []).map((r: any) => [r.name as string, r.notify_months as number]));
   const people = new Map((cl ?? []).map((c: any) => [`${c.case_no}.${c.member_no}`, c]));
-  const who = (c: any, no: string) => c ? `${nameOf(c.first_name, c.last_name)} (№ ${no})` : `№ ${no}`;
+  const who = (c: any, no: string) => c ? `${no} ${nameOf(c.first_name, c.last_name)}` : `№ ${no}`;
 
-  const resList: Exp[] = [];
   for (const c of (cl ?? []) as any[]) {
     const n = months.get(c.residence_type ?? "");
     const u = c.residence_until as string | null;
     if (!u || n == null || c.residence_notify_stop === u || !isNoticeDay("res", u, n, todayStr)) continue;
     const days = left(u);
-    resList.push({ days, line: `• ${esc(who(c, `${c.case_no}.${c.member_no}`))} — ${esc(c.residence_type)}, ${when(u, days)}` });
+    add(days, `• ${esc(who(c, `${c.case_no}.${c.member_no}`))} — ${esc(c.residence_type)}, ${when(u, days)}`);
   }
 
   const compName = new Map((comp ?? []).map((x: any) => [x.id, x.name || `№${x.number}`]));
   const insById = new Map((ci ?? []).map((x: any) => [x.commission_id, x]));
-  const insList: Exp[] = [];
   for (const r of (com ?? []) as any[]) {
     const i = insById.get(r.id) as any;
     const u = i?.until as string | null;
     if (!u || i.notify_stop === u || !isNoticeDay("ins", u, INS_MONTHS, todayStr)) continue;
     const no = `${r.case_no}.${r.member_no}`, days = left(u);
     const what = `страховка ${INS_LABEL[r.product]}${r.company_id ? " — " + compName.get(r.company_id) : ""}`;
-    insList.push({ days, line: `• ${esc(who(people.get(no), no))} — ${esc(what)}, ${when(u, days)}` });
+    add(days, `• ${esc(who(people.get(no), no))} — ${esc(what)}, ${when(u, days)}`);
   }
-  resList.sort((a, b) => a.days - b.days);
-  insList.sort((a, b) => a.days - b.days);
+  for (const r of rows) {
+    add(r.days, `• ${r.no} ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)}`);
+  }
 
-  const fmt = (r: Row) =>
-    `• ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)} (${
-      r.days < 0 ? `просрочено на ${-r.days} дн.` : `осталось ${r.days} дн.`
-    })`;
+  // Задачи только администратора (как верхняя группа «Списка дел»)
+  const adminRoles = new Set((roles ?? []).filter((r: any) => r.is_admin).map((r: any) => r.id));
+  const admins = new Set((staff ?? []).filter((x: any) => adminRoles.has(x.role_id)).map((x: any) => x.user_id));
+  const madrid = (d: Date) =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" })
+      .format(d).split(" "); // [YYYY-MM-DD, HH:MM]
+  for (const t of (tasks ?? []) as any[]) {
+    if (!admins.has(t.assignee)) continue;
+    const names = (t.case_nos ?? []).map((n: number) => {
+      const c = people.get(`${n}.0`);
+      return who(c, `${n}.0`);
+    }).join(", ");
+    const title = String(t.title).replace(/\s+/g, " ").trim();
+    const text = esc(title.length > 300 ? title.slice(0, 299) + "…" : title);
+    const head = names ? `• ${esc(names)} — ${text}` : `• ${text}`;
+    if (!t.due_at) { add(Infinity, `${head}, без срока`, "23:59", false); continue; }
+    const [day, time] = madrid(new Date(t.due_at));
+    const days = left(day);
+    const date = ru(day) + (time === "23:59" ? "" : " " + time);
+    add(days, `${head}, до ${date}`, time, new Date(t.due_at).getTime() < Date.now());
+  }
+  items.sort((a, b) => (a.days === b.days ? a.at.localeCompare(b.at) : a.days - b.days));
 
-  const overdue = rows.filter((r) => r.days < 0);
-  const soon = rows.filter((r) => r.days >= 0);
+  const groups = LEVELS.map(() => [] as string[]);
+  for (const i of items) groups[LEVELS.findIndex(([, test]) => test(i))].push(i.line);
 
-  let text = `📋 <b>Сроки на ${ru(todayStr)}</b>\n`;
-  if (!rows.length && !resList.length && !insList.length) text += "\nВсё спокойно, срочных нет ✅";
-  if (overdue.length) text += `\n🔴 <b>Просрочено:</b>\n${overdue.map(fmt).join("\n")}\n`;
-  if (soon.length) text += `\n🟡 <b>Скоро:</b>\n${soon.map(fmt).join("\n")}\n`;
-  if (resList.length) text += `\n🪪 <b>Резиденции:</b>\n${resList.map((e) => e.line).join("\n")}\n`;
-  if (insList.length) text += `\n🛡 <b>Страховки:</b>\n${insList.map((e) => e.line).join("\n")}`;
+  const lines = [`📋 <b>Список дел на ${ru(todayStr)}</b>`];
+  if (!items.length) lines.push("", "Всё спокойно, срочных нет ✅");
+  else lines.push(`Просрочено: ${groups[0].length} · Сегодня: ${groups[1].length}`);
+  LEVELS.forEach(([title], k) => {
+    if (groups[k].length) lines.push("", `<b>${title}</b>`, ...groups[k]);
+  });
+  lines.push("", `<a href="${CRM_URL}">Открыть CRM</a>`);
+  const messages = split(lines);
 
   const chatIds = (Deno.env.get("TELEGRAM_CHAT_IDS") ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
 
-  const results = await Promise.all(
-    chatIds.map((chat_id) =>
-      fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_TOKEN")}/sendMessage`, {
+  const send = async (chat_id: string) => {
+    for (const text of messages) {
+      const status = await fetch(`https://api.telegram.org/bot${Deno.env.get("TELEGRAM_TOKEN")}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id,
-          text: text.slice(0, 4000), // лимит Telegram 4096 символов
-          parse_mode: "HTML",
-        }),
-      }).then((r) => r.status).catch(() => 0)
-    ),
-  );
+        body: JSON.stringify({ chat_id, text, parse_mode: "HTML", disable_web_page_preview: true }),
+      }).then((r) => r.status).catch(() => 0);
+      if (status !== 200) return status; // порядок частей важен: дальше не шлём
+    }
+    return 200;
+  };
+  const results = await Promise.all(chatIds.map(send));
 
   // Отметка «отправлено» — только если все чаты получили сообщение; иначе следующий запуск повторит
   const ok = results.length > 0 && results.every((s) => s === 200);
