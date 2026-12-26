@@ -21,10 +21,10 @@
 ## 2. Перенос репозитория
 
 1. Разработчик: репозиторий `espana.best` → **Settings** → **General** → **Danger Zone** → **Transfer ownership**.
-2. Новый владелец: `espana-best`. Имя репозитория: `espana-best.github.io`.
+2. Новый владелец: `espana-best`. Имя репозитория: `crm`.
 3. Клиент подтверждает перенос по письму (ссылка действует сутки).
 4. Клиент: репозиторий → **Settings** → **Pages** → Deploy from a branch → `main`, `/ (root)`.
-5. Через несколько минут открыть `https://espana-best.github.io/`.
+5. Через несколько минут открыть `https://espana-best.github.io/crm/`.
 
 Репозиторий должен остаться публичным (на бесплатном тарифе Pages работает только так).
 
