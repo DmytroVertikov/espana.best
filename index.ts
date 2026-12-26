@@ -19,7 +19,7 @@ type Row = { no: string; name: string; stage: string; deadline: string; days: nu
 // строка отчёта: over — просрочено, days — дней до срока, at — для порядка внутри дня
 type Item = { over: boolean; days: number; at: string; line: string };
 
-const CRM_URL = "https://espana.best";
+const CRM_URL = "https://espana-best.github.io/crm";
 const MAX_LEN = 4000; // лимит Telegram 4096 символов
 
 // Те же ступени и тот же порядок, что цвета в «Списке дел» на сайте (tasks.js -> urg)
