@@ -202,12 +202,16 @@ Deno.serve(async (req) => {
   const people = new Map((cl ?? []).map((c: any) => [`${c.case_no}.${c.member_no}`, c]));
   const who = (c: any, no: string) => c ? `${no} ${nameOf(c.first_name, c.last_name)}` : `№ ${no}`;
 
+  // Резиденции и страховки идут отдельным вторым сообщением
+  type Exp = { days: number; line: string };
+  const resList: Exp[] = [], insList: Exp[] = [];
+
   for (const c of (cl ?? []) as any[]) {
     const n = months.get(c.residence_type ?? "");
     const u = c.residence_until as string | null;
     if (!u || n == null || c.residence_notify_stop === u || !isNoticeDay("res", u, n, todayStr)) continue;
     const days = left(u);
-    add(days, `• ${esc(who(c, `${c.case_no}.${c.member_no}`))} — ${esc(c.residence_type)}, ${when(u, days)}`);
+    resList.push({ days, line: `${esc(who(c, `${c.case_no}.${c.member_no}`))} — ${esc(c.residence_type)}, ${when(u, days)}` });
   }
 
   const compName = new Map((comp ?? []).map((x: any) => [x.id, x.name || `№${x.number}`]));
@@ -218,7 +222,7 @@ Deno.serve(async (req) => {
     if (!u || i.notify_stop === u || !isNoticeDay("ins", u, INS_MONTHS, todayStr)) continue;
     const no = `${r.case_no}.${r.member_no}`, days = left(u);
     const what = `страховка ${INS_LABEL[r.product]}${r.company_id ? " — " + compName.get(r.company_id) : ""}`;
-    add(days, `• ${esc(who(people.get(no), no))} — ${esc(what)}, ${when(u, days)}`);
+    insList.push({ days, line: `${esc(who(people.get(no), no))} — ${esc(what)}, ${when(u, days)}` });
   }
   for (const r of rows) {
     add(r.days, `• ${r.no} ${esc(r.name)} — ${r.stage}, до ${ru(r.deadline)}`);
@@ -251,13 +255,33 @@ Deno.serve(async (req) => {
   for (const i of items) groups[LEVELS.findIndex(([, test]) => test(i))].push(i.line);
 
   const lines = [`📋 <b>Список дел на ${ru(todayStr)}</b>`];
-  if (!items.length) lines.push("", "Всё спокойно, срочных нет ✅");
+  const hasExp = resList.length > 0 || insList.length > 0;
+  if (!items.length) lines.push("", hasExp ? "Задач и дозапросов нет ✅" : "Всё спокойно, срочных нет ✅");
   else lines.push(`Просрочено: ${groups[0].length} · Сегодня: ${groups[1].length}`);
   LEVELS.forEach(([title], k) => {
     if (groups[k].length) lines.push("", `<b>${title}</b>`, ...groups[k]);
   });
-  lines.push("", `<a href="${CRM_URL}">Открыть CRM</a>`);
+  const link = `<a href="${CRM_URL}">Открыть CRM</a>`;
+  lines.push("", link);
   const messages = split(lines);
+
+  // Второе сообщение — только если есть что напомнить; значок строки = ступень срочности
+  if (hasExp) {
+    const extra = [`🗓 <b>Резиденции и страховки на ${ru(todayStr)}</b>`];
+    const block = (title: string, list: Exp[]) => {
+      if (!list.length) return;
+      extra.push("", `<b>${title}</b>`);
+      for (const e of list.sort((a, b) => a.days - b.days)) {
+        const i: Item = { days: e.days, over: e.days < 0, at: "23:59", line: e.line };
+        const mark = LEVELS.find(([, test]) => test(i))![0].split(" ")[0];
+        extra.push(`${mark} ${e.line}`);
+      }
+    };
+    block("🪪 РЕЗИДЕНЦИИ", resList);
+    block("🛡 СТРАХОВКИ", insList);
+    extra.push("", link);
+    messages.push(...split(extra));
+  }
 
   const chatIds = (Deno.env.get("TELEGRAM_CHAT_IDS") ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
