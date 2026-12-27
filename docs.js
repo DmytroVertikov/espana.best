@@ -1,6 +1,7 @@
 /* Документы клиентов: сохранение сканов и других файлов в папки на компьютере.
    Работает через File System Access API (Chrome, Edge на компьютере): один раз выбирается общая папка,
-   внутри неё для каждого человека создаётся папка вида «005 DMYTRO VERTIKOV» (члены семьи: «005.1 ИМЯ ФАМИЛИЯ»).
+   внутри неё для каждого человека создаётся папка вида «5 DMYTRO VERTIKOV» (члены семьи: «5.1 ИМЯ ФАМИЛИЯ»).
+   Ранее созданные папки с нулями впереди («005 …») тоже находятся.
    Файлы никуда не загружаются: они лежат только на этом компьютере. Доступ к выбранной папке браузер запоминает,
    но после перезапуска просит разрешить его снова одним нажатием. */
 (function(){
@@ -42,7 +43,7 @@
 
   /* ---------- имена ---------- */
   function clean(s){return String(s).replace(/[\\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'')}
-  function prefix(cn,m){var n=String(cn);while(n.length<3)n='0'+n;return m?n+'.'+m:n}
+  function prefix(cn,m){return m?cn+'.'+m:String(cn)}
   function wantName(cn,m,row){return clean(prefix(cn,m)+' '+C.nameOf(row))}
   function fileName(n){
     var i=String(n).lastIndexOf('.'),ext=i>0?clean(String(n).slice(i)):'',base=clean(i>0?String(n).slice(0,i):n).slice(0,140);
@@ -99,7 +100,8 @@
     for await(var e of root.values()){
       if(e.kind!=='directory')continue;
       if(e.name===want){found=e;break}
-      if((e.name===pf||e.name.indexOf(pf+' ')===0)&&!found)found=e;
+      var nm=e.name.replace(/^0+(?=\d)/,''); // старые папки: «005 …» = «5 …»
+      if((nm===pf||nm.indexOf(pf+' ')===0)&&!found)found=e;
     }
     if(found)return found;
     if(!create)return null;
