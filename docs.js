@@ -174,16 +174,24 @@
     else if(ok.length)toast('Сохранено: '+ok.length+'. Не удалось сохранить: '+fail.join(', '));
     else toast('Не удалось сохранить: '+fail.join(', ')+'. Папки целиком добавлять нельзя, только файлы.');
   }
+  // В новой вкладке открываются только PDF, картинки и текст. Остальное (.html, .svg и т.п.) скачивается:
+  // открытый из CRM такой файл выполнил бы свой код с правами сайта.
+  var VIEW={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',txt:'text/plain;charset=utf-8'};
+  function showFile(f){
+    var ext=String(f.name).split('.').pop().toLowerCase(),type=VIEW.hasOwnProperty(ext)?VIEW[ext]:'';
+    var url=URL.createObjectURL(new Blob([f],{type:type||'application/octet-stream'}));
+    var a=document.createElement('a');a.href=url;
+    if(type){a.target='_blank';a.rel='noopener'}else a.download=f.name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},120000);
+  }
   async function openFile(m,i){
     var c=ctx(),e=cache[keyOf(c.cn,m)];
     if(!e||!e.handle||!e.files[i])return;
     try{
       var fh=await e.handle.getFileHandle(e.files[i].name);
       var f=await fh.getFile();
-      var url=URL.createObjectURL(f);
-      var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(function(){URL.revokeObjectURL(url)},120000);
+      showFile(f);
     }catch(err){toast(errMsg(err));load(c.cn,m)}
   }
 
@@ -233,10 +241,7 @@
     if(typeof window.showOpenFilePicker!=='function'){toast('Браузер не умеет открывать папку');return}
     try{
       var hs=await window.showOpenFilePicker({startIn:e.handle,multiple:false});
-      var f=await hs[0].getFile(),url=URL.createObjectURL(f);
-      var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(function(){URL.revokeObjectURL(url)},120000);
+      showFile(await hs[0].getFile());
     }catch(err){if(!err||err.name!=='AbortError')toast(errMsg(err))}
   }
 

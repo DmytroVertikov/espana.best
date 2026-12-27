@@ -101,6 +101,13 @@ Deno.serve(async (req) => {
     if (!token || req.headers.get("x-report-force-token") !== token) {
       return new Response("Unauthorized force request", { status: 401 });
     }
+  } else {
+    // Обычный запуск — только из расписания: оно передаёт секрет из таблицы report_secret
+    const { data: secret, error } = await supabase.from("report_secret").select("token").maybeSingle();
+    if (error) return new Response(error.message, { status: 500 });
+    if (!secret || req.headers.get("x-cron-token") !== secret.token) {
+      return new Response("Unauthorized", { status: 401 });
+    }
   }
 
   // Отправляем только когда в Мадриде 10:xx (учёт зимнего/летнего времени)

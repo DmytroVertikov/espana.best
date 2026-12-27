@@ -246,7 +246,7 @@ $b=New-Object byte[] 32;$r=[Security.Cryptography.RandomNumberGenerator]::Create
 ```
 
 Скопируй результат сразу в Supabase Secrets. Не храни токен в репозитории и не отправляй в чат.
-Плановый cron вызывает функцию с `{}` и этот токен не использует.
+Плановый cron вызывает функцию с `{}` и вместо него передаёт свой секрет из таблицы `report_secret` (см. раздел о расписании).
 
 ### 4. Деплой функции
 
@@ -312,7 +312,7 @@ Invoke-RestMethod -Method Post `
 
 > Проверка JWT отключена, поэтому адрес функции сам по себе не защищает её. Ручной запуск с
 > `{"force": true}` требует отдельный секретный заголовок `x-report-force-token`; не публикуй
-> значение `REPORT_FORCE_TOKEN`. Расписание отправляет `{}` и этот секрет ему не нужен.
+> значение `REPORT_FORCE_TOKEN`. Расписание отправляет `{}` с заголовком `x-cron-token`: без него функция отвечает 401.
 
 **Запрос:**
 
@@ -320,15 +320,26 @@ Invoke-RestMethod -Method Post `
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
+-- секрет расписания: создаётся в базе, читать его могут только функция и владелец базы
+create table if not exists public.report_secret (
+  id boolean primary key default true check (id),
+  token text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+);
+alter table public.report_secret enable row level security;
+revoke all on public.report_secret from anon, authenticated;
+grant select on public.report_secret to service_role;
+insert into public.report_secret default values on conflict do nothing;
+
 select cron.schedule(
   'daily-telegram-report',
-  '0 8,9 * * *',
+  '0,15,30 8,9 * * *',
   $$
   select net.http_post(
     url := 'https://<PROJECT_REF>.supabase.co/functions/v1/daily-report',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer <ANON_KEY>'
+      'Authorization', 'Bearer <ANON_KEY>',
+      'x-cron-token', (select token from public.report_secret)
     ),
     body := '{}'::jsonb,
     timeout_milliseconds := 30000
