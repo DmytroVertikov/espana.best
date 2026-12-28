@@ -69,7 +69,7 @@
   function am(cid,iid){return rowsAm(cid).filter(function(a){return a.item_id===iid})[0]||null}
   function lineByKey(cid,k){return rowsAm(cid).filter(function(a){return akey(a)===k})[0]||null}
   function addLine(cid,o){
-    var a=Object.assign({id:null,_k:'a'+(++seq),client_id:cid,item_id:null,name:null,qty:null,amount:null,vat:false,tarifa:null},o);
+    var a=Object.assign({id:null,_k:'a'+(++seq),client_id:cid,item_id:null,name:null,qty:null,amount:null,vat:false,tarifa:null,nocalc:false},o);
     (amounts[cid]=amounts[cid]||[]).push(a);return a;
   }
   function dropLine(cid,a){amounts[cid]=rowsAm(cid).filter(function(x){return x!==a})}
@@ -88,7 +88,9 @@
   // Tarifa строки (реальная стоимость без IVA) правится вручную; пока не задана — озвученная сумма / 1,21.
   // IVA 21% и retención 15% считаются от Tarifa; retención удерживает и платит в Agencia Tributaria владелец CRM (заказчик).
   // Пример: Tarifa 45 → IVA 9,45; retención 6,75; исполнителю 47,70. Итоги по клиенту — суммы по строкам.
-  function lnNet(a){return a.tarifa!=null?+a.tarifa:r2(eff(a)/(1+VAT))}
+  // Строки из импорта Excel (nocalc) не рассчитываются, пока Tarifa не введена вручную: их колонки пустые.
+  function noCalc(a){return !!a.nocalc&&a.tarifa==null}
+  function lnNet(a){return a.tarifa!=null?+a.tarifa:(a.nocalc?0:r2(eff(a)/(1+VAT)))}
   function lnVat(a){return r2(lnNet(a)*VAT)}
   function lnRet(a){return r2(lnNet(a)*RET)}
   function lnToExec(a){return r2(lnNet(a)+lnVat(a)-lnRet(a))}
@@ -131,7 +133,7 @@
     loadP=Promise.all([
       C.getClientLabels(),
       C.getPriceItems(),
-      all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa','id'),
+      all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa,nocalc','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note,result_received')
     ]).then(function(rs){
@@ -200,9 +202,9 @@
     var k=akey(a),auto=isAuto(a),at=' data-c="'+c.id+'" data-k="'+k+'" ';
     function inp(cls,f,val,label){return '<span class="nbi"><input class="ce mn'+cls+'" type="text" inputmode="decimal" autocomplete="off"'+at+f+' aria-label="'+label+'" value="'+esc(val)+'"> €</span>'}
     function cell(cls,label,inner,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span>'+inner+'</span>'}
-    function pv(v){return '<b>'+money(v)+' €</b>'}
+    function pv(v){return '<b>'+(noCalc(a)?'':money(v)+' €')+'</b>'}
     return '<div class="nbt">'
-      +cell('t-n','Тариф<br>без IVA:',inp(a.tarifa==null?' auto':'','data-ltar="1"',numStr(lnNet(a)),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
+      +cell('t-n','Тариф<br>без IVA:',inp(a.tarifa==null?' auto':'','data-ltar="1"',noCalc(a)?'':numStr(lnNet(a)),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
       +cell('t-n','IVA<br>21%:',pv(lnVat(a)),'21% от тарифа')
       +cell('t-out','Платим<br>исполнителю:',pv(lnToExec(a)),'Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
       +cell('t-out','Платим<br>в AEAT (15%):',pv(lnRet(a)),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
@@ -211,8 +213,8 @@
   }
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
-    var id=c.id,on=isOpen(c);
-    function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span><b>'+money(val)+' €</b></span>'}
+    var id=c.id,on=isOpen(c),none=nLines(id).length>0&&nLines(id).every(noCalc);
+    function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span><b>'+(none&&cls!=='t-get'?'':money(val)+' €')+'</b></span>'}
     return cell('t-n','Тариф<br>без IVA:',notaryNet(id),'Сумма тарифов всех переводов')
       +(on?cell('t-n','IVA<br>21%:',notaryVat(id),'21% от тарифа')
       +cell('t-out','Платим<br>исполнителю:',notaryToExec(id),'Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
@@ -480,7 +482,7 @@
     items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
     Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){
       if(a.item_id!=null&&nn(a.qty)==null&&nn(a.amount)==null)return;
-      o.am[akey(a)]={client_id:+c,item_id:a.item_id,name:a.item_id==null?a.name:null,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat,tarifa:a.item_id!=null?nn(a.tarifa):null};
+      o.am[akey(a)]={client_id:+c,item_id:a.item_id,name:a.item_id==null?a.name:null,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat,tarifa:a.item_id!=null?nn(a.tarifa):null,nocalc:!!a.nocalc};
     })});
     Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(nn(p.amount)==null&&!p.paid_on&&!p.note&&!p.method)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,method:p.method||null,note:p.note||null}})});
     Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
@@ -623,8 +625,8 @@
     el.classList.remove('bad');
     var v=m.v;
     // совпало с расчётным значением — остаётся расчётным
-    if(v!=null&&a.tarifa==null&&v===r2(eff(a)/(1+VAT)))v=null;
-    if(a.tarifa===v||(v==null&&a.tarifa==null)){el.value=numStr(lnNet(a));return}
+    if(v!=null&&!a.nocalc&&a.tarifa==null&&v===r2(eff(a)/(1+VAT)))v=null;
+    if(a.tarifa===v||(v==null&&a.tarifa==null)){el.value=noCalc(a)?'':numStr(lnNet(a));return}
     a.tarifa=v;
     refreshRow(cid);updateBar();
   }

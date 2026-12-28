@@ -203,7 +203,7 @@
       var k=(ref.id||ref.tmp)+':'+(item?item.id:'='+norm(name));
       if(have[k]){P.same.amounts++;return}
       have[k]=1;
-      P.amounts.push({ref:ref,item_id:item?item.id:null,name:item?null:name,qty:qty,amount:amount,label:item?item.name:name});
+      P.amounts.push({ref:ref,nocalc:!!item&&item.section==='notary',item_id:item?item.id:null,name:item?null:name,qty:qty,amount:amount,label:item?item.name:name});
     }
     function addPay(ref,kind,amount,on){
       var k=(ref.id||ref.tmp)+':'+r2(amount);
@@ -409,7 +409,7 @@
     }
     if(part.svc){
       then('Услуги и переводы',function(){
-        return insert('client_amounts',P.amounts.filter(ok).map(function(a){return {client_id:cid(a.ref),item_id:a.item_id,name:a.name,qty:a.qty,amount:a.amount,vat:false}}),'услуги и переводы');
+        return insert('client_amounts',P.amounts.filter(ok).map(function(a){return {client_id:cid(a.ref),item_id:a.item_id,name:a.name,qty:a.qty,amount:a.amount,vat:false,nocalc:a.nocalc}}),'услуги и переводы');
       });
       then('Оплаты',function(){
         return insert('client_payments',P.payments.filter(ok).map(function(a){return {client_id:cid(a.ref),kind:a.kind,amount:a.amount,paid_on:a.paid_on}}),'оплаты');
