@@ -6,7 +6,7 @@
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
   function group(list,key){var m={};list.forEach(function(x){(m[key(x)]=m[key(x)]||[]).push(x)});return m}
 
-  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, insurances, mediators, medcom, tasks}
+  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom, tasks}
   function build(X,db){
     var wb=X.utils.book_new();
     function date(iso){return iso?{t:'n',v:Math.round(Date.parse(iso.slice(0,10))/864e5)+25569,z:'dd.mm.yyyy'}:null}
@@ -139,17 +139,21 @@
     });
     sheet('Нотариальные переводы',nrows,nh);
 
-    /* страховые полисы */
-    var coBy={},insBy={},clientByNo={};
-    db.companies.forEach(function(x){coBy[x.id]=x.name||''});
-    (db.insurances||[]).forEach(function(x){insBy[x.commission_id]=x});
-    clients.forEach(function(x){clientByNo[x.case_no+'.'+x.member_no]=x});
-    var ch=['Дата','Номер полиса','Компания по сотрудничеству','Компания страхового полиса','Клиент №','Имя','Фамилия','Дата окончания страхового полиса'];
-    sheet('Комиссии',[ch].concat(db.commissions.filter(function(x){return ['health','home','life','car'].indexOf(x.product)>=0||insBy[x.id]}).map(function(x){
-      var c=clientByNo[x.case_no+'.'+(x.member_no||0)]||{},i=insBy[x.id]||{};
-      return [date(x.deal_date),x.policy_number,coBy[x.company_id],x.insurance_company,
-        x.case_no==null?null:no(x.case_no,x.member_no),c.first_name||x.client_name,c.last_name,date(i.until)];
-    })),ch);
+    /* комиссии компаний плюс реквизиты страхового полиса */
+    var P=['health','home','life','car','edu_20h','edu_stay','edu_camp','electricity'],coName={},insuranceBy={};
+    db.companies.forEach(function(x){coName[x.id]=x.name});
+    (db.insurances||[]).forEach(function(x){insuranceBy[x.commission_id]=x});
+    var c1=['Дата',null,'Компания по сотрудничеству','Ставка','Клиент №','Клиент','Адрес','Страховка',null,null,null,'Обучение',null,null,'Электрокомпании','Наша комиссия','Номер нашей фактуры','Дата выставления счёта нами','Дата оплаты нам комиссии','Дата окончания страхового полиса','Номер полиса','Компания страхового полиса'];
+    var c2=[null,null,null,null,null,null,null,'Здоровья','Жилья','Смерти','Автомобиль','20 часов','Проживание','Лагерь'];
+    var com=sheet('Комиссии',[c1,c2].concat(db.commissions.map(function(x,i){
+      var el=x.rate_type==='fix',rate=el?1:x.rate==null?null:x.rate/100,v=num(el?x.rate:x.base),r=i+2;
+      var row=[date(x.deal_date),null,coName[x.company_id],rate,no(x.case_no,x.member_no),x.client_name,x.address];
+      P.forEach(function(p){row.push(p===x.product?v:null)});
+      var fee=v==null||rate==null?0:r2(v*rate);
+      var ins=insuranceBy[x.id]||{};
+      return row.concat([{t:'n',v:fee,f:ref(3,r)+'*SUM('+ref(7,r)+':'+ref(14,r)+')'},x.invoice_no,date(x.invoiced_on),date(x.paid_on),date(ins.until),x.policy_number,x.insurance_company]);
+    })),c1);
+    com['!merges']=[{s:{r:0,c:7},e:{r:0,c:10}},{s:{r:0,c:11},e:{r:0,c:13}}];
 
     /* комиссии посредникам */
     var med={};db.mediators.forEach(function(m){med[m.id]=m});

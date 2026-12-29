@@ -4,7 +4,7 @@
      «Виды услуг» — варианты для поля «Вид услуги» в подаче,
      «Праздники» — даты, которые не считаются рабочими днями при расчёте срока ответа на дозапрос,
      «Резиденции» — варианты поля «Резиденция» в карточке клиента и за сколько месяцев до конца срока присылать уведомление в Telegram,
-     «Компании по сотрудничеству» — названия компаний для реестра страховых полисов.
+     «Ставки комиссий» — компании и ставка по каждой услуге (процент или фиксированная сумма); подставляется во вкладке «Комиссии компаний» в новую строку.
      Правки копятся в черновике и применяются кнопкой «Сохранить». Менять справочник может только администратор. */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
@@ -103,14 +103,38 @@
   }
   function compLabel(c){return c.name||'Без названия'}
   function ratesHtml(){
-    var ro=editC?'':' disabled';
+    var ro=editC?'':' disabled',I=prodInfo();
     var h='<div class="dtools">'+(editC?'<button class="btn small" type="button" data-act="addC">+ Новая компания</button>':'')+'</div>'
-      +'<p class="dnote">Компании из этого списка выбираются в поле «Компания по сотрудничеству» в реестре страховых полисов. Название можно изменить здесь.</p>';
+      +'<p class="dnote">Ставка подставляется в новую строку во вкладке «Комиссии компаний», когда выбраны компания и услуга. Старые строки не пересчитываются. Процент считается от суммы договора, «€ фикс.» — фиксированная сумма комиссии (значок рядом со ставкой переключает вид). Название компании меняется в блоке «Компании» и сразу обновляется во всех услугах.</p>'
+      +(editC||!canComm?'':'<p class="dnote">Менять ставки может администратор с правом изменения раздела «Комиссии компаний».</p>');
     h+='<h4 class="dgh">Компании</h4>';
     if(!dC.length)h+='<div class="dempty">Компаний пока нет.</div>';
     dC.forEach(function(c,i){
       h+='<div class="drow cn"><input class="inl" data-f="cname" data-i="'+i+'" value="'+esc(c.name)+'" placeholder="Название компании" aria-label="Название компании" autocomplete="off"'+ro+'></div>';
     });
+    h+='<h4 class="dgh">Ставки по услугам</h4><div class="drow dhead rt"><span>Название</span><span>Ставка</span><span></span></div>';
+    I.GROUPS.forEach(function(g){g.p.forEach(function(pr){
+      var prod=pr[0],rows=[];
+      dC.forEach(function(c,i){c.rates.forEach(function(x,k){if(x.product===prod)rows.push({c:c,i:i,x:x,k:k})})});
+      h+='<div class="cgrp"><div class="cgt">'+esc(I.PROD[prod].l)+'</div>';
+      rows.forEach(function(r){
+        var fix=r.x.type==='fix';
+        h+='<div class="drow rt"><select class="inl" data-f="rcomp" data-i="'+r.i+'" data-k="'+r.k+'" aria-label="Компания"'+ro+'>'
+          +dC.map(function(c,j){
+            var busyC=j!==r.i&&c.rates.some(function(y){return y.product===prod});
+            return '<option value="'+j+'"'+(j===r.i?' selected':'')+(busyC?' disabled':'')+'>'+esc(compLabel(c))+'</option>';
+          }).join('')+'</select>'
+          +'<span class="cmrate'+(fix?' fix':'')+'"><input class="inl rt" type="text" inputmode="decimal" data-f="crate" data-i="'+r.i+'" data-k="'+r.k+'" value="'+esc(r.x.rate)+'" aria-label="Ставка" placeholder="0"'+ro+'>'
+          +(editC?'<button type="button" class="cmunit" data-cunit="'+r.i+':'+r.k+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button>':'<span class="cmunit">'+(fix?'€ фикс.':'%')+'</span>')+'</span>'
+          +'<button type="button" class="ib del" data-cdel="'+r.i+':'+r.k+'" aria-label="Удалить ставку"'+ro+'>×</button></div>';
+      });
+      if(!rows.length)h+='<div class="drow rt"><span class="du">ставок пока нет</span></div>';
+      if(editC){
+        var free=dC.some(function(c){return !c.rates.some(function(y){return y.product===prod})});
+        h+='<div class="drow rt"><button type="button" class="btn small ghost cadd" data-padd="'+prod+'"'+(free?'':' disabled')+'>+ Компания</button></div>';
+      }
+      h+='</div>';
+    })});
     return h;
   }
   function dirtyR(){return !!dR&&JSON.stringify(dR)!==baseR}
@@ -160,7 +184,7 @@
     var h='<h2 class="dh">Справочник</h2><p class="dsub">'+(admin?'Изменения применяются после нажатия «Сохранить».':'Справочник может менять только администратор.')+'</p>'
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
       +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button>'
-      +(canComm?'<button type="button" class="dsb" role="tab" data-seg="rates" aria-selected="'+(seg==='rates')+'">Компании по сотрудничеству <span class="dn">'+compCount()+'</span></button>':'')
+      +(canComm?'<button type="button" class="dsb" role="tab" data-seg="rates" aria-selected="'+(seg==='rates')+'">Ставки комиссий <span class="dn">'+compCount()+'</span></button>':'')
       +(canMed?'<button type="button" class="dsb" role="tab" data-seg="meds" aria-selected="'+(seg==='meds')+'">Посредники <span class="dn">'+dM.length+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
     h+='<div class="card dcard'+(seg==='services'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='rates'?ratesHtml():seg==='meds'?medsHtml():holidaysHtml(ro))+'</div>';
