@@ -49,7 +49,7 @@
       ps.push(people.length?Promise.resolve(people):sb.from('clients').select('case_no,member_no,first_name,last_name').order('case_no').order('member_no').then(chk));
     }
     ps.push(uid?Promise.resolve(uid):sb.auth.getSession().then(function(r){return r.data&&r.data.session&&r.data.session.user.id}));
-    var pn=admin()&&window.NOTICES?NOTICES.load():Promise.resolve();
+    var pn=admin()&&window.NOTICES?NOTICES.load().catch(function(e){console.error(e);err(e)}):Promise.resolve();
     var pg=admin()?sb.rpc('grants_list').then(chk):Promise.resolve([]);
     var pr=admin()&&window.REVIEW&&REVIEW.pending?REVIEW.pending().catch(function(e){err(e);return []}):Promise.resolve([]);
     var pj=admin()&&window.REVIEW&&REVIEW.rejected?REVIEW.rejected().catch(function(){return []}):Promise.resolve([]);

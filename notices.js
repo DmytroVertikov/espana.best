@@ -62,8 +62,8 @@
   // Ошибка здесь не должна мешать списку задач: показывается внутри блока
   function insuranceRows(){
     return sb.from('commissions').select('id,case_no,member_no,product,company_id,insurance_company,policy_number').in('product',Object.keys(INS_LABEL)).then(function(r){
-      if(!r.error)return r;
-      return sb.from('commissions').select('id,case_no,member_no,product,company_id').in('product',Object.keys(INS_LABEL)).then(chk).then(function(data){return {data:data}});
+      if(!r.error)return r.data||[];
+      return sb.from('commissions').select('id,case_no,member_no,product,company_id').in('product',Object.keys(INS_LABEL)).then(chk);
     });
   }
   function load(){
