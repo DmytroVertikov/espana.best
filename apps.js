@@ -321,6 +321,20 @@
     render();
     if(fam.length)toast('Добавлены подачи для семьи: '+fam.length);
   }
+  // сортировка по «Дате подачи» щелчком по заголовку: '' — обычная (по срочности), 'desc', 'asc'
+  var filedDir='';
+  function lessRow(x,y){
+    if(!filedDir)return lessKey(x,y);
+    var a=x.a.filed_on||'',b=y.a.filed_on||'';
+    if(!a||!b)return a&&!b?true:(!a&&b?false:lessKey(x,y)); // без даты — в конце
+    if(a===b)return lessKey(x,y);
+    return filedDir==='asc'?a<b:a>b;
+  }
+  $('apTbl').addEventListener('click',function(e){
+    if(!e.target.closest||!e.target.closest('button[data-sortfiled]'))return;
+    filedDir=filedDir===''?'desc':(filedDir==='desc'?'asc':'');
+    render();
+  });
   function visibleRows(){
     var today=todayIso(),q=query.trim().toUpperCase(),all=apps.map(function(a){return analyse(a,today)});
     // новые (ещё не сохранённые) строки всегда внизу таблицы
@@ -339,17 +353,17 @@
     var best={};
     rows.forEach(function(r){
       r.gk=Object.keys(mem[r.cn]).length>1?'c'+r.cn:'r'+r.a.id;
-      if(!best[r.gk]||lessKey(r,best[r.gk]))best[r.gk]=r;
+      if(!best[r.gk]||lessRow(r,best[r.gk]))best[r.gk]=r;
     });
     rows.sort(function(x,y){
       if(x.gk!==y.gk){
         var bx=best[x.gk],by=best[y.gk];
-        if(lessKey(bx,by))return -1;if(lessKey(by,bx))return 1;
+        if(lessRow(bx,by))return -1;if(lessRow(by,bx))return 1;
         if(x.cn!==y.cn)return x.cn-y.cn;
         return x.gk<y.gk?-1:1;
       }
       if(x.mn!==y.mn)return x.mn-y.mn;
-      return lessKey(x,y)?-1:(lessKey(y,x)?1:0);
+      return lessRow(x,y)?-1:(lessRow(y,x)?1:0);
     });
     return {rows:rows.concat(fresh),total:total};
   }
@@ -380,7 +394,9 @@
     rows.forEach(function(r){(mems[r.cn]=mems[r.cn]||{})[r.mn]=1;cnt[r.cn]=Object.keys(mems[r.cn]).length});
     var urgent=rows.filter(function(r){return r.di&&r.di.cls==='crit'}).length;
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
-    var h='<thead><tr>'+cols.map(function(c){return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+esc(c.h).replace(/\n/g,'<br>')+'</th>'}).join('')+'</tr></thead><tbody>';
+    var h='<thead><tr>'+cols.map(function(c){var t=esc(c.h).replace(/\n/g,'<br>');
+      if(c.id==='filed')t='<button type="button" class="cmsort" data-sortfiled title="Сортировать по дате подачи">'+t+' '+(filedDir==='asc'?'▲':filedDir==='desc'?'▼':'↕')+'</button>';
+      return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+t+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(query.trim()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
