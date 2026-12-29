@@ -150,8 +150,7 @@
       S.clients.forEach(function(row,i){
         if(!i)return;
         var no=caseNo(val(row[iNo])),f=up(val(row[iF])),l=up(val(row[iL]));
-        if(!no||(!f&&!l))return;
-        if(!f||!l){skip('Данные клиентов',i+1,'нет имени или фамилии: №'+no.cn+'.'+no.mn+' '+f+l);return}
+        if(!no||!f)return;
         list.push({row:i+1,no:no,first:f,last:l,cells:row});
         maxCase=Math.max(maxCase,no.cn);
       });
