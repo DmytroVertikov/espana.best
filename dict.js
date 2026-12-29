@@ -72,12 +72,28 @@
   /* ---------- посредники (таблица mediators; несколько телефонов хранятся в колонке phone через запятую) ---------- */
   function splitPhones(v){return String(v||'').split(/[;,\n]+/).map(function(x){return x.trim()}).filter(Boolean)}
   function joinPhones(l){return l.map(function(x){return x.trim()}).filter(Boolean).join(', ')||null}
+  // Номера с WhatsApp хранятся в колонке phone_wa тем же списком через запятую; в окне это m.wa[k] рядом с m.phones[k]
+  var waCol=true;
+  // Ссылка на чат WhatsApp — как в карточке клиента: без «+» 9 цифр считаются испанским номером
+  function waLink(ph){
+    var t=String(ph||'').trim(),d=t.replace(/\D/g,'');
+    if(!d)return '';
+    if(t.charAt(0)!=='+'){if(d.indexOf('00')===0)d=d.slice(2);else if(d.length===9)d='34'+d}
+    return d.length>=8&&d.length<=15?'https://wa.me/'+d:'';
+  }
+  function waPhones(m){return joinPhones(m.phones.filter(function(x,k){return m.wa[k]}))}
   function loadMed(){
     setPerms();
     if(!canMed){dM=[];baseM=JSON.stringify(dM);return Promise.resolve()}
-    return sb.from('mediators').select('id,name,phone').order('name').then(function(r){
+    var q=function(cols){return sb.from('mediators').select(cols).order('name')};
+    // пока колонки phone_wa нет в базе, посредники загружаются и сохраняются без галочки
+    return q('id,name,phone,phone_wa').then(function(r){
+      waCol=!r.error;
+      return r.error?q('id,name,phone'):r;
+    }).then(function(r){
       if(r.error){toast('Не удалось загрузить посредников: '+r.error.message);dM=[]}
-      else dM=(r.data||[]).map(function(m){return {id:m.id,name:m.name||'',phones:splitPhones(m.phone)}});
+      else dM=(r.data||[]).map(function(m){var ph=splitPhones(m.phone),on=splitPhones(m.phone_wa);
+        return {id:m.id,name:m.name||'',phones:ph,wa:ph.map(function(x){return on.indexOf(x)>=0})}});
       baseM=JSON.stringify(dM);
     });
   }
@@ -94,6 +110,11 @@
       m.phones.forEach(function(ph,k){
         h+='<div class="mpl"><input class="inl" type="tel" data-f="mphone" data-i="'+i+'" data-k="'+k+'" value="'+esc(ph)+'" placeholder="Телефон" aria-label="Телефон '+(k+1)+'" autocomplete="off"'+ro+'>'
           +(editM?'<button type="button" class="ib del" data-mpdel="'+i+':'+k+'" aria-label="Удалить телефон">×</button>':'')+'</div>';
+        if(waCol){
+          var wl=m.wa[k]?waLink(ph):'';
+          h+='<div class="mwa"><label><input type="checkbox" data-f="mwa" data-i="'+i+'" data-k="'+k+'"'+(m.wa[k]?' checked':'')+ro+'> WhatsApp на этом номере</label>'
+            +'<a class="wa-link" target="_blank" rel="noopener"'+(wl?' href="'+wl+'"':' hidden')+'>Открыть чат</a></div>';
+        }
       });
       if(!m.phones.length&&!editM)h+='<span class="du">—</span>';
       if(editM)h+='<button type="button" class="btn small ghost cadd" data-mpadd="'+i+'">+ Телефон</button>';
@@ -267,15 +288,15 @@
       dR.splice(k,1);rerender();return;
     }
     if(act==='addM'&&editM){
-      dM.push({id:null,name:'',phones:['']});rerender();
+      dM.push({id:null,name:'',phones:[''],wa:[false]});rerender();
       var mn=document.querySelectorAll('#dictBody [data-f="mname"]');if(mn.length)mn[mn.length-1].focus();return;
     }
     if(t.hasAttribute('data-mpadd')&&editM){
-      var mi=+t.getAttribute('data-mpadd');dM[mi].phones.push('');rerender();
+      var mi=+t.getAttribute('data-mpadd');dM[mi].phones.push('');dM[mi].wa.push(false);rerender();
       var pf=document.querySelector('#dictBody [data-f="mphone"][data-i="'+mi+'"][data-k="'+(dM[mi].phones.length-1)+'"]');if(pf)pf.focus();return;
     }
     if(t.hasAttribute('data-mpdel')&&editM){
-      var md=t.getAttribute('data-mpdel').split(':').map(Number);dM[md[0]].phones.splice(md[1],1);rerender();return;
+      var md=t.getAttribute('data-mpdel').split(':').map(Number);dM[md[0]].phones.splice(md[1],1);dM[md[0]].wa.splice(md[1],1);rerender();return;
     }
     if(act==='addC'&&editC){
       var nn=dC.reduce(function(m,c){return Math.max(m,c.number)},0)+1;
@@ -319,7 +340,15 @@
     else if(f==='hname')dH[i].name=el.value;
     else if(f==='rname')dR[i].name=el.value;
     else if(f==='mname'&&editM)dM[i].name=el.value;
-    else if(f==='mphone'&&editM)dM[i].phones[+el.getAttribute('data-k')]=el.value;
+    else if((f==='mphone'||f==='mwa')&&editM){
+      var pk=+el.getAttribute('data-k');
+      if(f==='mphone')dM[i].phones[pk]=el.value;else dM[i].wa[pk]=el.checked;
+      var a=(f==='mphone'?el.parentNode.nextElementSibling:el.closest('.mwa'));
+      if(a&&(a=a.querySelector('a'))){
+        var wl=dM[i].wa[pk]?waLink(dM[i].phones[pk]):'';
+        a.hidden=!wl;if(wl)a.href=wl;else a.removeAttribute('href');
+      }
+    }
     else if(f==='cname'&&editC)dC[i].name=el.value;
     else if(f==='crate'&&editC){var cv=el.value.replace(/[^\d.,]/g,'');if(cv!==el.value)el.value=cv;dC[i].rates[+el.getAttribute('data-k')].rate=cv}
     else if(f==='rmonths'){var dv=el.value.replace(/\D/g,'').slice(0,2);if(dv!==el.value)el.value=dv;dR[i].months=dv}
@@ -404,7 +433,9 @@
       for(i=0;i<dM.length;i++){
         dM[i].name=dM[i].name.trim().replace(/\s+/g,' ');
         if(!dM[i].name){seg='meds';rerender();return fail('Заполните имя посредника','[data-f="mname"][data-i="'+i+'"]')}
-        dM[i].phones=dM[i].phones.map(function(x){return x.trim()}).filter(Boolean);
+        var md=dM[i];
+        md.wa=md.wa.filter(function(x,k){return md.phones[k].trim()});
+        md.phones=md.phones.map(function(x){return x.trim()}).filter(Boolean);
       }
     }
     if(dirtyC()){
@@ -446,8 +477,9 @@
     base.forEach(function(b){was[b.id]=b});
     dM.forEach(function(m){
       var b=m.id!=null?was[m.id]:null,row={name:m.name,phone:joinPhones(m.phones)};
+      if(waCol)row.phone_wa=waPhones(m);
       if(!b){fresh.push(row);return}
-      if(b.name!==m.name||joinPhones(b.phones)!==row.phone)chain=chain.then(function(){return sb.from('mediators').update(row).eq('id',m.id).then(chk)});
+      if(b.name!==m.name||joinPhones(b.phones)!==row.phone||(waCol&&waPhones(b)!==row.phone_wa))chain=chain.then(function(){return sb.from('mediators').update(row).eq('id',m.id).then(chk)});
     });
     if(fresh.length)chain=chain.then(function(){return sb.from('mediators').insert(fresh).then(chk)});
     return chain;
