@@ -723,6 +723,7 @@ button.cmunit{cursor:pointer}
 .cmrate.fix .cmunit{background:var(--warn-soft);color:var(--warn)}
 /* «Комиссии посредникам», компьютер: клиент шире, процент — по размеру числа «100» */
 @media (min-width:761px){
+  #mdTbl td.cmcl{width:280px;min-width:280px}
   #mdTbl td.cmcl input{min-width:260px}
   #mdTbl td.mdpc{width:1%}
   #mdTbl td.mdpc input{width:46px;min-width:46px}
@@ -732,27 +733,27 @@ button.cmunit{cursor:pointer}
 .cmsort:hover{color:var(--accent)}
 .clt{display:none}
 @media (min-width:761px){
-  .cmtbl td.cmpn input{min-width:125px}
-  .cmtbl td.cmrt{width:1%;white-space:nowrap}
-  .aptbl.cmtbl td .cmrate .ce.rt{width:44px}
-  .cmtbl td.cmcl{width:130px;min-width:130px;max-width:150px}
-  .cmtbl .clw{display:block;position:relative}
-  .cmtbl .clt{display:block;line-height:1.3;overflow-wrap:break-word;pointer-events:none}
-  .aptbl.cmtbl td.cmcl input{min-width:0}
-  .cmtbl .clt:not(:empty)+input{position:absolute;left:0;top:50%;transform:translateY(-50%);opacity:0}
-  .cmtbl .clw input:focus{opacity:1!important;min-width:230px!important;width:230px;z-index:3}
-  .cmtbl .clw:focus-within .clt{visibility:hidden}
-  .aptbl.cmtbl td.cmad textarea.ce{min-width:198px}
-  .cmtbl td.dt{width:1%}
-  .aptbl.cmtbl td.dt .ce.dt{width:92px;padding-right:0}
-  .cmtbl td.cmbs{width:1%}
-  .aptbl.cmtbl td.cmbs input{min-width:0;width:74px}
-  .cmtbl td.cmpr{width:96px;min-width:96px;max-width:96px}
-  .cmtbl th .cmsel[data-flt="product"]{width:96px}
-  .cmtbl td.cmrt .cmrate{flex-direction:column;align-items:center;gap:3px;width:44px}
-  .cmtbl td.cmrt .cmunit{white-space:nowrap}
-  .cmtbl td.cmrt,.cmtbl th:nth-child(7){text-align:center}
-  .aptbl.cmtbl td.cmrt .cmrate .ce.rt{margin:0;text-align:center}
+  #cmTbl td.cmpn input{min-width:125px}
+  #cmTbl td.cmrt{width:1%;white-space:nowrap}
+  #cmTbl td .cmrate .ce.rt{width:44px}
+  #cmTbl td.cmcl{width:130px;min-width:130px;max-width:150px}
+  #cmTbl .clw{display:block;position:relative}
+  #cmTbl .clt{display:block;line-height:1.3;overflow-wrap:break-word;pointer-events:none}
+  #cmTbl td.cmcl input{min-width:0}
+  #cmTbl .clt:not(:empty)+input{position:absolute;left:0;top:50%;transform:translateY(-50%);opacity:0}
+  #cmTbl .clw input:focus{opacity:1!important;min-width:230px!important;width:230px;z-index:3}
+  #cmTbl .clw:focus-within .clt{visibility:hidden}
+  #cmTbl td.cmad textarea.ce{min-width:198px}
+  #cmTbl td.dt{width:1%}
+  #cmTbl td.dt .ce.dt{width:92px;padding-right:0}
+  #cmTbl td.cmbs{width:1%}
+  #cmTbl td.cmbs input{min-width:0;width:74px}
+  #cmTbl td.cmpr{width:96px;min-width:96px;max-width:96px}
+  #cmTbl th .cmsel[data-flt="product"]{width:96px}
+  #cmTbl td.cmrt .cmrate{flex-direction:column;align-items:center;gap:3px;width:44px}
+  #cmTbl td.cmrt .cmunit{white-space:nowrap}
+  #cmTbl td.cmrt,#cmTbl th:nth-child(7){text-align:center}
+  #cmTbl td.cmrt .cmrate .ce.rt{margin:0;text-align:center}
 }
 /* Вкладка «Комиссии посредникам» (остальное оформление общее с «Комиссиями») */
 body[data-tab="med"] .body{grid-template-columns:minmax(0,1fr)}
