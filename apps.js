@@ -347,7 +347,7 @@
       var key,label;
       // выбранный пункт остаётся в списке, даже если его подачи сейчас скрыты
       if(a._new)return;
-      if(id==='nm'){var r=analyse(a,today);key=String(a.client_id);label=r.name;order[key]=r.cn*1000+r.mn}
+      if(id==='nm'){var r=analyse(a,today);key=String(a.client_id);label=r.cn+'.'+r.mn+' '+r.name;order[key]=r.cn*1000+r.mn}
       else if(id==='svc'){key=svcKeyOf(a);label=key===NONE?'Не указана':key}
       else{key=stgKeyOf(stageOf(a));label=key}
       if(key===cur||!(hideResult&&a.result_received))seen[key]=label;
