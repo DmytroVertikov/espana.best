@@ -335,6 +335,28 @@
     filedDir=filedDir===''?'desc':(filedDir==='desc'?'asc':'');
     render();
   });
+  // фильтры в шапке таблицы. '' — все; NONE — услуга не указана
+  var fltSvc='',fltStg='',NONE='__none';
+  function svcKeyOf(a){return String(a.service||'').trim()||NONE}
+  function stgKeyOf(st){return st.txt.replace(/ \d+/,'')} // «Дозапрос 2: …» и «Дозапрос 1: …» — одна стадия
+  function passFlt(r){return (!fltSvc||svcKeyOf(r.a)===fltSvc)&&(!fltStg||stgKeyOf(r.st)===fltStg)}
+  function fltHtml(id){
+    var svc=id==='svc',cur=svc?fltSvc:fltStg,today=todayIso(),seen={};
+    if(cur)seen[cur]=1;
+    apps.forEach(function(a){
+      if(a._new||(hideResult&&a.result_received))return;
+      seen[svc?svcKeyOf(a):stgKeyOf(stageOf(a))]=1;
+    });
+    return '<select class="inl cmsel hflt" data-apflt="'+id+'" aria-label="Фильтр: '+(svc?'услуга':'стадия')+'"><option value="">'+(svc?'Все':'Любая')+'</option>'
+      +Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(k){
+        return '<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(k===NONE?'Не указана':k)+'</option>';
+      }).join('')+'</select>';
+  }
+  $('apTbl').addEventListener('change',function(e){
+    var id=e.target.getAttribute&&e.target.getAttribute('data-apflt');if(!id)return;
+    if(id==='svc')fltSvc=e.target.value;else fltStg=e.target.value;
+    render();
+  });
   function visibleRows(){
     var today=todayIso(),q=query.trim().toUpperCase(),all=apps.map(function(a){return analyse(a,today)});
     // новые (ещё не сохранённые) строки всегда внизу таблицы
@@ -343,6 +365,7 @@
     rows=rows.filter(function(r){
       if(!showDone&&r.st.done)return false;
       if(hideResult&&r.a.result_received)return false; // показываются только с галочкой «Показать клиентов, по которым получен результат»
+      if(!passFlt(r))return false;
       if(q&&(!LK.has(r.name,q)&&!LK.has(r.a.expediente||'',q)&&!LK.has(r.a.service||'',q)))return false;
       return true;
     });
@@ -368,13 +391,13 @@
     return {rows:rows.concat(fresh),total:total};
   }
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
-  function filtered(){return !!query.trim()}
+  function filtered(){return !!(query.trim()||fltSvc||fltStg)}
   function syncFilters(){
     var c=$('apShowRes'),b=$('apAll');
     if(c)c.checked=!hideResult;
     if(b)b.hidden=!filtered();
   }
-  function resetFilters(){query='';var q=$('apQ');if(q)q.value='';render()}
+  function resetFilters(){query='';fltSvc='';fltStg='';var q=$('apQ');if(q)q.value='';render()}
   // телефон: какие карточки развёрнуты
   var openCards={};
   $('apTbl').addEventListener('click',function(e){
@@ -396,9 +419,10 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){var t=esc(c.h).replace(/\n/g,'<br>');
       if(c.id==='filed')t='<button type="button" class="cmsort" data-sortfiled title="Сортировать по дате подачи">'+t+' '+(filedDir==='asc'?'▲':filedDir==='desc'?'▼':'↕')+'</button>';
+      if(c.id==='svc'||c.id==='stg')t+='<br>'+fltHtml(c.id);
       return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+t+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
-      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(query.trim()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
+      h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(filtered()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
     }
     rows.forEach(function(r){
       h+='<tr class="row'+(r.a._new?' newrow':'')+(cnt[r.cn]>1&&!r.a._new?' fam':'')+(r.a.result_received?' res':'')+(cur&&cur.id===r.a.id?' on':'')+(openCards[r.a.id]?' open':'')+'" data-id="'+r.a.id+'">'+cols.map(function(c){return '<td class="'+(c.c||'')+(c.n?' num':'')+'" data-col="'+c.id+'">'+c.f(r)+'</td>'}).join('')
@@ -687,7 +711,7 @@
       return refresh().then(function(){
         // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
         var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
-        if(!vis()&&query){query='';$('apQ').value='';note+=' Поиск очищен.'}
+        if(!vis()&&filtered()){query='';fltSvc='';fltStg='';$('apQ').value='';note+=' Поиск и фильтры очищены.'}
         render();
         var tr=trOf(savedId);
         if(tr){tr.scrollIntoView({block:'center'});tr.classList.add('flash')}
@@ -1026,8 +1050,8 @@
   window.APPS={
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
-    filter:function(q){query=q||'';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){loadSeq++;hideResult=true;openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    filter:function(q){query=q||'';fltSvc='';fltStg='';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
+    reset:function(){loadSeq++;hideResult=true;fltSvc='';fltStg='';filedDir='';openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
