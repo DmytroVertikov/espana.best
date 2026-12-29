@@ -354,7 +354,7 @@
     });
     var all=id==='stg'?'Любая':'Все',what=id==='nm'?'имя и фамилия':(id==='svc'?'услуга':'стадия');
     return '<select class="inl cmsel hflt" data-apflt="'+id+'" aria-label="Фильтр: '+what+'"><option value="">'+all+'</option>'
-      +Object.keys(seen).sort(function(a,b){return id==='nm'?order[a]-order[b]:seen[a].localeCompare(seen[b],'ru')}).map(function(k){
+      +Object.keys(seen).sort(function(a,b){return id==='nm'?order[a]-order[b]:(a===NONE)-(b===NONE)||seen[a].localeCompare(seen[b],'ru')}).map(function(k){
         return '<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(seen[k])+'</option>';
       }).join('')+'</select>';
   }
