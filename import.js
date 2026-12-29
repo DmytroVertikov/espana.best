@@ -433,7 +433,7 @@
           var by={};list.forEach(function(x){by[x.number]=x.id});
           return insert('commissions',P.commissions.map(function(c){
             var ref=c.ref&&cid(c.ref)?c.ref:null;
-            return Object.assign({company_id:by[c.number],case_no:ref?ref.cn:null,member_no:ref?ref.mn:null},c.row);
+            return Object.assign({company_id:by[c.number],case_no:ref?ref.cn:null,member_no:ref?ref.mn:0},c.row);
           }),'комиссии компаний');
         });
       });
@@ -449,7 +449,7 @@
           list.forEach(function(x){var k=norm(x.name);if(!by[k])by[k]=x.id});
           return insert('mediator_commissions',P.medcom.map(function(c){
             var ref=c.ref&&cid(c.ref)?c.ref:null;
-            return Object.assign({mediator_id:by[c.med],case_no:ref?ref.cn:null,member_no:ref?ref.mn:null},c.row);
+            return Object.assign({mediator_id:by[c.med],case_no:ref?ref.cn:null,member_no:ref?ref.mn:0},c.row);
           }),'комиссии посредникам');
         });
       });
