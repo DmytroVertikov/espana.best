@@ -195,7 +195,8 @@
       return named.length===1?dbRef(named[0]):null;
     }
     // строка листа услуг/переводов/подач → клиент
-    function rowClient(sheet,i,row,iNo,iF,iL,money){
+    var missingAppRefs={};
+    function rowClient(sheet,i,row,iNo,iF,iL,money,createMissing){
       var raw=row[iNo],no=caseNo(val(raw));
       if(!no){
         if(money)skip(sheet,i+1,raw&&raw.err?'ссылка на клиента сломана (#REF!), сумма '+money+' €':'не указан клиент, сумма '+money+' €');
@@ -203,7 +204,19 @@
       }
       var ref=find(no,val(row[iF]),val(row[iL])),f=fileBy[no.cn+'.'+no.mn];
       if(!ref&&f&&f.skipped){if(money!==0)skip(sheet,i+1,'клиент №'+no.cn+'.'+no.mn+' пропущен: номер занят другим человеком');return null}
-      if(!ref&&money!==0)skip(sheet,i+1,'клиент не найден: №'+no.cn+'.'+no.mn+' '+txt(val(row[iF]))+' '+txt(val(row[iL])));
+      if(!ref&&createMissing){
+        var sourceKey=no.cn+'.'+no.mn;
+        ref=missingAppRefs[sourceKey];
+        if(!ref){
+          var mn=Math.max(1,no.mn);
+          while(byNo[no.cn+'.'+mn]||P.clients.some(function(c){return c.row.case_no===no.cn&&c.row.member_no===mn}))mn++;
+          var first=up(val(row[iF]))||'КЛИЕНТ ИЗ ПОДАЧИ',last=up(val(row[iL]));
+          ref={tmp:'n'+P.clients.length,cn:no.cn,mn:mn,name:first+(last?' '+last:'')};
+          P.clients.push({tmp:ref.tmp,row:{case_no:no.cn,member_no:mn,first_name:first,last_name:last},name:ref.name,no:no.cn+'.'+mn});
+          missingAppRefs[sourceKey]=ref;
+        }
+      }
+      if(!ref&&!createMissing&&money!==0)skip(sheet,i+1,'клиент не найден: №'+no.cn+'.'+no.mn+' '+txt(val(row[iF]))+' '+txt(val(row[iL])));
       return ref;
     }
 
@@ -305,7 +318,7 @@
           else rec[k]=date(v);
         });
         if(!service&&!rec.filed_on&&!rec.expediente)return;
-        var ref=rowClient('Подачи',i,row,0,1,2,null);
+        var ref=rowClient('Подачи',i,row,0,1,2,null,true);
         if(!ref)return;
         var key=(ref.id||ref.tmp)+':'+norm(service);
         if(haveApp[key]){P.same.apps++;return}
