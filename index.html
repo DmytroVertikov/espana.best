@@ -649,9 +649,9 @@ body[data-tab="svc"] .aptbl th.exl,body[data-tab="svc"] .aptbl td.exl{min-width:
 /* «Подачи в процессе»: все колонки сразу, плотнее */
 body[data-tab="apps"] .aptbl th{padding:7px 5px;white-space:normal;line-height:1.25}
 body[data-tab="apps"] .aptbl td{padding:5px 5px}
-body[data-tab="apps"] .aptbl .c-no{min-width:44px}
-body[data-tab="apps"] .aptbl .c-nm{left:44px;min-width:130px;max-width:170px}
-body[data-tab="apps"] .aptbl .exp{width:150px;min-width:150px;max-width:150px}
+body[data-tab="apps"] .aptbl .c-no{width:56px;min-width:56px;max-width:56px;padding-left:6px;padding-right:4px}
+body[data-tab="apps"] .aptbl .c-nm{left:56px;min-width:130px;max-width:170px}
+body[data-tab="apps"] .aptbl .exp{width:128px;min-width:128px;max-width:128px}
 body[data-tab="apps"] .aptbl .stg{min-width:100px;max-width:130px}
 body[data-tab="apps"] .aptbl td.resc,body[data-tab="apps"] .aptbl th.resc{width:68px;min-width:68px;max-width:68px}
 body[data-tab="apps"] .aptbl .due-c{min-width:92px}
@@ -661,6 +661,7 @@ body[data-tab="apps"] .aptbl .ce.dt::placeholder{font-size:11px;letter-spacing:-
 body[data-tab="apps"] .aptbl .svc{min-width:90px;max-width:130px}
 body[data-tab="apps"] .aptbl td.rl .ln-n{margin-right:2px}
 body[data-tab="apps"] .aptbl .bdg{padding:2px 7px;font-size:12px}
+@media (min-width:761px){#apTbl td[data-col="docs"]{width:140px;min-width:140px;max-width:140px;white-space:normal;overflow-wrap:break-word}}
 .aptbl tr.newrow td{background:var(--accent-soft)}
 .aptbl .ce.newcli{border-color:var(--line2);background:var(--surface);font-weight:400}
 .aptbl .ce.newcli.need{border-color:var(--accent)}
