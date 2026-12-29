@@ -336,25 +336,31 @@
     render();
   });
   // фильтры в шапке таблицы. '' — все; NONE — услуга не указана
-  var fltSvc='',fltStg='',NONE='__none';
+  var fltSvc='',fltStg='',fltCli='',NONE='__none';
   function svcKeyOf(a){return String(a.service||'').trim()||NONE}
   function stgKeyOf(st){return st.txt.replace(/ \d+/,'')} // «Дозапрос 2: …» и «Дозапрос 1: …» — одна стадия
-  function passFlt(r){return (!fltSvc||svcKeyOf(r.a)===fltSvc)&&(!fltStg||stgKeyOf(r.st)===fltStg)}
+  function passFlt(r){return (!fltCli||String(r.a.client_id)===fltCli)&&(!fltSvc||svcKeyOf(r.a)===fltSvc)&&(!fltStg||stgKeyOf(r.st)===fltStg)}
   function fltHtml(id){
-    var svc=id==='svc',cur=svc?fltSvc:fltStg,today=todayIso(),seen={};
-    if(cur)seen[cur]=1;
+    var today=todayIso(),seen={},order={};
+    var cur=id==='nm'?fltCli:(id==='svc'?fltSvc:fltStg);
     apps.forEach(function(a){
-      if(a._new||(hideResult&&a.result_received))return;
-      seen[svc?svcKeyOf(a):stgKeyOf(stageOf(a))]=1;
+      var key,label;
+      // выбранный пункт остаётся в списке, даже если его подачи сейчас скрыты
+      if(a._new)return;
+      if(id==='nm'){var r=analyse(a,today);key=String(a.client_id);label=r.name;order[key]=r.cn*1000+r.mn}
+      else if(id==='svc'){key=svcKeyOf(a);label=key===NONE?'Не указана':key}
+      else{key=stgKeyOf(stageOf(a));label=key}
+      if(key===cur||!(hideResult&&a.result_received))seen[key]=label;
     });
-    return '<select class="inl cmsel hflt" data-apflt="'+id+'" aria-label="Фильтр: '+(svc?'услуга':'стадия')+'"><option value="">'+(svc?'Все':'Любая')+'</option>'
-      +Object.keys(seen).sort(function(a,b){return a.localeCompare(b,'ru')}).map(function(k){
-        return '<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(k===NONE?'Не указана':k)+'</option>';
+    var all=id==='stg'?'Любая':'Все',what=id==='nm'?'имя и фамилия':(id==='svc'?'услуга':'стадия');
+    return '<select class="inl cmsel hflt" data-apflt="'+id+'" aria-label="Фильтр: '+what+'"><option value="">'+all+'</option>'
+      +Object.keys(seen).sort(function(a,b){return id==='nm'?order[a]-order[b]:seen[a].localeCompare(seen[b],'ru')}).map(function(k){
+        return '<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(seen[k])+'</option>';
       }).join('')+'</select>';
   }
   $('apTbl').addEventListener('change',function(e){
     var id=e.target.getAttribute&&e.target.getAttribute('data-apflt');if(!id)return;
-    if(id==='svc')fltSvc=e.target.value;else fltStg=e.target.value;
+    if(id==='nm')fltCli=e.target.value;else if(id==='svc')fltSvc=e.target.value;else fltStg=e.target.value;
     render();
   });
   function visibleRows(){
@@ -391,13 +397,13 @@
     return {rows:rows.concat(fresh),total:total};
   }
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
-  function filtered(){return !!(query.trim()||fltSvc||fltStg)}
+  function filtered(){return !!(query.trim()||fltCli||fltSvc||fltStg)}
   function syncFilters(){
     var c=$('apShowRes'),b=$('apAll');
     if(c)c.checked=!hideResult;
     if(b)b.hidden=!filtered();
   }
-  function resetFilters(){query='';fltSvc='';fltStg='';var q=$('apQ');if(q)q.value='';render()}
+  function resetFilters(){query='';fltCli='';fltSvc='';fltStg='';var q=$('apQ');if(q)q.value='';render()}
   // телефон: какие карточки развёрнуты
   var openCards={};
   $('apTbl').addEventListener('click',function(e){
@@ -419,7 +425,7 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){var t=esc(c.h).replace(/\n/g,'<br>');
       if(c.id==='filed')t='<button type="button" class="cmsort" data-sortfiled title="Сортировать по дате подачи">'+t+' '+(filedDir==='asc'?'▲':filedDir==='desc'?'▼':'↕')+'</button>';
-      if(c.id==='svc'||c.id==='stg')t+='<br>'+fltHtml(c.id);
+      if(c.id==='nm'||c.id==='svc'||c.id==='stg')t+='<br>'+fltHtml(c.id);
       return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+t+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(filtered()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
@@ -711,7 +717,7 @@
       return refresh().then(function(){
         // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
         var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
-        if(!vis()&&filtered()){query='';fltSvc='';fltStg='';$('apQ').value='';note+=' Поиск и фильтры очищены.'}
+        if(!vis()&&filtered()){query='';fltCli='';fltSvc='';fltStg='';$('apQ').value='';note+=' Поиск и фильтры очищены.'}
         render();
         var tr=trOf(savedId);
         if(tr){tr.scrollIntoView({block:'center'});tr.classList.add('flash')}
@@ -1050,8 +1056,8 @@
   window.APPS={
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
-    filter:function(q){query=q||'';fltSvc='';fltStg='';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){loadSeq++;hideResult=true;fltSvc='';fltStg='';filedDir='';openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    filter:function(q){query=q||'';fltCli='';fltSvc='';fltStg='';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
+    reset:function(){loadSeq++;hideResult=true;fltCli='';fltSvc='';fltStg='';filedDir='';openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
