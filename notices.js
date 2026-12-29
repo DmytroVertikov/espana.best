@@ -48,25 +48,31 @@
     });
 
     d.ins.forEach(function(x){ins[x.commission_id]=x});
-    d.comp.forEach(function(x){comp[x.id]=x.name||('№'+x.number)});
+    d.comp.forEach(function(x){comp[x.id]=x.name||''});
     d.com.forEach(function(r){
       var i=ins[r.id],u=i&&i.until;
       if(!u||i.notify_stop===u||(td<N.minusMonths(u,INS_MONTHS)&&left(u)>0))return;
       var no=r.case_no+'.'+r.member_no;
-      add(byNo[no],no,{kind:'Страховка',product:r.product,what:'Страховка '+INS_LABEL[r.product]+(r.company_id&&comp[r.company_id]?' — '+comp[r.company_id]:''),
+      add(byNo[no],no,{kind:'Страховка',product:r.product,what:'Страховка'+(r.insurance_company?' — '+r.insurance_company:r.company_id&&comp[r.company_id]?' — '+comp[r.company_id]:''),
         until:u,days:left(u)});
     });
     return out.sort(function(a,b){return a.days-b.days});
   }
 
   // Ошибка здесь не должна мешать списку задач: показывается внутри блока
+  function insuranceRows(){
+    return sb.from('commissions').select('id,case_no,member_no,product,company_id,insurance_company,policy_number').in('product',Object.keys(INS_LABEL)).then(function(r){
+      if(!r.error)return r;
+      return sb.from('commissions').select('id,case_no,member_no,product,company_id').in('product',Object.keys(INS_LABEL)).then(chk).then(function(data){return {data:data}});
+    });
+  }
   function load(){
     return Promise.all([
       sb.from('application_requests').select('id,application_id,requested_on,answered_on,applications(client_id,decided_on)').then(chk),
       sb.from('holidays').select('day').then(chk),
       sb.from('residence_types').select('name,notify_months').then(chk),
-      sb.from('commissions').select('id,case_no,member_no,product,company_id').in('product',Object.keys(INS_LABEL)).then(chk),
-      sb.from('commission_companies').select('id,name,number').then(chk),
+      insuranceRows(),
+      sb.from('commission_companies').select('id,name').then(chk),
       sb.from('client_insurances').select('commission_id,until,notify_stop').then(chk)
     ]).then(function(r){
       items=build({reqs:r[0],hol:r[1],types:r[2],com:r[3],comp:r[4],ins:r[5]});failed='';

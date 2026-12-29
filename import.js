@@ -329,8 +329,33 @@
       });
     }
 
-    /* комиссии компаний: две строки заголовка, колонки по видам услуг */
-    if(S.com&&S.com.length>2){
+    /* комиссия компаний: новый формат страховых полисов; старый файл остаётся читаемым */
+    if(S.com&&S.com.length>1){
+      var cm=cols(S.com[0]),iPolicy=cm('Номер полиса');
+      if(iPolicy>=0){
+        var iDate=cm('Дата'),iCo=cm('Компания по сотрудничеству'),iIns=cm('Компания страхового полиса'),iNo=cm('Клиент №'),iFirst=cm('Имя'),iLast=cm('Фамилия'),iUntil=cm('Дата окончания страхового полиса');
+        var coByName={},coNoByName={},maxCo=0,seenPolicy={},policyHave={};
+        db.companies.forEach(function(x){maxCo=Math.max(maxCo,x.number||0);coByName[norm(x.name)]=x;coNoByName[norm(x.name)]=x.number});
+        db.commissions.forEach(function(x){if(x.policy_number){var k=x.deal_date+':'+norm(x.policy_number)+':'+(x.case_no==null?'':x.case_no+'.'+(x.member_no||0));policyHave[k]=(policyHave[k]||0)+1}});
+        S.com.forEach(function(row,i){
+          if(!i)return;
+          var policy=txt(val(row[iPolicy])),on=iDate>=0?date(val(row[iDate])):null,coName=iCo>=0?txt(val(row[iCo])):'',insName=iIns>=0?txt(val(row[iIns])):'',no=iNo>=0?caseNo(val(row[iNo])):null;
+          if(!policy&&!on&&!insName&&!coName)return;
+          if(!on){skip('Комиссии компаний',i+1,'не указана дата');return}
+          var ref=no?find(no,val(row[iFirst]),val(row[iLast])):null;
+          if(!ref&&no){var source=no.cn+'.'+no.mn,f=fileBy[source];if(f&&!f.skipped)ref=f;else if(!f&&byNo[source])ref=dbRef(byNo[source])}
+          if(no&&!ref){skip('Комиссии компаний',i+1,'клиент не найден: №'+no.cn+'.'+no.mn);return}
+          if(!no&&iUntil>=0&&date(val(row[iUntil]))){skip('Комиссии компаний',i+1,'для срока страховки не указан клиент');return}
+          var companyKey=norm(coName),company=coByName[companyKey],companyNo=coNoByName[companyKey];
+          if(coName&&!companyNo){companyNo=++maxCo;coNoByName[companyKey]=companyNo;P.companies.push({number:companyNo,name:coName})}
+          var pk=on+':'+norm(policy)+':'+(no?no.cn+'.'+no.mn:'');
+          if(policyHave[pk]>0){policyHave[pk]--;P.same.commissions++;return}
+          if(seenPolicy[pk]){P.same.commissions++;return}seenPolicy[pk]=1;
+          var clientName=ref?ref.name:up(txt(val(row[iFirst]))+' '+txt(val(row[iLast])));
+          P.commissions.push({ref:ref,number:companyNo,row:{deal_date:on,product:'health',policy_number:policy||null,insurance_company:insName||null,
+            client_name:clientName||null,rate_type:'pct'},until:iUntil>=0?date(val(row[iUntil])):null});
+        });
+      }else{
       var top=S.com[0],sub=S.com[1],m=cols(top);
       var PRODUCT={'страховка|здоровья':'health','страховка|жилья':'home','страховка|смерти':'life','страховка|автомобиль':'car','обучение|20 часов':'edu_20h','обучение|проживание':'edu_stay','обучение|лагерь':'edu_camp','электрокомпании|':'electricity'};
       var prodCols=[],group='';
@@ -367,6 +392,7 @@
             invoice_no:iInv>=0?txt(val(row[iInv]))||null:null,invoiced_on:iInvD>=0?date(val(row[iInvD])):null,paid_on:iPaidD>=0?date(val(row[iPaidD])):null}});
         });
       });
+      }
     }
 
     /* комиссии посредникам: клиент указан только номером */
@@ -503,10 +529,14 @@
           return sb.from('commission_companies').select('id,number').then(chk);
         }).then(function(list){
           var by={};list.forEach(function(x){by[x.number]=x.id});
-          return insert('commissions',P.commissions.map(function(c){
-            var ref=c.ref&&cid(c.ref)?c.ref:null;
-            return Object.assign({company_id:by[c.number],case_no:ref?ref.cn:null,member_no:ref?ref.mn:0},c.row);
-          }),'комиссии компаний');
+          return P.commissions.reduce(function(chain,c){return chain.then(function(){
+            var ref=c.ref&&cid(c.ref)?c.ref:null,row=Object.assign({company_id:by[c.number],case_no:ref?ref.cn:null,member_no:ref?ref.mn:0},c.row),until=c.until;
+            return sb.from('commissions').insert(row).select('id').single().then(chk).then(function(d){
+              done['комиссии компаний']=(done['комиссии компаний']||0)+1;
+              if(!ref)return null;
+              return sb.from('client_insurances').upsert({commission_id:d.id,until:until||null,notify_stop:null},{onConflict:'commission_id'}).then(chk);
+            });
+          })},Promise.resolve());
         });
       });
     }
@@ -570,8 +600,8 @@
       all('client_amounts','id,client_id,item_id,name','id'),
       all('client_payments','id,client_id,amount','id'),
       all('applications','id,client_id,service','id'),
-      all('commission_companies','id,number','id'),
-      all('commissions','id,deal_date,product,base,rate,rate_type','id'),
+      all('commission_companies','id,number,name','id'),
+      all('commissions','id,deal_date,product,base,rate,rate_type,case_no,member_no,policy_number','id'),
       all('mediators','id,name','id'),
       all('mediator_commissions','id,mediator_id,case_no,member_no,client_name,paid,paid_on','id'),
       sb.rpc('tasks_export').then(function(r){if(r.error)throw r.error;return r.data})

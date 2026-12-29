@@ -6,7 +6,7 @@
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
   function group(list,key){var m={};list.forEach(function(x){(m[key(x)]=m[key(x)]||[]).push(x)});return m}
 
-  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom, tasks}
+  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, insurances, mediators, medcom, tasks}
   function build(X,db){
     var wb=X.utils.book_new();
     function date(iso){return iso?{t:'n',v:Math.round(Date.parse(iso.slice(0,10))/864e5)+25569,z:'dd.mm.yyyy'}:null}
@@ -139,19 +139,17 @@
     });
     sheet('Нотариальные переводы',nrows,nh);
 
-    /* комиссии компаний */
-    var P=['health','home','life','car','edu_20h','edu_stay','edu_camp','electricity'],compNo={};
-    db.companies.forEach(function(x){compNo[x.id]=x.number});
-    var c1=['Дата',null,'Компания','Ставка','Клиент №','Клиент','Адрес','Страховка',null,null,null,'Обучение',null,null,'Электрокомпании','Наша комиссия','Номер нашей фактуры','Дата выставления счёта нами','Дата оплаты нам комиссии'];
-    var c2=[null,null,null,null,null,null,null,'Здоровья','Жилья','Смерти','Автомобиль','20 часов','Проживание','Лагерь'];
-    var com=sheet('Комиссии',[c1,c2].concat(db.commissions.map(function(x,i){
-      var el=x.rate_type==='fix',rate=el?1:x.rate==null?null:x.rate/100,v=num(el?x.rate:x.base),r=i+2;
-      var row=[date(x.deal_date),null,compNo[x.company_id],rate,no(x.case_no,x.member_no),x.client_name,x.address];
-      P.forEach(function(p){row.push(p===x.product?v:null)});
-      var fee=v==null||rate==null?0:r2(v*rate);
-      return row.concat([{t:'n',v:fee,f:ref(3,r)+'*SUM('+ref(7,r)+':'+ref(14,r)+')'},x.invoice_no,date(x.invoiced_on),date(x.paid_on)]);
-    })),c1);
-    com['!merges']=[{s:{r:0,c:7},e:{r:0,c:10}},{s:{r:0,c:11},e:{r:0,c:13}}];
+    /* страховые полисы */
+    var coBy={},insBy={},clientByNo={};
+    db.companies.forEach(function(x){coBy[x.id]=x.name||''});
+    (db.insurances||[]).forEach(function(x){insBy[x.commission_id]=x});
+    clients.forEach(function(x){clientByNo[x.case_no+'.'+x.member_no]=x});
+    var ch=['Дата','Номер полиса','Компания по сотрудничеству','Компания страхового полиса','Клиент №','Имя','Фамилия','Дата окончания страхового полиса'];
+    sheet('Комиссии',[ch].concat(db.commissions.filter(function(x){return ['health','home','life','car'].indexOf(x.product)>=0||insBy[x.id]}).map(function(x){
+      var c=clientByNo[x.case_no+'.'+(x.member_no||0)]||{},i=insBy[x.id]||{};
+      return [date(x.deal_date),x.policy_number,coBy[x.company_id],x.insurance_company,
+        x.case_no==null?null:no(x.case_no,x.member_no),c.first_name||x.client_name,c.last_name,date(i.until)];
+    })),ch);
 
     /* комиссии посредникам */
     var med={};db.mediators.forEach(function(m){med[m.id]=m});
@@ -218,9 +216,9 @@
       if(handle===false)return; // окно закрыли — ничего не делаем
       toast('Готовлю файл…');
       return Promise.all([window.XLSXLIB(),sb.rpc('clients_list').then(chk),all('price_items','id'),all('client_amounts','id'),all('client_payments','id'),
-        all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id'),sb.rpc('tasks_export').then(chk)
+        all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('client_insurances','commission_id'),all('mediators','id'),all('mediator_commissions','id'),sb.rpc('tasks_export').then(chk)
       ]).then(function(r){
-        var X=r[0],wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10],tasks:r[11].tasks});
+        var X=r[0],wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],insurances:r[9],mediators:r[10],medcom:r[11],tasks:r[12].tasks});
         if(!handle){X.writeFile(wb,name);toast('Файл скачан в папку загрузок');return}
         return handle.createWritable().then(function(w){
           return w.write(X.write(wb,{type:'array',bookType:'xlsx'})).then(function(){return w.close()});

@@ -1,329 +1,128 @@
 (function(){
   'use strict';
-  /* Вкладка «Комиссии компаний» (лист «Комиссии компаний» из Excel), только для администратора.
-     В Excel под каждый вид услуги своя колонка (8 штук), а заполнена всегда одна. Здесь это две колонки: «Услуга» и «Сумма».
-     Ставка бывает двух видов:
-       pct — наша комиссия = сумма × процент;
-       fix — фиксированная сумма в евро (электрокомпании), сумма договора не нужна.
-     Ставки по паре «компания + услуга» лежат в таблице commission_rates; правятся они во вкладке «Справочник» → «Ставки комиссий»
-     (dict.js), здесь только читаются и подставляются в новую строку.
-     В самой строке ставка хранится своя: изменение справочника не пересчитывает старые сделки. */
+  /* Реестр страховых полисов. Дата окончания хранится в client_insurances,
+     чтобы карточки клиентов и напоминания продолжали использовать те же данные. */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate,validIso=C.validIso;
   var $=function(id){return document.getElementById(id)};
+  var rows=[],comps=[],clients=[],orig=null,seq=0,saving=false;
+  var flt={q:'',company:'',client:''},want=null;
 
-  var GROUPS=[
-    {k:'ins',l:'Страховка',p:[['health','Здоровья'],['home','Жилья'],['life','Смерти'],['car','Автомобиль']]},
-    {k:'edu',l:'Обучение',p:[['edu_20h','20 часов'],['edu_stay','Проживание'],['edu_camp','Лагерь']]},
-    {k:'el',l:'Электрокомпании',p:[['electricity','Электричество']]}
-  ];
-  var PROD={};
-  GROUPS.forEach(function(g){g.p.forEach(function(p){PROD[p[0]]={g:g.k,l:g.k==='el'?g.l:g.l+': '+p[1].toLowerCase()}})});
-
-  var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
-  var flt={q:'',company:'',product:'',client:'',status:''};
-
-  /* ---------- вычисления ---------- */
-  function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
-  function commission(r){
-    if(r.rate==null)return null;
-    if(r.rate_type==='fix')return r2(+r.rate);
-    return r.base==null?null:r2(r.base*r.rate/100);
-  }
-  function status(r){return r.paid_on?'paid':(r.invoiced_on||r.invoice_no?'wait':'new')}
-  var ST={new:['Счёт не выставлен','warn'],wait:['Ждём оплату','info'],paid:['Оплачено','ok']};
-  function money(v){return v==null?'':(+v).toLocaleString('ru-RU',{maximumFractionDigits:2})}
-  function numStr(v){return v==null?'':String(+v)}
-  // полный номер клиента, как на других вкладках: номер дела.номер человека в семье
-  function fullNo(r){return r.case_no==null?'':r.case_no+'.'+(r.member_no||0)}
-  function parseNum(s){
-    s=String(s==null?'':s).replace(/[\s€%]/g,'').replace(',','.');
-    if(s==='')return {v:null};
-    var n=Number(s);return isFinite(n)?{v:n}:{err:1};
-  }
-  function comp(id){return comps.filter(function(c){return c.id===id})[0]||null}
-  function compLabel(c){return c.name||'Без названия (№'+c.number+')'}
-  function byName(){return comps.slice().sort(function(a,b){return compLabel(a).localeCompare(compLabel(b),'ru',{numeric:true})})}
-  function rateOf(cid,prod){return rates[cid+':'+prod]||null}
-  function ratesOf(cid){return Object.keys(PROD).filter(function(p){return rateOf(cid,p)})}
-
-  /* ---------- загрузка ---------- */
   function chk(r){if(r&&r.error)throw r.error;return r}
+  function key(r){return r.id!=null?String(r.id):r._k}
+  function pick(r){return {deal_date:r.deal_date||null,policy_number:r.policy_number||null,company_id:r.company_id||null,
+    insurance_company:r.insurance_company||null,case_no:r.case_no==null?null:r.case_no,member_no:r.member_no||0,
+    client_name:r.client_name||null,until:r.until||null,notify_stop:r.notify_stop||null}}
+  function snap(){var o={};rows.forEach(function(r){o[key(r)]=pick(r)});return JSON.parse(JSON.stringify(o))}
+  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+  function dirty(){return !!orig&&!same(snap(),orig)}
+  function updateBar(){var b=$('cmBar');if(b)b.hidden=!dirty()}
+  function comp(id){return comps.filter(function(c){return c.id===id})[0]||null}
+  function compName(c){return c&&c.name||''}
+  function compOpts(r){return '<option value=""></option>'+comps.slice().sort(function(a,b){return compName(a).localeCompare(compName(b),'ru')}).map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compName(c))+'</option>'}).join('')}
+  function clientLabel(r){return CLIENTPICK.label(r)}
+
   function load(){
     return Promise.all([
       sb.from('commissions').select('*').order('deal_date').order('id').then(chk),
-      sb.from('commission_companies').select('*').order('number').then(chk),
-      sb.from('commission_rates').select('*').then(chk),
+      sb.from('commission_companies').select('id,name').order('name').then(chk),
+      sb.from('client_insurances').select('commission_id,until,notify_stop').then(chk),
       C.getClientLabels().then(function(a){return {data:a}})
     ]).then(function(rs){
-      rows=(rs[0].data||[]).map(function(r){r.base=r.base==null?null:+r.base;r.rate=r.rate==null?null:+r.rate;return r});
-      comps=rs[1].data||[];
-      rates={};(rs[2].data||[]).forEach(function(x){rates[x.company_id+':'+x.product]={rate_type:x.rate_type,rate:+x.rate}});
-      clients=rs[3].data||[];
-      orig=snap();
+      var ins={};(rs[2].data||[]).forEach(function(x){ins[x.commission_id]=x});
+      rows=(rs[0].data||[]).filter(function(r){return ['health','home','life','car'].indexOf(r.product)>=0||ins[r.id]}).map(function(r){
+        var i=ins[r.id]||{};r.until=i.until||null;r.notify_stop=i.notify_stop||null;return r;
+      });
+      comps=rs[1].data||[];clients=rs[3].data||[];orig=snap();
     });
   }
-
-  var want=null;
   function applyWant(){
-    if(!want)return;
-    var w=want;want=null;
-    var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn&&(!w.product||r.product===w.product)})[0];
-    flt={q:'',company:'',product:hit?w.product:'',client:hit&&hit.client_name?CLIENTPICK.label(hit):'',status:''};
-    var i=$('cmQ');if(i)i.value='';
+    if(!want)return;var w=want;want=null;
+    var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn})[0];
+    flt={q:'',company:'',client:hit&&hit.client_name?clientLabel(hit):''};$('cmQ').value='';
   }
-
-  /* ---------- черновик: в базу правки уходят по кнопке «Сохранить» ---------- */
-  var COLS=['deal_date','company_id','product','case_no','member_no','client_name','address','base','rate_type','rate','invoice_no','invoiced_on','paid_on'];
-  function key(r){return r.id!=null?String(r.id):r._k}
-  function pick(r){var o={};COLS.forEach(function(k){o[k]=r[k]==null?null:r[k]});return o}
-  function snap(){
-    var o={rows:{}};
-    rows.forEach(function(r){o.rows[key(r)]=pick(r)});
-    return JSON.parse(JSON.stringify(o));
-  }
-  function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
-  function isDirty(){
-    if(!orig)return false;
-    var s=snap();
-    return !same(s.rows,orig.rows);
-  }
-  function updateBar(){var b=$('cmBar');if(b)b.hidden=!isDirty()}
-  function saveAll(){
-    if(saving||!isDirty())return;
-    saving=true;$('cmSave').disabled=true;
-    var s=snap(),o=orig,chain=Promise.resolve();
-    function then(f){chain=chain.then(f).then(chk)}
-    // строки
-    var ins=[],gone=[];
-    Object.keys(s.rows).forEach(function(k){
-      if(!o.rows[k])ins.push(s.rows[k]);
-      else if(!same(s.rows[k],o.rows[k]))then(function(){return sb.from('commissions').update(s.rows[k]).eq('id',+k)});
-    });
-    Object.keys(o.rows).forEach(function(k){if(!s.rows[k])gone.push(+k)});
-    if(ins.length)then(function(){return sb.from('commissions').insert(ins)});
-    if(gone.length)then(function(){return sb.from('commissions').delete().in('id',gone)});
-    chain.then(function(){return load().then(function(){render();toast('Сохранено')})})
-      .catch(function(e){toast('Ошибка, часть изменений не сохранена: '+(e&&e.message||e))})
-      .then(function(){saving=false;$('cmSave').disabled=false;updateBar()});
-  }
-
-  /* ---------- вывод ---------- */
-  function matches(r,skipCompany){
-    if(r.id==null)return true; // новая строка не должна прятаться фильтром
-    if(!skipCompany&&flt.company&&String(r.company_id)!==flt.company)return false;
-    if(flt.product&&r.product!==flt.product)return false;
-    if(flt.client&&CLIENTPICK.label(r)!==flt.client)return false;
-    if(flt.status&&status(r)!==flt.status)return false;
-    var q=flt.q.trim().toUpperCase();
-    if(!q)return true;
-    var c=comp(r.company_id);
-    return LK.has([c?compLabel(c):'',r.client_name,fullNo(r),r.invoice_no].join(' '),q);
-  }
-  function total(list){return r2(list.reduce(function(s,r){return s+(commission(r)||0)},0))}
-  function renderSummary(){
-    var list=rows.filter(function(r){return matches(r)});
-    function by(s){return total(list.filter(function(r){return status(r)===s}))}
-    $('cmSum').innerHTML='Наша комиссия: <b>'+money(total(list))+' €</b> · оплачено: <b>'+money(by('paid'))+' €</b> · ждём оплату: <b>'+money(by('wait'))+' €</b> · счёт не выставлен: <b class="crit">'+money(by('new'))+' €</b>';
-  }
-  function inp(r,f,val,cls,extra){
-    return '<input class="ce '+cls+'" type="text" autocomplete="off" data-k="'+key(r)+'" data-f="'+f+'" value="'+esc(val==null?'':val)+'" '+(extra||'')+'>';
-  }
-  function dinp(r,f,label){return inp(r,f,r[f]?isoToRu(r[f]):'','dt','inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="'+label+'"')}
-  function coText(r){var c=comp(r.company_id);return c?esc(compLabel(c)):''}
-  function selCo(r){
-    return '<select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания"><option value=""></option>'
-      +byName().map(function(c){return '<option value="'+c.id+'"'+(r.company_id===c.id?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join('')+'</select>';
-  }
-  function prodText(r){return PROD[r.product]?esc(PROD[r.product].l).replace(': ',': <br>'):''}
-  function selProd(r){
-    return '<select class="ce" data-k="'+key(r)+'" data-f="product" aria-label="Услуга"><option value=""></option>'
-      +GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(r.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join('')+'</select>';
-  }
-  function cNo(r){var c=comp(r.company_id);return c?String(c.number):''}
-  function rateCell(r){
-    var fix=r.rate_type==='fix';
-    return '<span class="cmrate'+(fix?' fix':'')+'">'+inp(r,'rate',numStr(r.rate),'rt','inputmode="decimal" aria-label="Ставка"')
-      +'<button type="button" class="cmunit" data-unit="'+key(r)+'" title="'+(fix?'Фиксированная сумма. Нажмите, чтобы считать процентом':'Процент. Нажмите, чтобы указать фиксированную сумму')+'">'+(fix?'€ фикс.':'%')+'</button></span>';
-  }
-  function baseCell(r){
-    // при фиксированной комиссии сумма договора не участвует в расчёте
-    if(r.rate_type==='fix'&&r.base==null)return '<span class="hint">не нужна</span>';
-    return inp(r,'base',numStr(r.base),'mn','inputmode="decimal" aria-label="Сумма договора"');
-  }
-  function resCell(r){var v=commission(r);return v==null?'':'<b>'+money(v)+'</b>'}
-  function stCell(r){var s=ST[status(r)];return '<span class="bdg '+s[1]+'">'+s[0]+'</span>'}
-  var HEAD=['Дата','Компания','№ комп.','Услуга','Комиссия','Клиент','Адрес объекта','Сумма договора, €','Наша комиссия, €','Номер нашей фактуры','Счёт выставлен','Комиссия получена','Статус',''];
-  var openCards={}; // телефон: какие карточки развёрнуты
-  function tr(r){
-    var cells=[
-      ['dt',dinp(r,'deal_date','Дата')],
-      ['cmco','<span class="selw"><span class="selt">'+coText(r)+'</span>'+selCo(r)+'</span>'],
-      ['cmno',cNo(r)],
-      ['cmpr','<span class="selw"><span class="selt">'+prodText(r)+'</span>'+selProd(r)+'</span>'],
-      ['cmrt',rateCell(r)],
-      ['cmcl',inp(r,'client_name',CLIENTPICK.label(r),'','placeholder="Номер или имя" aria-label="Клиент"')],
-      ['cmad','<textarea class="ce" rows="2" data-k="'+key(r)+'" data-f="address" aria-label="Адрес объекта">'+esc(r.address||'')+'</textarea>'],
-      ['cmbs',baseCell(r)],
-      ['cmres ro',resCell(r)],
-      ['cmiv',inp(r,'invoice_no',r.invoice_no,'','aria-label="Номер фактуры"')],
-      ['dt',dinp(r,'invoiced_on','Дата выставления счёта')],
-      ['dt',dinp(r,'paid_on','Дата оплаты комиссии')],
-      ['cmst',stCell(r)],
-      ['cmx','<button type="button" class="lnx" data-del="'+key(r)+'" title="Удалить строку" aria-label="Удалить строку">×</button>']
-    ];
-    var open=r.id==null||openCards[key(r)];
-    return '<tr class="row'+(open?' open':'')+'" data-k="'+key(r)+'">'+cells.map(function(c,i){return '<td class="'+c[0]+'" data-l="'+HEAD[i]+'">'+c[1]+'</td>'}).join('')
-      +'<td class="mo"><button type="button" class="lnadd" data-card="'+key(r)+'">'+(open?'Свернуть':'Все поля')+'</button></td></tr>';
-  }
-  // фильтры стоят прямо в шапке таблицы, под названием колонки
-  function fSel(f,all,opts){
-    return '<select class="inl cmsel hflt" data-flt="'+f+'" aria-label="Фильтр: '+esc(all)+'"><option value="">'+esc(all)+'</option>'+opts+'</select>';
-  }
-  function clientOpts(sel){
-    var seen={};rows.forEach(function(r){if(r.client_name)seen[CLIENTPICK.label(r)]=1});
-    return Object.keys(seen).sort(function(a,b){return (/^\d/.test(b)-/^\d/.test(a))||a.localeCompare(b,'ru',{numeric:true})}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
-  }
-  function headCell(i,h){
-    var sel='';
-    if(i===1)sel=fSel('company','Все',byName().map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join(''));
-    else if(i===3)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
-    else if(i===5)sel=fSel('client','Все',clientOpts(flt.client));
-    else if(i===12)sel=fSel('status','Любой',Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(flt.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join(''));
-    return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
-  }
-  function renderTable(){
-    var list=rows.filter(function(r){return matches(r)});
-    var wrap=$('cmTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
-    $('cmTbl').innerHTML='<thead><tr>'+HEAD.map(function(h,i){return headCell(i,h)}).join('')+'</tr></thead><tbody>'
-      +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Комиссий пока нет.')+'</td></tr>')+'</tbody>';
-    wrap.scrollTop=st;wrap.scrollLeft=sl;
+  function dateInput(r,field,label){return '<input class="ce dt" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="'+label+'" data-k="'+key(r)+'" data-f="'+field+'" value="'+esc(r[field]?isoToRu(r[field]):'')+'">'}
+  function textInput(r,field,label,placeholder){return '<input class="ce" type="text" autocomplete="off" aria-label="'+label+'" placeholder="'+placeholder+'" data-k="'+key(r)+'" data-f="'+field+'" value="'+esc(r[field]||'')+'">'}
+  function matches(r){
+    if(flt.company&&String(r.company_id)!==flt.company)return false;
+    if(flt.client&&clientLabel(r)!==flt.client)return false;
+    var q=flt.q.trim().toUpperCase();if(!q)return true;
+    var c=comp(r.company_id);return [r.policy_number,r.insurance_company,c&&c.name,clientLabel(r)].join(' ').toUpperCase().indexOf(q)>=0;
   }
   function render(){
-    renderTable();renderSummary();updateBar();
+    var list=rows.filter(matches),h=['Дата','Номер полиса','Компания по сотрудничеству','Компания страхового полиса','Клиент','Дата окончания страхового полиса',''];
+    var companyFilter='<select class="inl cmsel hflt" data-flt="company" aria-label="Фильтр компании"><option value="">Все компании</option>'+comps.map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(c.name||'')+'</option>'}).join('')+'</select>';
+    var clientSet={};rows.forEach(function(r){if(r.client_name)clientSet[clientLabel(r)]=1});
+    var clientFilter='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр клиента"><option value="">Все клиенты</option>'+Object.keys(clientSet).sort().map(function(n){return '<option'+(flt.client===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>';
+    $('cmTbl').innerHTML='<thead><tr>'+h.map(function(x,i){return '<th>'+x+(i===2?'<br>'+companyFilter:i===4?'<br>'+clientFilter:'')+'</th>'}).join('')+'</tr></thead><tbody>'+
+      (list.length?list.map(function(r){return '<tr class="row" data-k="'+key(r)+'">'+
+        '<td class="dt" data-l="Дата">'+dateInput(r,'deal_date','Дата')+'</td>'+
+        '<td data-l="Номер полиса">'+textInput(r,'policy_number','Номер полиса','Номер полиса')+'</td>'+
+        '<td data-l="Компания по сотрудничеству"><select class="ce" data-k="'+key(r)+'" data-f="company_id" aria-label="Компания по сотрудничеству">'+compOpts(r)+'</select></td>'+
+        '<td data-l="Компания страхового полиса">'+textInput(r,'insurance_company','Компания страхового полиса','Страховая компания')+'</td>'+
+        '<td class="cmcl" data-l="Клиент">'+textInput(r,'client_name','Клиент','Номер или имя')+'</td>'+
+        '<td class="dt" data-l="Дата окончания страхового полиса">'+dateInput(r,'until','Дата окончания страхового полиса')+'</td>'+
+        '<td><button type="button" class="lnx" data-del="'+key(r)+'" aria-label="Удалить полис">×</button></td></tr>'}).join(''):'<tr><td colspan="'+h.length+'" class="empty">Полисов пока нет.</td></tr>')+'</tbody>';
+    updateBar();
   }
-  // после правки перерисовываем только зависимые ячейки, чтобы не сбивать фокус
-  function refresh(r){
-    var t=$('cmTbl').querySelector('tr.row[data-k="'+key(r)+'"]');if(!t)return;
-    t.querySelector('.cmco .selt').innerHTML=coText(r);
-    t.querySelector('.cmno').innerHTML=cNo(r);
-    t.querySelector('.cmres').innerHTML=resCell(r);
-    t.querySelector('.cmpr .selt').innerHTML=prodText(r);
-    t.querySelector('.cmst').innerHTML=stCell(r);
-    var rt=t.querySelector('input[data-f="rate"]');
-    if(rt!==document.activeElement)t.querySelector('.cmrt').innerHTML=rateCell(r);
-    var bs=t.querySelector('input[data-f="base"]');
-    if(!bs||bs!==document.activeElement)t.querySelector('.cmbs').innerHTML=baseCell(r);
-    var cl=t.querySelector('input[data-f="client_name"]');
-    if(cl!==document.activeElement)cl.value=CLIENTPICK.label(r);
-    renderSummary();updateBar();
+  function dbRow(r){return {deal_date:r.deal_date,policy_number:r.policy_number||null,company_id:r.company_id||null,
+    insurance_company:r.insurance_company||null,case_no:r.case_no,member_no:r.member_no||0,client_name:r.client_name||null,
+    product:'health',rate_type:'pct'};}
+  function save(){
+    if(saving||!dirty())return;
+    var s=snap(),old=orig,changes=[],gone=[];
+    rows.forEach(function(r){var k=key(r);if(!old[k]||!same(s[k],old[k]))changes.push({r:r,fresh:!old[k]})});
+    Object.keys(old).forEach(function(k){if(!s[k])gone.push(+k)});
+    if(rows.some(function(r){return r.until&&r.case_no==null})){toast('Для уведомлений выберите клиента у каждого полиса со сроком окончания');return}
+    saving=true;$('cmSave').disabled=true;var chain=Promise.resolve();
+    changes.forEach(function(x){chain=chain.then(function(){
+      var q=x.fresh?sb.from('commissions').insert(dbRow(x.r)).select('id').single():sb.from('commissions').update(dbRow(x.r)).eq('id',x.r.id).select('id').single();
+      return q.then(function(res){chk(res);x.r.id=res.data.id;return sb.from('client_insurances').upsert({commission_id:x.r.id,until:x.r.until||null,
+        notify_stop:x.r.notify_stop&&x.r.notify_stop===x.r.until?x.r.notify_stop:null},{onConflict:'commission_id'}).then(chk)});
+    })});
+    if(gone.length)chain=chain.then(function(){return sb.from('client_insurances').delete().in('commission_id',gone).then(chk)})
+      .then(function(){return sb.from('commissions').delete().in('id',gone).then(chk)});
+    chain.then(function(){return load().then(function(){render();toast('Сохранено')})}).catch(function(e){toast('Ошибка сохранения: '+(e&&e.message||e))})
+      .then(function(){saving=false;$('cmSave').disabled=false;updateBar()});
   }
-
-  /* ---------- правки ---------- */
-  function row(k){return rows.filter(function(r){return key(r)===k})[0]}
-  function applyRate(r){
-    if(r.company_id==null)return;
-    // у компании одна услуга: подставляем и её
-    var only=ratesOf(r.company_id);
-    if(!r.product&&only.length===1){
-      r.product=only[0];
-      var s=$('cmTbl').querySelector('select[data-k="'+key(r)+'"][data-f="product"]');if(s)s.value=r.product;
-    }
-    var x=r.product&&rateOf(r.company_id,r.product);
-    if(x){r.rate_type=x.rate_type;r.rate=x.rate}
-    else{r.rate_type=r.product==='electricity'?'fix':'pct';r.rate=null}
-  }
-  function change(el){
-    var r=row(el.getAttribute('data-k')),f=el.getAttribute('data-f');if(!r||!f)return;
-    var v=el.value.trim();
-    if(f==='base'||f==='rate'){
-      var m=parseNum(v);
-      if(m.err){el.classList.add('bad');toast('Введите число');return}
-      v=m.v;el.value=numStr(v);
-    }else if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){
-      if(!v)v=null;else{v=ruToIso(v);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
+  function update(el){
+    var r=rows.filter(function(x){return key(x)===el.dataset.k})[0];if(!r)return;
+    var f=el.dataset.f,v=el.value.trim();
+    if(f==='deal_date'||f==='until'){
+      if(v){v=ruToIso(v);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
+      else v=null;
     }else if(f==='company_id')v=v?+v:null;
     else v=v.replace(/\s*\n\s*/g,' ')||null;
-    el.classList.remove('bad');
-    r[f]=v;
-    if(f==='company_id'||f==='product')applyRate(r);
+    el.classList.remove('bad');r[f]=v;
     if(f==='client_name'){
-      var p=CLIENTPICK.parse(el.value,clients,r);
-      r.case_no=p.case_no;r.member_no=p.member_no;r.client_name=p.client_name;
-      el.value=CLIENTPICK.label(r);
-      if(p.same)toast('Клиентов с таким именем несколько, проверьте номер');
+      var p=CLIENTPICK.parse(el.value,clients,r);r.case_no=p.case_no;r.member_no=p.member_no;r.client_name=p.client_name;
+      el.value=clientLabel(r);if(p.same)toast('Клиентов с таким именем несколько, проверьте номер');
     }
-    refresh(r);
+    updateBar();
   }
   function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-  function addRow(){
-    var r={id:null,_k:'n'+(++seq),deal_date:today(),company_id:flt.company?+flt.company:null,product:null,case_no:null,member_no:0,client_name:null,address:null,base:null,rate_type:'pct',rate:null,invoice_no:null,invoiced_on:null,paid_on:null};
-    applyRate(r);rows.push(r);render();
-    var t=$('cmTbl').querySelector('tr.row[data-k="'+r._k+'"]');
-    if(t){t.scrollIntoView({block:'nearest'});t.querySelector('select[data-f="company_id"]').focus()}
-  }
+  function add(){var r={id:null,_k:'n'+(++seq),deal_date:today(),policy_number:null,company_id:flt.company?+flt.company:null,
+    insurance_company:null,case_no:null,member_no:0,client_name:null,until:null,notify_stop:null,product:'health'};rows.unshift(r);render();
+    var x=$('cmTbl').querySelector('tr[data-k="'+r._k+'"]');if(x)x.querySelector('input[data-f="policy_number"]').focus();}
 
-  /* ---------- панель ---------- */
   function build(){
-    $('comPane').innerHTML='<div class="apbar">'
-      +'<button type="button" class="btn" id="cmNew">+ Новая комиссия</button>'
-      +'<input class="inl apq" type="search" id="cmQ" placeholder="Компания, клиент, фактура" autocomplete="off">'
-      +'<button type="button" class="btn small ghost" id="cmRatesBtn" title="Компании, услуги и проценты правятся в Справочнике">Ставки — в Справочнике</button>'
-      +'<span class="apsum" id="cmSum"></span></div>'
-      +'<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'
-      +'<div class="savebar" id="cmBar" role="region" aria-label="Сохранение комиссий" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
-      +'<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
-    $('cmNew').addEventListener('click',addRow);
-    $('cmQ').addEventListener('input',function(){flt.q=this.value;render()});
-    $('cmRatesBtn').addEventListener('click',function(){
-      if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
-      if(window.DICT)DICT.goRates();
-      $('dictBtn').click();
-    });
-    $('cmSave').addEventListener('click',saveAll);
+    $('comPane').innerHTML='<div class="apbar"><button type="button" class="btn" id="cmNew">+ Новый полис</button>'+
+      '<input class="inl apq" type="search" id="cmQ" placeholder="Полис, компания, клиент" autocomplete="off"></div>'+
+      '<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'+
+      '<div class="savebar" id="cmBar" role="region" aria-label="Сохранение полисов" hidden><span class="sbmsg">Есть несохранённые изменения</span>'+
+      '<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
+    $('cmNew').addEventListener('click',add);$('cmSave').addEventListener('click',save);
     $('cmCancel').addEventListener('click',function(){load().then(function(){render();toast('Изменения отменены')})});
-    var p=$('comPane');
-    CLIENTPICK.attach(p,function(){return clients});
-    p.addEventListener('input',function(e){
-      var f=e.target.getAttribute('data-f');
-      if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
-    });
-    p.addEventListener('change',function(e){
-      if(e.target.hasAttribute('data-flt')){flt[e.target.getAttribute('data-flt')]=e.target.value;render()}
-      else if(e.target.hasAttribute('data-f'))change(e.target);
-    });
-    p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
-    p.addEventListener('click',function(e){
-      var b=e.target.closest('button');if(!b)return;
-      if(b.hasAttribute('data-card')){
-        var k=b.getAttribute('data-card'),card=b.closest('tr');
-        openCards[k]=card.classList.toggle('open');
-        b.textContent=openCards[k]?'Свернуть':'Все поля';
-        return;
-      }
-      if(b.hasAttribute('data-unit')){
-        var r=row(b.getAttribute('data-unit'));
-        r.rate_type=r.rate_type==='fix'?'pct':'fix';r.rate=null;
-        refresh(r);
-      }else if(b.hasAttribute('data-del')){
-        var k=b.getAttribute('data-del'),x=row(k);
-        if(x.id!=null&&!window.confirm('Удалить строку? Она исчезнет из базы после сохранения.'))return;
-        rows=rows.filter(function(r){return key(r)!==k});render();
-      }
-    });
+    $('cmQ').addEventListener('input',function(){flt.q=this.value;render()});
+    CLIENTPICK.attach($('comPane'),function(){return clients});
+    $('comPane').addEventListener('input',function(e){if(e.target.dataset.f==='deal_date'||e.target.dataset.f==='until')e.target.value=maskDate(e.target.value)});
+    $('comPane').addEventListener('change',function(e){if(e.target.dataset.f)update(e.target);else if(e.target.dataset.flt){flt[e.target.dataset.flt]=e.target.value;render()}});
+    $('comPane').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(!b)return;var k=b.dataset.del,r=rows.filter(function(x){return key(x)===k})[0];
+      if(r&&r.id!=null&&!window.confirm('Удалить полис?'))return;rows=rows.filter(function(x){return key(x)!==k});render()});
   }
   build();
-
-  /* видимость вкладки и кнопок задаёт acl.js по правам группы (права проверяет и сама база) */
-
-  window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
-  window.COMM={
-    // из «Списка дел»: при следующем открытии показать строки только этого клиента (фильтры в шапке таблицы)
-    filter:function(cn,mn,product){want={cn:cn,mn:mn,product:product||''}},
-    show:function(){return load().then(applyWant).then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',client:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
-    isDirty:isDirty,
-    GROUPS:GROUPS,PROD:PROD,
-    _t:{commission:commission,status:status}
-  };
+  window.addEventListener('beforeunload',function(e){if(dirty()){e.preventDefault();e.returnValue=''}});
+  window.COMM={filter:function(cn,mn){want={cn:cn,mn:mn}},show:function(){return load().then(applyWant).then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
+    reset:function(){rows=[];comps=[];clients=[];orig=null;flt={q:'',company:'',client:''};$('cmTbl').innerHTML='';$('cmBar').hidden=true;$('tabCom').hidden=true},isDirty:dirty,
+    GROUPS:[],PROD:{}};
 })();
