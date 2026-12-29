@@ -21,6 +21,7 @@
   GROUPS.forEach(function(g){g.p.forEach(function(p){PROD[p[0]]={g:g.k,l:g.k==='el'?g.l:g.l+': '+p[1].toLowerCase()}})});
 
   var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
+  var dateDir=''; // сортировка по дате: '' — как загружено, 'asc', 'desc'
   var flt={q:'',company:'',product:'',client:'',status:''};
 
   /* ---------- вычисления ---------- */
@@ -192,6 +193,7 @@
   }
   function headCell(i,h){
     var sel='';
+    if(i===0)return '<th aria-sort="'+(dateDir==='asc'?'ascending':dateDir==='desc'?'descending':'none')+'"><button type="button" class="cmsort" data-sortdate title="Сортировать по дате">'+h+' '+(dateDir==='asc'?'▲':dateDir==='desc'?'▼':'↕')+'</button></th>';
     if(i===1)sel=fSel('company','Все',byName().map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join(''));
     else if(i===5)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
     else if(i===7)sel=fSel('client','Все',clientOpts(flt.client));
@@ -200,6 +202,13 @@
   }
   function renderTable(){
     var list=rows.filter(function(r){return matches(r)});
+    // новые несохранённые строки остаются внизу, строки без даты — после датированных
+    if(dateDir)list.sort(function(a,b){
+      if((a.id==null)!==(b.id==null))return a.id==null?1:-1;
+      if(a.id==null)return 0;
+      if(!a.deal_date||!b.deal_date)return (a.deal_date?0:1)-(b.deal_date?0:1);
+      return a.deal_date.localeCompare(b.deal_date)*(dateDir==='asc'?1:-1);
+    });
     var wrap=$('cmTbl').parentNode,st=wrap.scrollTop,sl=wrap.scrollLeft;
     $('cmTbl').innerHTML='<thead><tr>'+HEAD.map(function(h,i){return headCell(i,h)}).join('')+'</tr></thead><tbody>'
       +(list.length?list.map(tr).join(''):'<tr><td colspan="'+HEAD.length+'" class="empty">'+(rows.length?'Ничего не найдено.':'Комиссий пока нет.')+'</td></tr>')+'</tbody>';
@@ -305,6 +314,10 @@
         var k=b.getAttribute('data-card'),card=b.closest('tr');
         openCards[k]=card.classList.toggle('open');
         b.textContent=openCards[k]?'Свернуть':'Все поля';
+        return;
+      }
+      if(b.hasAttribute('data-sortdate')){
+        dateDir=dateDir==='desc'?'asc':'desc';render();
         return;
       }
       if(b.hasAttribute('data-unit')){
