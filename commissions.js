@@ -196,7 +196,7 @@
     else if(i===5)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
     else if(i===7)sel=fSel('client','Все',clientOpts(flt.client));
     else if(i===14)sel=fSel('status','Любой',Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(flt.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join(''));
-    return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
+    return '<th>'+h.replace('Сумма договора, €','Сумма договора,<br>€')+(sel?'<br>'+sel:'')+'</th>';
   }
   function renderTable(){
     var list=rows.filter(function(r){return matches(r)});
