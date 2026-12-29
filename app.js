@@ -30,7 +30,7 @@
     {k:'addr_city',l:'Municipio',t:'text',up:true,grp:'addr',ac:'c'},
     {k:'addr_province',l:'Provincia',t:'text',up:true,grp:'addr',kind:'prov',ac:'c'},
     {k:'addr_zip',l:'Código postal',t:'text',grp:'addr',kind:'cp',ac:'z'},
-    {k:'addr_home',l:'Адрес в своей стране',t:'text',cls:'full'},
+    {k:'addr_home',l:'Адрес в своей стране',t:'text',cls:'full',extra:'addr_home_more'},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
     {k:'country',l:'Страна',kind:'country'},
     {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
@@ -50,12 +50,14 @@
     {k:'phone_wa',kind:'bool'},
     {k:'phone_es_wa',kind:'bool'},
     {k:'phone_more',kind:'phmore',of:'phone'}, // ещё телефоны: в черновике — строка JSON [{no,wa}]
-    {k:'phone_es_more',kind:'phmore',of:'phone_es'}
+    {k:'phone_es_more',kind:'phmore',of:'phone_es'},
+    {k:'addr_more',kind:'admore'},      // ещё адреса: в черновике — строка JSON [{type,street,…,zip}]
+    {k:'addr_home_more',kind:'homemore'} // ещё адреса в своей стране: строка JSON [строка]
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
   // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
   var CAT_KEYS={
-    contacts:['phone','phone_wa','phone_more','phone_es','phone_es_wa','phone_es_more','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
+    contacts:['phone','phone_wa','phone_more','phone_es','phone_es_wa','phone_es_more','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home','addr_more','addr_home_more'],
     personal:['passport_no','passport_expires','birth_date','sex','marital_status','nie','tax_id','snils','mother','father','birth_place'],
     bank:['bank_account','bank_name','more_accounts'],
     residence:['residence_type','residence_until','residence_notify_stop']
@@ -122,7 +124,7 @@
   function blank(){var d={};FIELDS.forEach(function(f){d[f.k]=f.pre||''});return d}
   function fromRow(r){
     var d={};
-    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}if(f.kind==='accmore'){d[f.k]=accStr(r[f.k]);return}if(f.kind==='phmore'){d[f.k]=phStr(r[f.k],F[f.of].pre);return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
+    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}if(f.kind==='accmore'){d[f.k]=accStr(r[f.k]);return}if(f.kind==='phmore'){d[f.k]=phStr(r[f.k],F[f.of].pre);return}if(f.kind==='admore'){d[f.k]=adStr(r[f.k]);return}if(f.kind==='homemore'){d[f.k]=homeStr(r[f.k]);return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
     return d;
   }
   /* ---------- дополнительные телефоны ---------- */
@@ -160,6 +162,69 @@
       if(nv!==el.value){el.value=nv;try{el.setSelectionRange(nv.length,nv.length)}catch(_){}}
     }
     phSync(el.closest('[data-phcell]'));return true;
+  }
+  /* ---------- дополнительные адреса ---------- */
+  // Пустые адреса не считаются; порядок ключей один и тот же (для сравнения «изменено»).
+  function adKey(k){return k.slice(5)}
+  function adStr(list){
+    var a=(Array.isArray(list)?list:[]).map(function(x){var o={};ADDR_KEYS.forEach(function(k){o[adKey(k)]=String(x&&x[adKey(k)]||'').trim()});return o})
+      .filter(function(o){return Object.keys(o).some(function(k){return o[k]})});
+    return a.length?JSON.stringify(a):'';
+  }
+  function homeStr(list){
+    var a=(Array.isArray(list)?list:[]).map(function(x){return String(x||'').trim()}).filter(Boolean);
+    return a.length?JSON.stringify(a):'';
+  }
+  function zipBad(v){return !!v&&!provOf(v)}
+  function adDel(m){return editable(m)?'<button class="btn small ghost addel" type="button" data-addel="1" title="Убрать этот адрес" aria-label="Убрать этот адрес">× Убрать</button>':''}
+  function adBlock(m,o,n){
+    return '<fieldset class="addr full adx"><legend>Адрес '+n+'</legend>'+ADDR_KEYS.map(function(k){
+      var f=F[k],s=adKey(k),v=o[s]||'',at=' class="inl'+(f.kind==='cp'&&zipBad(v)?' bad':'')+'" data-adx="'+s+'" type="text" value="'+esc(v)+'" autocomplete="off"';
+      if(f.kind==='cp')at+=' inputmode="numeric" maxlength="5" placeholder="03014"';
+      if(f.kind==='via')at+=' list="viaList" placeholder="CALLE"';
+      if(f.up)at+=' autocapitalize="characters" spellcheck="false"';
+      return '<label class="a'+f.ac+'">'+esc(f.l)+'<input'+at+'></label>';
+    }).join('')+adDel(m)+'</fieldset>';
+  }
+  function adHtml(m){
+    if(!F.addr_more||!fOk(F.addr_more))return '';
+    return accList(drafts[m]&&drafts[m].addr_more).map(function(o,i){return adBlock(m,o,i+2)}).join('')
+      +(editable(m)?'<button class="hlnk sm phadd" type="button" data-adadd="'+m+'">+ Адрес</button>':'');
+  }
+  function homeRow(m,v){
+    return '<div class="phline homex"><input class="inl" type="text" data-homex="1" value="'+esc(v)+'" autocomplete="off" aria-label="Ещё адрес в своей стране">'
+      +(editable(m)?'<button class="btn small ghost" type="button" data-homedel="1" title="Убрать этот адрес" aria-label="Убрать этот адрес">×</button>':'')+'</div>';
+  }
+  function homeHtml(m,d){
+    return '<div class="homecell" data-homecell="'+m+'">'+fieldHtml(F.addr_home,m,d.addr_home)+accList(d.addr_home_more).map(function(v){return homeRow(m,v)}).join('')
+      +(editable(m)?'<button class="hlnk sm phadd" type="button" data-homeadd="'+m+'">+ Адрес</button>':'')+'</div>';
+  }
+  // Значения дополнительных адресов переносятся из полей в черновик.
+  function adSync(box){
+    var d=drafts[Number(box.getAttribute('data-adcell'))];if(!d)return;
+    d.addr_more=adStr(Array.prototype.map.call(box.querySelectorAll('.adx'),function(r){
+      var o={};Array.prototype.forEach.call(r.querySelectorAll('[data-adx]'),function(i){o[i.getAttribute('data-adx')]=i.value});return o}));
+    updateBar();
+  }
+  function homeSync(box){
+    var d=drafts[Number(box.getAttribute('data-homecell'))];if(!d)return;
+    d.addr_home_more=homeStr(Array.prototype.map.call(box.querySelectorAll('[data-homex]'),function(i){return i.value}));
+    updateBar();
+  }
+  function onAdInput(el){
+    if(!el.hasAttribute)return false;
+    var s=el.getAttribute('data-adx');
+    if(!s&&!el.hasAttribute('data-homex'))return false;
+    var f=s?F['addr_'+s]:F.addr_home_more,v=el.value;
+    if(s&&f.up){var up=v.toUpperCase();if(up!==v){var p=el.selectionStart;el.value=up;try{el.setSelectionRange(p,p)}catch(_){}}}
+    if(s==='zip'){
+      var cv=el.value.replace(/\D/g,'').slice(0,5);if(cv!==el.value)el.value=cv;
+      var pv=provOf(cv),pi=el.closest('.adx').querySelector('[data-adx="province"]');
+      if(pv&&(!pi.value.trim()||pi.value===pi.getAttribute('data-auto'))){pi.value=pv;pi.setAttribute('data-auto',pv)}
+      el.classList.toggle('bad',cv.length===5&&!pv);
+    }
+    if(s)adSync(el.closest('[data-adcell]'));else homeSync(el.closest('[data-homecell]'));
+    return true;
   }
   /* ---------- банковские счета ---------- */
   // Банки Испании и общеевропейские; в поле «Банк» можно вписать и любой другой.
@@ -506,7 +571,7 @@
   function clearPrev(){Object.keys(prev).forEach(function(k){dropPrev(k)});closeZoom()}
   function closeZoom(){var z=$('zoom');if(z)z.hidden=true}
   function addrHtml(m,d){
-    return '<fieldset class="addr full"><legend>Адрес</legend>'+ADDR_KEYS.map(function(k){return fieldHtml(F[k],m,d[k])}).join('')+'</fieldset>';
+    return '<div class="adwrap" data-adcell="'+m+'"><fieldset class="addr full"><legend>Адрес</legend>'+ADDR_KEYS.map(function(k){return fieldHtml(F[k],m,d[k])}).join('')+'</fieldset>'+adHtml(m)+'</div>';
   }
   function formHtml(m){
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
@@ -520,7 +585,8 @@
       // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
       if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
       if(f.k==='second_last_name'&&F.last_name&&fOk(F.last_name))return;
-      if(f.kind==='bankname'||f.kind==='accmore'||f.kind==='phmore')return;
+      if(f.kind==='bankname'||f.kind==='accmore'||f.kind==='phmore'||f.kind==='admore'||f.kind==='homemore')return;
+      if(f.k==='addr_home'){h+=homeHtml(m,d);return}
       if(f.kind==='accounts'){h+=accHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
@@ -592,7 +658,7 @@
     var nos=visibleNos().filter(function(n){return n>0});
     Object.keys(drafts).forEach(function(k){k=+k;if(k>0&&!saved[k]&&nos.indexOf(k)<0){delete drafts[k];delete initial[k]}});
     nos.forEach(function(n){
-      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.addr_home=drafts[0].addr_home;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
+      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.addr_home=drafts[0].addr_home;d.addr_home_more=drafts[0].addr_home_more;d.addr_more=drafts[0].addr_more;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
     });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
@@ -670,6 +736,7 @@
   $('main').addEventListener('input',function(e){
     if(onInsInput(e.target))return;
     if(onPhInput(e.target))return;
+    if(onAdInput(e.target))return;
     if(e.target.hasAttribute&&e.target.hasAttribute('data-accx')){accSync(e.target.closest('.accs'));return}
     if(onWaBox(e))return;
     if(!sync(e.target))return;
@@ -680,6 +747,7 @@
   $('main').addEventListener('change',function(e){
     if(e.target.hasAttribute&&e.target.hasAttribute('data-insid'))return;
     if(onPhInput(e.target))return;
+    if(onAdInput(e.target))return;
     if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
@@ -711,6 +779,23 @@
     }
     if(b.hasAttribute('data-phdel')){
       var pc=b.closest('[data-phcell]');b.closest('.phx').remove();phSync(pc);return;
+    }
+    if(b.hasAttribute('data-adadd')){
+      var am=Number(b.getAttribute('data-adadd'));
+      b.insertAdjacentHTML('beforebegin',adBlock(am,{},b.parentNode.querySelectorAll('.adx').length+2));
+      b.previousElementSibling.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-addel')){
+      var aw=b.closest('[data-adcell]');b.closest('.adx').remove();
+      Array.prototype.forEach.call(aw.querySelectorAll('.adx legend'),function(l,i){l.textContent='Адрес '+(i+2)});
+      adSync(aw);return;
+    }
+    if(b.hasAttribute('data-homeadd')){
+      b.insertAdjacentHTML('beforebegin',homeRow(Number(b.getAttribute('data-homeadd')),''));
+      b.previousElementSibling.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-homedel')){
+      var hc=b.closest('[data-homecell]');b.parentNode.remove();homeSync(hc);return;
     }
     if(b.hasAttribute('data-accadd')){
       b.insertAdjacentHTML('beforebegin',accRow(Number(b.getAttribute('data-accadd')),'','',true));
@@ -1137,7 +1222,7 @@
         if(m>0){o[f.k]=null;return}
         var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
       }
-      if(f.kind==='accmore'||f.kind==='phmore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
+      if(f.kind==='accmore'||f.kind==='phmore'||f.kind==='admore'||f.kind==='homemore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
       var v=norm(d[f.k]).trim();
       if(f.up)v=v.toUpperCase();
       if(f.req)v=v.replace(/\s+/g,' ');
@@ -1160,6 +1245,9 @@
         if(f.main&&m>0)return;
         if(errOf(f,drafts[m][f.k])){bad=true;touched[m+':'+f.k]=1;refreshHint(m,f.k)}
       });
+    });
+    nos.forEach(function(m){
+      if(accList(drafts[m].addr_more).some(function(o){return zipBad(o.zip)}))bad=true;
     });
     insIds.forEach(function(id){var u=insDraft[id].until;if(u&&!validIso(u))bad=true});
     if(bad){toast('Проверьте выделенные поля');return}

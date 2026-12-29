@@ -86,7 +86,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .accs .accrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 30px;gap:6px;align-self:stretch;align-items:center}
 .accs .accrow input{width:100%;min-width:0;font-size:12px}
 .accs .accrow .btn{padding-left:0;padding-right:0;justify-content:center}
-.g2>fieldset.addr{grid-column:1/-1;margin:0;padding:8px 12px 4px;border:1px solid var(--addr-line);background:var(--addr-bg);border-radius:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
+.g2 fieldset.addr{grid-column:1/-1;margin:0;padding:8px 12px 4px;border:1px solid var(--addr-line);background:var(--addr-bg);border-radius:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
 .addr legend{font-size:13px;font-weight:700;padding:0 6px}
 .addr label.as,.addr label.ac{grid-column:1/-1}
 @container (min-width:760px){
@@ -206,6 +206,8 @@ select.inl{appearance:auto}
 @media (min-width:761px){.phline input.inl{font-size:13px}}
 .phline .btn{width:30px;padding-left:0;padding-right:0;justify-content:center}
 .phadd{align-self:flex-start}
+.g2>.adwrap,.g2>.homecell{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.addr .addel{grid-column:1/-1;justify-self:end}
 .g2 .wa-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:20px}
 .g2 .wa-chk{flex-direction:row;align-items:center;gap:5px;font-weight:500;font-size:12.5px;color:var(--muted);cursor:pointer}
 .g2 .wa-chk input{width:auto;margin:0}
@@ -1980,7 +1982,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr2"></script>
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=ph1"></script>
+<script src="app.js?v=ad1"></script>
 <script src="apps.js?v=m6"></script>
 <script src="dict.js?v=tp6"></script>
 <script src="docs.js?v=sf1"></script>
@@ -1994,9 +1996,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tasks.js?v=grp3"></script>
 <script src="access.js?v=mg1"></script>
 <script src="grants.js?v=mg1"></script>
-<script src="review.js?v=rv6"></script>
+<script src="review.js?v=rv7"></script>
 <script src="import.js?v=tk7"></script>
-<script src="export.js?v=ph1"></script>
+<script src="export.js?v=ad1"></script>
 <script>
 (function(){
   var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');
