@@ -56,7 +56,7 @@
   }
   function stageOf(a){
     var rs=sortReqs(a).filter(function(q){return q.requested_on&&validIso(q.requested_on)}),n=rs.length,last=rs[n-1];
-    if(a.decision)return {txt:'Решение: '+a.decision,cls:a.decision==='positivo'?'ok':'bad',done:true};
+    if(a.decision)return {txt:'Решение: '+a.decision,cls:a.decision==='positivo'?'ok':(a.decision==='cambiado'?'warn':'bad'),done:true};
     if(last&&!last.answered_on)return {txt:'Дозапрос '+n+': нужно ответить',cls:'warn',wait:last};
     if(last)return {txt:'Ответ на дозапрос '+n+' подан, ждём решения',cls:'info'};
     if(a.filed_on)return {txt:'Подано, ждём решения',cls:'info'};
@@ -131,7 +131,7 @@
       +'<select class="svcpick" tabindex="-1" aria-label="Выбрать из справочника">'+o+'</select></div>';
   }
   function decSel(a){
-    return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value="">нет решения</option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option></select></div>';
+    return '<div class="selw"><span class="selt">'+esc(a.decision||'')+'</span><select class="ce" data-k="decision"><option value="">нет решения</option><option'+(a.decision==='positivo'?' selected':'')+'>positivo</option><option'+(a.decision==='negativo'?' selected':'')+'>negativo</option><option'+(a.decision==='cambiado'?' selected':'')+'>cambiado</option></select></div>';
   }
   function reqLines(r,key){
     var h=r.reqs.map(function(q,i){
@@ -536,7 +536,7 @@
       +'<label>Виза до'+dateInp('',cur.d.visa_until,'data-k="visa_until"')+'</label>'
       +'<label>Дата подачи'+dateInp('',cur.d.filed_on,'data-k="filed_on"')+'</label><span></span></div>'
       +'<h4>Решение</h4><div class="dgrid"><label>Ответ<select class="inl" data-k="decision"><option value="">— ещё нет —</option>'
-      +'<option value="positivo">positivo</option><option value="negativo">negativo</option></select></label>'
+      +'<option value="positivo">positivo</option><option value="negativo">negativo</option><option value="cambiado">cambiado</option></select></label>'
       +'<label>Дата ответа'+dateInp('',cur.d.decided_on,'data-k="decided_on"')+'</label></div>'
       +'<label class="chk2 resd"><input type="checkbox" data-k="result_received"'+(cur.d.result_received?' checked':'')+'> Получен результат</label></div>'
       +'<div class="dsec"><h4>Дозапросы</h4><div id="dReqs"></div><div class="hint bad" id="dWarn"></div>'

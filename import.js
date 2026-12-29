@@ -301,7 +301,7 @@
         Object.keys(aMap).forEach(function(k){
           var j=aMap[k];if(j<0)return;var v=val(row[j]);
           if(k==='expediente'||k==='comment')rec[k]=txt(v)||null;
-          else if(k==='decision'){var d=txt(v).toLowerCase();rec[k]=d==='positivo'||d==='negativo'?d:null;if(d&&!rec[k])skip('Подачи',i+1,'ответ «'+d+'» не positivo и не negativo')}
+          else if(k==='decision'){var d=txt(v).toLowerCase();rec[k]=d==='positivo'||d==='negativo'||d==='cambiado'?d:null;if(d&&!rec[k])skip('Подачи',i+1,'неизвестный ответ «'+d+'» (допустимы positivo, negativo, cambiado)')}
           else rec[k]=date(v);
         });
         if(!service&&!rec.filed_on&&!rec.expediente)return;
