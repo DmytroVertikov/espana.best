@@ -25,7 +25,7 @@
   var GEN={comment:'Комментарий',note:'Примечание',name:'Название',amount:'Сумма',paid:'Оплачено',paid_on:'Дата оплаты',result_received:'Получен результат',
     phone:'Телефон',kind:'Вид',base:'Основа',rate:'Ставка',rate_type:'Тип ставки',client_name:'Клиент',address:'Адрес',product:'Услуга'};
   var COL={
-    clients:{first_name:'Имя',last_name:'Фамилия',second_last_name:'Вторая фамилия',phone_wa:'WhatsApp (тел.)',phone_es:'Испанский телефон',phone_es_wa:'WhatsApp (исп.)',
+    clients:{first_name:'Имя',last_name:'Фамилия',second_last_name:'Вторая фамилия',phone_more:'Ещё телефоны',phone_es_more:'Ещё испанские телефоны',phone_wa:'WhatsApp (тел.)',phone_es:'Испанский телефон',phone_es_wa:'WhatsApp (исп.)',
       passport_no:'Паспорт №',passport_expires:'Срок паспорта',birth_date:'Дата рождения',nie:'NIE',email:'E-mail',country:'Страна',
       people_count:'Кол-во чел',children_count:'Детей',bank_account:'Номер счёта',bank_name:'Банк',more_accounts:'Ещё счета',mother:'Мама',father:'Папа',
       birth_place:'Место рождения',tax_id:'Налоговый номер',snils:'СНИЛС',residence_type:'Резиденция',residence_until:'Срок резиденции',
@@ -76,6 +76,7 @@
     if(c==='company_id'&&st.look.company[v])return st.look.company[v];
     if(c==='mediator_id'&&st.look.mediator[v])return st.look.mediator[v];
     if(c==='item_id'&&st.look.item[v])return st.look.item[v];
+    if((c==='phone_more'||c==='phone_es_more')&&Array.isArray(v))return v.map(function(p){return p.no+(p.wa?' (WhatsApp)':'')}).join('; ')||'—';
     if(typeof v==='boolean')return v?'да':'нет';
     if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v))return dayRu(v);
     if(typeof v==='object'){var s=JSON.stringify(v);return s.length>90?s.slice(0,87)+'…':s}

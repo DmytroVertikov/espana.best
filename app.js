@@ -12,8 +12,8 @@
     {k:'first_name',l:'Имя',t:'text',req:true,up:true},
     {k:'last_name',l:'Фамилия',t:'text',req:true,up:true},
     {k:'second_last_name',l:'Вторая фамилия',t:'text',up:true,more:true}, // пустое поле скрыто за ссылкой
-    {k:'phone',l:'Телефон',t:'tel',pre:'+',wa:'phone_wa'},
-    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34',wa:'phone_es_wa'},
+    {k:'phone',l:'Телефон',t:'tel',pre:'+',wa:'phone_wa',extra:'phone_more'},
+    {k:'phone_es',l:'Телефон испанский',t:'tel',pre:'+34',wa:'phone_es_wa',extra:'phone_es_more'},
     {k:'passport_no',l:'Паспорт',t:'text',up:true},
     {k:'passport_expires',l:'Срок действия паспорта «До»',t:'date',kind:'date'},
     {k:'birth_date',l:'Дата рождения',t:'date',kind:'date'},
@@ -48,12 +48,14 @@
     {k:'residence_until',l:'Срок действия резиденции',t:'date',kind:'date',notify:'res'},
     {k:'residence_notify_stop',kind:'hidden'}, // = срок резиденции, по которому уведомления прекращены
     {k:'phone_wa',kind:'bool'},
-    {k:'phone_es_wa',kind:'bool'}
+    {k:'phone_es_wa',kind:'bool'},
+    {k:'phone_more',kind:'phmore',of:'phone'}, // ещё телефоны: в черновике — строка JSON [{no,wa}]
+    {k:'phone_es_more',kind:'phmore',of:'phone_es'}
   ];
   var F={};FIELDS.forEach(function(f){F[f.k]=f});
   // Категории данных (права группы во вкладке «Доступ»): поля закрытой категории не показываются и не отправляются.
   var CAT_KEYS={
-    contacts:['phone','phone_wa','phone_es','phone_es_wa','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
+    contacts:['phone','phone_wa','phone_more','phone_es','phone_es_wa','phone_es_more','email','country','addr_type','addr_street','addr_no','addr_stair','addr_floor','addr_door','addr_city','addr_province','addr_zip','addr_home'],
     personal:['passport_no','passport_expires','birth_date','sex','marital_status','nie','tax_id','snils','mother','father','birth_place'],
     bank:['bank_account','bank_name','more_accounts'],
     residence:['residence_type','residence_until','residence_notify_stop']
@@ -120,8 +122,44 @@
   function blank(){var d={};FIELDS.forEach(function(f){d[f.k]=f.pre||''});return d}
   function fromRow(r){
     var d={};
-    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}if(f.kind==='accmore'){d[f.k]=accStr(r[f.k]);return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
+    FIELDS.forEach(function(f){if(f.kind==='bool'){d[f.k]=r[f.k]===true?'1':'';return}if(f.kind==='accmore'){d[f.k]=accStr(r[f.k]);return}if(f.kind==='phmore'){d[f.k]=phStr(r[f.k],F[f.of].pre);return}var v=norm(r[f.k]);d[f.k]=f.pre?fixPre(v,f.pre):v});
     return d;
+  }
+  /* ---------- дополнительные телефоны ---------- */
+  // Номер из одного префикса («+», «+34») считается пустым; порядок ключей один и тот же (для сравнения «изменено»).
+  function phStr(list,pre){
+    var a=(Array.isArray(list)?list:[]).map(function(x){return {no:String(x&&x.no||'').trim(),wa:!!(x&&x.wa)}}).filter(function(x){return x.no&&x.no!==pre.trim()});
+    return a.length?JSON.stringify(a):'';
+  }
+  function phRow(m,f,no,wa){
+    var l=esc(f.l)+', дополнительный';
+    return '<div class="phx"><div class="phline"><input class="inl" type="text" inputmode="tel" data-phx="'+m+':'+f.k+'" value="'+esc(no)+'" autocomplete="off" aria-label="'+l+'">'
+      +(editable(m)?'<button class="btn small ghost" type="button" data-phdel="1" title="Убрать этот телефон" aria-label="Убрать этот телефон">×</button>':'')+'</div>'
+      +'<div class="wa-row"><label class="wa-chk"><input type="checkbox" data-phxwa="1"'+(wa?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener"'
+      +(wa&&waLink(no)?' href="'+waLink(no)+'"':' hidden')+'>Открыть чат</a></div></div>';
+  }
+  function phHtml(m,f){
+    var x=F[f.extra];if(!x||!fOk(x))return '';
+    return accList(drafts[m]&&drafts[m][x.k]).map(function(p){return phRow(m,f,p.no,p.wa)}).join('')
+      +(editable(m)?'<button class="hlnk sm phadd" type="button" data-phadd="'+m+':'+f.k+'">+ Телефон</button>':'');
+  }
+  // Значения дополнительных строк одной ячейки переносятся в черновик.
+  function phSync(cell){
+    var id=cell.getAttribute('data-phcell').split(':'),m=Number(id[0]),f=F[id[1]],d=drafts[m];if(!d)return;
+    d[f.extra]=phStr(Array.prototype.map.call(cell.querySelectorAll('.phx'),function(r){
+      var no=r.querySelector('[data-phx]').value,wa=r.querySelector('[data-phxwa]').checked,a=r.querySelector('a'),wl=waLink(no);
+      a.hidden=!(wa&&wl);if(wl)a.href=wl;else a.removeAttribute('href');
+      return {no:no,wa:wa};
+    }),f.pre);
+    updateBar();
+  }
+  function onPhInput(el){
+    if(!el.hasAttribute||!(el.hasAttribute('data-phx')||el.hasAttribute('data-phxwa')))return false;
+    if(el.hasAttribute('data-phx')){
+      var f=F[el.getAttribute('data-phx').split(':')[1]],nv=fixPre(el.value,f.pre);
+      if(nv!==el.value){el.value=nv;try{el.setSelectionRange(nv.length,nv.length)}catch(_){}}
+    }
+    phSync(el.closest('[data-phcell]'));return true;
   }
   /* ---------- банковские счета ---------- */
   // Банки Испании и общеевропейские; в поле «Банк» можно вписать и любой другой.
@@ -422,7 +460,7 @@
     if(f.more&&!v&&editable(m))return '<div class="more-slot"><button class="hlnk sm" type="button" data-more="'+m+':'+f.k+'">+ '+esc(f.l)+'</button><span hidden>'+lab+'</span></div>';
     if(!f.wa)return lab;
     // Телефон: под полем галочка «WhatsApp на этом номере» и ссылка «Открыть чат» (как в прототипе).
-    return '<div class="pcell"><label>'+esc(f.l)+inp+hint+'</label><div class="wa-row" data-warow="'+m+':'+f.k+'"><label class="wa-chk"><input type="checkbox" data-m="'+m+'" data-wak="'+f.wa+'" data-wap="'+f.k+'"'+(drafts[m]&&drafts[m][f.wa]?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener" hidden>Открыть чат</a></div></div>';
+    return '<div class="pcell" data-phcell="'+m+':'+f.k+'"><label>'+esc(f.l)+inp+hint+'</label><div class="wa-row" data-warow="'+m+':'+f.k+'"><label class="wa-chk"><input type="checkbox" data-m="'+m+'" data-wak="'+f.wa+'" data-wap="'+f.k+'"'+(drafts[m]&&drafts[m][f.wa]?' checked':'')+'> WhatsApp на этом номере</label><a class="wa-link" target="_blank" rel="noopener" hidden>Открыть чат</a></div>'+phHtml(m,f)+'</div>';
   }
   // Ссылка на чат WhatsApp: цифры номера; без «+» 9 цифр считаются испанским номером.
   function waLink(ph){
@@ -482,7 +520,7 @@
       // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
       if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
       if(f.k==='second_last_name'&&F.last_name&&fOk(F.last_name))return;
-      if(f.kind==='bankname'||f.kind==='accmore')return;
+      if(f.kind==='bankname'||f.kind==='accmore'||f.kind==='phmore')return;
       if(f.kind==='accounts'){h+=accHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
@@ -631,6 +669,7 @@
   $('main').addEventListener('focusin',function(e){if(e.target.getAttribute&&e.target.getAttribute('list')==='bankList')fillBanks()});
   $('main').addEventListener('input',function(e){
     if(onInsInput(e.target))return;
+    if(onPhInput(e.target))return;
     if(e.target.hasAttribute&&e.target.hasAttribute('data-accx')){accSync(e.target.closest('.accs'));return}
     if(onWaBox(e))return;
     if(!sync(e.target))return;
@@ -640,6 +679,7 @@
   });
   $('main').addEventListener('change',function(e){
     if(e.target.hasAttribute&&e.target.hasAttribute('data-insid'))return;
+    if(onPhInput(e.target))return;
     if(onWaBox(e))return;
     if(!sync(e.target))return;
     var k=e.target.getAttribute('data-f');
@@ -663,6 +703,14 @@
       // ссылка заменяется самим полем на том же месте сетки
       var cell=b.parentNode,fl=cell.querySelector('label');
       cell.parentNode.replaceChild(fl,cell);fl.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-phadd')){
+      var pa=b.getAttribute('data-phadd').split(':'),pf=F[pa[1]];
+      b.insertAdjacentHTML('beforebegin',phRow(Number(pa[0]),pf,pf.pre,false));
+      b.previousElementSibling.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-phdel')){
+      var pc=b.closest('[data-phcell]');b.closest('.phx').remove();phSync(pc);return;
     }
     if(b.hasAttribute('data-accadd')){
       b.insertAdjacentHTML('beforebegin',accRow(Number(b.getAttribute('data-accadd')),'','',true));
@@ -1089,7 +1137,7 @@
         if(m>0){o[f.k]=null;return}
         var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
       }
-      if(f.kind==='accmore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
+      if(f.kind==='accmore'||f.kind==='phmore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
       var v=norm(d[f.k]).trim();
       if(f.up)v=v.toUpperCase();
       if(f.req)v=v.replace(/\s+/g,' ');

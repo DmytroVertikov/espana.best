@@ -200,6 +200,12 @@ select.inl{appearance:auto}
   .g2>label .hint{white-space:normal}
 }
 .pcell{display:flex;flex-direction:column;gap:3px;min-width:0}
+.phx{display:flex;flex-direction:column;gap:3px;margin-top:3px}
+.phline{display:flex;gap:6px;align-items:center}
+.phline input{flex:1;min-width:0}
+@media (min-width:761px){.phline input.inl{font-size:13px}}
+.phline .btn{width:30px;padding-left:0;padding-right:0;justify-content:center}
+.phadd{align-self:flex-start}
 .g2 .wa-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:20px}
 .g2 .wa-chk{flex-direction:row;align-items:center;gap:5px;font-weight:500;font-size:12.5px;color:var(--muted);cursor:pointer}
 .g2 .wa-chk input{width:auto;margin:0}
@@ -1974,7 +1980,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr2"></script>
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=mg2"></script>
+<script src="app.js?v=ph1"></script>
 <script src="apps.js?v=m6"></script>
 <script src="dict.js?v=tp6"></script>
 <script src="docs.js?v=sf1"></script>
@@ -1988,9 +1994,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tasks.js?v=grp3"></script>
 <script src="access.js?v=mg1"></script>
 <script src="grants.js?v=mg1"></script>
-<script src="review.js?v=rv5"></script>
+<script src="review.js?v=rv6"></script>
 <script src="import.js?v=tk7"></script>
-<script src="export.js?v=tk3"></script>
+<script src="export.js?v=ph1"></script>
 <script>
 (function(){
   var top=document.querySelector('.top'),btn=document.getElementById('mMenu'),tabs=top.querySelector('.tabs');

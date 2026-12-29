@@ -35,7 +35,7 @@
 
     /* данные клиентов */
     var F=[['Телефон','phone'],['Телефон испанский','phone_es'],['Паспорт','passport_no'],['Срок действия паспорта "До"','passport_expires',1],['Дата Рождения','birth_date',1],['NIE','nie'],['Адрес','addr_street'],['e-mail','email'],['Страна','country'],['Кол-во чел','people_count',2],['Детей','children_count',2],['Номер счёта','bank_account'],['Мама','mother'],['Папа','father'],['Место Рождения','birth_place'],
-      ['Вторая фамилия','second_last_name'],['Пол','sex'],['Семейное положение','marital_status'],['Tipo de vía','addr_type'],['Número','addr_no'],['Escalera','addr_stair'],['Piso','addr_floor'],['Puerta','addr_door'],['Municipio','addr_city'],['Provincia','addr_province'],['Código postal','addr_zip'],['Адрес в своей стране','addr_home'],['Банк','bank_name'],['Налоговый номер','tax_id'],['СНИЛС','snils'],['Резиденция','residence_type'],['Срок резиденции','residence_until',1],['Дополнительные счета','more_accounts',3]];
+      ['Вторая фамилия','second_last_name'],['Пол','sex'],['Семейное положение','marital_status'],['Tipo de vía','addr_type'],['Número','addr_no'],['Escalera','addr_stair'],['Piso','addr_floor'],['Puerta','addr_door'],['Municipio','addr_city'],['Provincia','addr_province'],['Código postal','addr_zip'],['Адрес в своей стране','addr_home'],['Банк','bank_name'],['Налоговый номер','tax_id'],['СНИЛС','snils'],['Резиденция','residence_type'],['Срок резиденции','residence_until',1],['Дополнительные счета','more_accounts',3],['Ещё телефоны','phone_more',4],['Ещё испанские телефоны','phone_es_more',4]];
     var head=['№','Имя','Фамилия'].concat(F.map(function(f){return f[0]}));
     sheet('Данные клиентов',[head].concat(clients.map(function(c){
       return who(c).concat(F.map(function(f){
@@ -43,6 +43,7 @@
         if(f[2]===1)return date(v);
         if(f[2]===2)return num(v);
         if(f[2]===3)return (v||[]).map(function(a){return [a.no,a.bank].filter(Boolean).join(' ')}).join('; ');
+        if(f[2]===4)return (v||[]).map(function(p){return p.no}).join('; ');
         return v;
       }));
     })),head);
