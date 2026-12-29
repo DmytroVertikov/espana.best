@@ -734,13 +734,15 @@ button.cmunit{cursor:pointer}
   .cmtbl .clt:not(:empty)+input{position:absolute;left:0;top:50%;transform:translateY(-50%);opacity:0}
   .cmtbl .clw input:focus{opacity:1!important;min-width:230px!important;width:230px;z-index:3}
   .cmtbl .clw:focus-within .clt{visibility:hidden}
-  .aptbl.cmtbl td.cmad textarea.ce{min-width:180px}
+  .aptbl.cmtbl td.cmad textarea.ce{min-width:198px}
   .cmtbl td[data-l="Дата"]{width:1%}
   .aptbl.cmtbl td[data-l="Дата"] .ce.dt{width:92px;padding-right:0}
   .cmtbl td.cmpr{width:96px;min-width:96px;max-width:96px}
   .cmtbl th .cmsel[data-flt="product"]{width:96px}
   .cmtbl td.cmrt .cmrate{flex-direction:column;align-items:center;gap:3px;width:44px}
   .cmtbl td.cmrt .cmunit{white-space:nowrap}
+  .cmtbl td.cmrt,.cmtbl th:nth-child(7){text-align:center}
+  .aptbl.cmtbl td.cmrt .cmrate .ce.rt{margin:0;text-align:center}
 }
 /* Вкладка «Комиссии посредникам» (остальное оформление общее с «Комиссиями») */
 body[data-tab="med"] .body{grid-template-columns:minmax(0,1fr)}
