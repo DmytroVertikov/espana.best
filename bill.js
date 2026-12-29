@@ -213,8 +213,9 @@
   }
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
-    var id=c.id,on=isOpen(c),none=nLines(id).length>0&&nLines(id).every(noCalc);
-    function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span><b>'+(none&&cls!=='t-get'?'':money(val)+' €')+'</b></span>'}
+    // без переводов (например, член семьи) — никаких нулей; у строк из импорта пусты только расчётные колонки
+    var id=c.id,on=isOpen(c),empty=!nLines(id).length,none=nLines(id).every(noCalc);
+    function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span>'+(empty?'':'<b>'+(none&&cls!=='t-get'?'':money(val)+' €')+'</b>')+'</span>'}
     return cell('t-n','Тариф<br>без IVA:',notaryNet(id),'Сумма тарифов всех переводов')
       +(on?cell('t-n','IVA<br>21%:',notaryVat(id),'21% от тарифа')
       +cell('t-out','Платим<br>исполнителю:',notaryToExec(id),'Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
