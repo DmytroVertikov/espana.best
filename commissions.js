@@ -157,16 +157,18 @@
   function stCell(r){var s=ST[status(r)];return '<span class="bdg '+s[1]+'">'+s[0]+'</span>'}
   var HEAD=['Дата','Компания по сотрудничеству','Номер полиса','Компания страхового полиса','Дата окончания страхового полиса','Услуга','Комиссия','Клиент','Адрес объекта','Сумма договора, €','Наша комиссия, €','Номер нашей фактуры','Счёт выставлен','Комиссия получена','Статус',''];
   var openCards={}; // телефон: какие карточки развёрнуты
+  // клиент в таблице в две строки: фамилия (последнее слово) переносится вниз
+  function clText(r){return esc(CLIENTPICK.label(r)||'').replace(/^(.*\S) +(\S+)$/,'$1<br>$2')}
   function tr(r){
     var cells=[
       ['dt',dinp(r,'deal_date','Дата')],
       ['cmco','<span class="selw"><span class="selt">'+coText(r)+'</span>'+selCo(r)+'</span>'],
-      ['',inp(r,'policy_number',r.policy_number,'','aria-label="Номер полиса"')],
+      ['cmpn',inp(r,'policy_number',r.policy_number,'','aria-label="Номер полиса"')],
       ['',inp(r,'insurance_company',r.insurance_company,'','aria-label="Компания страхового полиса"')],
       ['dt',dinp(r,'until','Дата окончания страхового полиса')],
       ['cmpr','<span class="selw"><span class="selt">'+prodText(r)+'</span>'+selProd(r)+'</span>'],
       ['cmrt',rateCell(r)],
-      ['cmcl',inp(r,'client_name',CLIENTPICK.label(r),'','placeholder="Номер или имя" aria-label="Клиент"')],
+      ['cmcl','<span class="clw"><span class="clt">'+clText(r)+'</span>'+inp(r,'client_name',CLIENTPICK.label(r),'','placeholder="Номер или имя" aria-label="Клиент"')+'</span>'],
       ['cmad','<textarea class="ce" rows="2" data-k="'+key(r)+'" data-f="address" aria-label="Адрес объекта">'+esc(r.address||'')+'</textarea>'],
       ['cmbs',baseCell(r)],
       ['cmres ro',resCell(r)],
@@ -219,6 +221,7 @@
     if(!bs||bs!==document.activeElement)t.querySelector('.cmbs').innerHTML=baseCell(r);
     var cl=t.querySelector('input[data-f="client_name"]');
     if(cl!==document.activeElement)cl.value=CLIENTPICK.label(r);
+    t.querySelector('.cmcl .clt').innerHTML=clText(r);
     renderSummary();updateBar();
   }
 
