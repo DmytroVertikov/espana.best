@@ -721,6 +721,12 @@ body[data-tab="com"] .left,body[data-tab="com"] .mnav{display:none}
 .cmunit{border:0;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;padding:2px 7px;min-width:26px}
 button.cmunit{cursor:pointer}
 .cmrate.fix .cmunit{background:var(--warn-soft);color:var(--warn)}
+/* «Комиссии посредникам», компьютер: клиент шире, процент — по размеру числа «100» */
+@media (min-width:761px){
+  #mdTbl td.cmcl input{min-width:260px}
+  #mdTbl td.mdpc{width:1%}
+  #mdTbl td.mdpc input{width:46px;min-width:46px}
+}
 /* «Комиссии компаний», компьютер: ширина колонок */
 .cmsort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
 .cmsort:hover{color:var(--accent)}
