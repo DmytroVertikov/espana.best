@@ -192,7 +192,9 @@
       var at=byNo[key];
       if(at&&full&&up(at.first_name+' '+at.last_name)===full)return dbRef(at);
       var named=full?byName[nameKey(first,last)]||[]:[];
-      return named.length===1?dbRef(named[0]):null;
+      if(named.length===1)return dbRef(named[0]);
+      var planned=full?P.clients.filter(function(c){return nameKey(c.row.first_name,c.row.last_name)===nameKey(first,last)}):[];
+      return planned.length===1?planned[0]:null;
     }
     // строка листа услуг/переводов/подач → клиент
     var missingAppRefs={};
