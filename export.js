@@ -1,12 +1,12 @@
 (function(){
   'use strict';
   /* «Экспорт в Excel» (только администратор): файл в том же формате «База услуг», который читает import.js,
-     плюс листы «Услуги подробно» и «Оплаты» с тем, что в старый формат не помещается (IVA, способ оплаты, примечания).
+     плюс лист «Список дел» (задачи сотрудникам и администратору) и листы «Услуги подробно» и «Оплаты» с тем, что в старый формат не помещается (IVA, способ оплаты, примечания).
      build() ничего не читает из базы сам: ему передают готовые данные. */
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
   function group(list,key){var m={};list.forEach(function(x){(m[key(x)]=m[key(x)]||[]).push(x)});return m}
 
-  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom}
+  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom, tasks}
   function build(X,db){
     var wb=X.utils.book_new();
     function date(iso){return iso?{t:'n',v:Math.round(Date.parse(iso.slice(0,10))/864e5)+25569,z:'dd.mm.yyyy'}:null}
@@ -172,6 +172,17 @@
     sheet('Оплаты',[ph].concat(db.payments.filter(function(p){return byId[p.client_id]}).map(function(p){
       return who(byId[p.client_id]).concat([date(p.paid_on),num(p.amount),p.method,p.note]);
     })),ph);
+    /* список дел: все задачи, включая закрытые; дата и время — как на этом компьютере */
+    function time(iso){
+      if(!iso)return null;var d=new Date(iso);
+      return {t:'n',v:(Math.round(d.getTime()/1000)*1000-d.getTimezoneOffset()*6e4)/864e5+25569,z:'dd.mm.yyyy hh:mm'};
+    }
+    var ST={open:'Новая',in_progress:'В работе',review:'На проверке',done:'Выполнена',cancelled:'Отменена'};
+    var th=['Задача','Исполнитель','Email исполнителя','Клиенты №','Срок','Приоритет','Статус','Создана','Взята в работу','Сдана','Закрыта','Отчёт','Замечание','Email поставившего'];
+    sheet('Список дел',[th].concat((db.tasks||[]).map(function(t){
+      return [t.title,t.assignee_name,t.assignee_email,(t.case_nos||[]).join(', '),time(t.due_at),t.priority==='high'?'Срочно':'Обычный',ST[t.status],
+        time(t.created_at),time(t.started_at),time(t.submitted_at),time(t.closed_at),t.result,t.admin_note,t.creator_email];
+    })),th);
     return wb;
   }
 
@@ -207,9 +218,9 @@
       if(handle===false)return; // окно закрыли — ничего не делаем
       toast('Готовлю файл…');
       return Promise.all([window.XLSXLIB(),sb.rpc('clients_list').then(chk),all('price_items','id'),all('client_amounts','id'),all('client_payments','id'),
-        all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id')
+        all('applications','id'),all('application_requests','id'),all('commission_companies','id'),all('commissions','deal_date'),all('mediators','id'),all('mediator_commissions','id'),sb.rpc('tasks_export').then(chk)
       ]).then(function(r){
-        var X=r[0],wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10]});
+        var X=r[0],wb=build(X,{clients:r[1],items:r[2],amounts:r[3],payments:r[4],apps:r[5],requests:r[6],companies:r[7],commissions:r[8],mediators:r[9],medcom:r[10],tasks:r[11].tasks});
         if(!handle){X.writeFile(wb,name);toast('Файл скачан в папку загрузок');return}
         return handle.createWritable().then(function(w){
           return w.write(X.write(wb,{type:'array',bookType:'xlsx'})).then(function(){return w.close()});

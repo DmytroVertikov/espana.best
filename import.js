@@ -27,6 +27,20 @@
     var d=new Date(Date.UTC(+m[3],m[2]-1,+m[1]));
     return d.getUTCMonth()===m[2]-1?d.toISOString().slice(0,10):null;
   }
+  // дата и время: число Excel или текст «дд.мм.гггг чч:мм» по часам этого компьютера; без времени — конец дня
+  function dateTime(v){
+    var y,mo,d,h,mi,s=0;
+    if(typeof v==='number'&&v>10000&&v<80000){
+      var u=new Date(Math.round((v-25569)*86400)*1000);
+      y=u.getUTCFullYear();mo=u.getUTCMonth();d=u.getUTCDate();h=u.getUTCHours();mi=u.getUTCMinutes();s=u.getUTCSeconds();
+    }else{
+      var m=/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})(?:,? (\d{1,2}):(\d{2}))?$/.exec(txt(v));
+      if(!m)return null;
+      y=+m[3];mo=m[2]-1;d=+m[1];h=m[4]?+m[4]:23;mi=m[5]?+m[5]:59;
+    }
+    var r=new Date(y,mo,d,h,mi,s);
+    return r.getMonth()===mo?r.toISOString():null;
+  }
   // 195.2 → дело 195, человек 2
   function caseNo(v){
     var t=/^(\d+)\.(\d{2})$/.exec(typeof v==='string'?v.trim():'');
@@ -62,7 +76,7 @@
     return out;
   }
   function val(v){return v&&v.err?null:v}
-  var SHEETS={clients:'данные клиентов',cases:'подачи в процессе',svc:'услуги',not:'нотариальные переводы',com:'комиссии',med:'комиссии посредникам'};
+  var SHEETS={clients:'данные клиентов',cases:'подачи в процессе',svc:'услуги',not:'нотариальные переводы',com:'комиссии',med:'комиссии посредникам',tasks:'список дел'};
   function parse(X,wb){
     var sh={},found=[];
     Object.keys(SHEETS).forEach(function(k){
@@ -114,11 +128,11 @@
   ];
   function nameKey(f,l){return up(f)+'|'+up(l)}
 
-  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom}
+  // db: {clients, items, amounts, payments, apps, requests, companies, commissions, mediators, medcom, tasks, staff}
   // choices: {'дело.человек': 'skip'|'new'|'same'} для занятых номеров
   function plan(data,db,choices){
     choices=choices||{};
-    var S=data.sheets,P={clients:[],fills:[],conflicts:[],amounts:[],payments:[],apps:[],companies:[],commissions:[],mediators:[],medcom:[],skipped:[],notes:[],same:{clients:0,amounts:0,payments:0,apps:0,commissions:0,medcom:0}};
+    var S=data.sheets,P={clients:[],fills:[],conflicts:[],amounts:[],payments:[],apps:[],companies:[],commissions:[],mediators:[],medcom:[],tasks:[],skipped:[],notes:[],same:{clients:0,amounts:0,payments:0,apps:0,commissions:0,medcom:0,tasks:0}};
     function skip(sheet,row,why){P.skipped.push({sheet:sheet,row:row,why:why})}
 
     var byNo={},byName={},maxCase=0;
@@ -370,11 +384,57 @@
           comment:txt(val(row[8]))||null,note:txt(val(row[9]))||null}});
       });
     }
+    /* список дел */
+    if(S.tasks&&S.tasks.length){
+      var t=cols(S.tasks[0]),tT=t('Задача'),tN=t('Исполнитель'),tE=t('Email исполнителя'),tC=t('Клиенты №'),tD=t('Срок'),tP=t('Приоритет'),tS=t('Статус'),tBy=t('Email поставившего');
+      var tAt={created_at:t('Создана'),started_at:t('Взята в работу'),submitted_at:t('Сдана'),closed_at:t('Закрыта')},tR=t('Отчёт'),tM=t('Замечание');
+      var staff=db.staff||[];
+      function low(v){return txt(v).toLowerCase()}
+      function person(email,name){
+        var m=email?staff.filter(function(s){return low(s.email)===email}):[];
+        if(m.length!==1&&name)m=(m.length?m:staff).filter(function(s){return low(s.name)===name});
+        return m.length===1?m[0]:null;
+      }
+      function long(row,j){var v=j>=0?val(row[j]):null;return v==null?null:String(v).replace(/\r\n?/g,'\n').trim()||null}
+      // номер клиента из файла → номер, под которым он записан в базе (мог поменяться); null — такого клиента нет
+      function caseNow(n){
+        var keys=Object.keys(fileBy).filter(function(k){return +k.split('.')[0]===n});
+        if(keys.length){var live=keys.filter(function(k){return !fileBy[k].skipped});return live.length?fileBy[live[0]].cn:null}
+        return db.clients.some(function(c){return c.case_no===n})?n:null;
+      }
+      function sec(iso){return iso?Math.round(Date.parse(iso)/1000):''}
+      function key(x,created){return [txt(x.title),x.assignee,sec(x.due_at),(x.case_nos||[]).slice().sort().join(','),created?sec(x.created_at):''].join('|')}
+      var exact={},loose={};
+      (db.tasks||[]).forEach(function(x){var a=key(x,true),b=key(x,false);exact[a]=(exact[a]||0)+1;loose[b]=(loose[b]||0)+1});
+      var CODE={'новая':'open','вработе':'in_progress','напроверке':'review','выполнена':'done','отменена':'cancelled'};
+      S.tasks.forEach(function(row,i){
+        if(i<1)return;
+        var title=long(row,tT);if(!title)return;
+        var email=tE>=0?low(val(row[tE])):'',name=tN>=0?low(val(row[tN])):'';
+        var who=person(email,name);
+        if(!who){skip('Список дел',i+1,'нет сотрудника «'+(txt(val(row[tN]))||email||'не указан')+'» — заведите его и повторите импорт: '+txt(title));return}
+        var cases=[],lost=[];
+        txt(tC>=0?val(row[tC]):'').split(/[^0-9]+/).forEach(function(s){
+          if(!s)return;var n=caseNow(+s);
+          if(n==null)lost.push(s);else if(cases.indexOf(n)<0)cases.push(n);
+        });
+        if(lost.length)P.notes.push('Список дел, строка '+(i+1)+': клиент №'+lost.join(', ')+' не найден, задача добавится без него');
+        var st=tS>=0?txt(val(row[tS])):'',status=CODE[norm(st)];
+        if(st&&!status)P.notes.push('Список дел, строка '+(i+1)+': неизвестный статус «'+st+'», задача добавится как новая');
+        var by=tBy>=0&&low(val(row[tBy]))?person(low(val(row[tBy])),''):null;
+        var rec={title:title,assignee:who.user_id,created_by:by?by.user_id:null,case_nos:cases,priority:tP>=0&&norm(val(row[tP]))==='срочно'?'high':'normal',
+          due_at:tD>=0?dateTime(val(row[tD])):null,status:status||'open',result:long(row,tR),admin_note:long(row,tM)};
+        Object.keys(tAt).forEach(function(k){rec[k]=tAt[k]>=0?dateTime(val(row[tAt[k]])):null});
+        var created=!!rec.created_at,k=key(rec,created),map=created?exact:loose;
+        if(map[k]>0){map[k]--;P.same.tasks++;return}
+        P.tasks.push(rec);
+      });
+    }
     return P;
   }
 
   /* ---------- запись ---------- */
-  // part: {clients,svc,apps,com,med}; без «Клиентов» строки новых людей не записываются
+  // part: {clients,svc,apps,com,med,tasks}; без «Клиентов» строки новых людей не записываются
   function apply(sb,P,part,step){
     var ids={},done={};
     function chk(r){if(r.error)throw r.error;return r.data}
@@ -454,6 +514,11 @@
         });
       });
     }
+    if(part.tasks&&P.tasks.length){
+      then('Список дел',function(){
+        return sb.rpc('tasks_import',{p_rows:P.tasks}).then(chk).then(function(n){done['задачи']=n});
+      });
+    }
     return chain.then(function(){return done},function(e){e.done=done;throw e});
   }
 
@@ -496,8 +561,9 @@
       all('commission_companies','id,number','id'),
       all('commissions','id,deal_date,product,base,rate,rate_type','id'),
       all('mediators','id,name','id'),
-      all('mediator_commissions','id,mediator_id,case_no,member_no,client_name,paid,paid_on','id')
-    ]).then(function(r){return {clients:r[0],items:r[1],amounts:r[2],payments:r[3],apps:r[4],companies:r[5],commissions:r[6],mediators:r[7],medcom:r[8]}});
+      all('mediator_commissions','id,mediator_id,case_no,member_no,client_name,paid,paid_on','id'),
+      sb.rpc('tasks_export').then(function(r){if(r.error)throw r.error;return r.data})
+    ]).then(function(r){return {clients:r[0],items:r[1],amounts:r[2],payments:r[3],apps:r[4],companies:r[5],commissions:r[6],mediators:r[7],medcom:r[8],tasks:r[9].tasks,staff:r[9].staff}});
   }
 
   var box=null;
@@ -533,7 +599,7 @@
       db=r[2];show();
     }).catch(function(e){$('imBody').innerHTML='<p class="imerr">Не получилось: '+esc(e&&e.message||e)+'</p>'});
   }
-  function selected(){return {clients:!off.clients,svc:!off.svc,apps:!off.apps,com:!off.com,med:!off.med}}
+  function selected(){return {clients:!off.clients,svc:!off.svc,apps:!off.apps,com:!off.com,med:!off.med,tasks:!off.tasks}}
   function show(){
     P=plan(data,db,choices);
     // без «Клиентов» строки для ещё не созданных людей записать нельзя
@@ -546,7 +612,8 @@
       +part('svc','Услуги и переводы','сумм '+am.length+', оплат '+pay.length,P.same.amounts+P.same.payments)
       +part('apps','Подачи в процессе',ap.length,P.same.apps)
       +part('com','Комиссии компаний',P.commissions.length,P.same.commissions)
-      +part('med','Комиссии посредникам',P.medcom.length,P.same.medcom);
+      +part('med','Комиссии посредникам',P.medcom.length,P.same.medcom)
+      +part('tasks','Список дел',P.tasks.length,P.same.tasks);
     if(P.conflicts.length){
       h+='<div class="imsec"><b>Номер занят другим человеком ('+P.conflicts.length+')</b>'
         +'<select id="imAll"><option value="">для всех сразу…</option><option value="skip">пропустить</option><option value="new">добавить под новым номером</option><option value="same">это тот же человек</option></select>'
@@ -570,7 +637,7 @@
     h+=list('Не будет импортировано',other,true);
     h+=list('Обратите внимание',P.notes);
     $('imBody').innerHTML=h;
-    var n=(off.clients?0:P.clients.length+P.fills.length)+(off.svc?0:am.length+pay.length)+(off.apps?0:ap.length)+(off.com?0:P.commissions.length)+(off.med?0:P.medcom.length);
+    var n=(off.clients?0:P.clients.length+P.fills.length)+(off.svc?0:am.length+pay.length)+(off.apps?0:ap.length)+(off.com?0:P.commissions.length)+(off.med?0:P.medcom.length)+(off.tasks?0:P.tasks.length);
     $('imGo').hidden=!n;
   }
   function run(){
