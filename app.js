@@ -73,9 +73,9 @@
   function provOf(cp){var r=/^(\d{2})\d{3}$/.exec(cp||'');var n=r?+r[1]:0;return n>=1&&n<=52?PROV[n]:''}
   // Поля, которые у основного клиента выводятся не в карточке, а в верхнем зелёном блоке (у членов семьи остаются в карточке).
   var TOP_KEYS=['residence_type','residence_until'];
-  function topFieldsHtml(){
-    var d=drafts[0];if(!d||!fOk(F.residence_type))return '';
-    return TOP_KEYS.map(function(k){return fieldHtml(F[k],0,d[k])}).join('')+(nOk()?'<div class="insbox full" data-ins="0">'+insHtml(0)+'</div>':'');
+  function topFieldsHtml(m){
+    var d=drafts[m];if(!d||!fOk(F.residence_type))return '';
+    return TOP_KEYS.map(function(k){return fieldHtml(F[k],m,d[k])}).join('')+(nOk()?'<div class="insbox full" data-ins="'+m+'">'+insHtml(m)+'</div>':'');
   }
   // Виды резиденций из справочника: название и за сколько месяцев до конца срока прислать уведомление в Telegram.
   var resTypes=[],INS_MONTHS=2;
@@ -641,6 +641,18 @@
   function addrHtml(m,d){
     return '<div class="adwrap" data-adcell="'+m+'"><fieldset class="addr full"><legend>Адрес</legend>'+ADDR_KEYS.map(function(k){return fieldHtml(F[k],m,d[k])}).join('')+'</fieldset>'+adHtml(m)+'</div>';
   }
+  // Зелёный блок над карточкой: у основного клиента и у каждого члена семьи.
+  // Подачи, услуги и долг есть только у сохранённого человека.
+  function topBoxHtml(m){
+    var A=window.ACL,apOk=!!saved[m]&&(!A||A.can('apps','view')),billOk=!!saved[m]&&(!A||A.can('services','view')||A.can('notary','view')),top=topFieldsHtml(m);
+    if(!apOk&&!billOk&&!top)return '';
+    return '<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="'+m+'">Показать подачи клиента</button></div>':'')
+      +(billOk?'<div class="billbox" data-billm="'+m+'"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>';
+  }
+  function paintMemberBills(){
+    if(!window.BILL||!BILL.paint)return;
+    Array.prototype.forEach.call(document.querySelectorAll('#members [data-billm]'),function(el){BILL.paint(el,selCase,Number(el.getAttribute('data-billm')))});
+  }
   function formHtml(m){
     var d=drafts[m],isMain=m===0,num=selCase+'.'+m;
     var h='<section class="box" data-box="'+m+'"><div class="bh"><h4>'+(isMain?'Данные клиентов':'Член семьи')+'</h4><span class="cn">№ '+num+'</span><span class="sp"></span>'
@@ -648,7 +660,7 @@
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){
-      if(f.kind==='bool'||f.kind==='hidden'||(isMain&&TOP_KEYS.indexOf(f.k)>=0)||!fOk(f))return;
+      if(f.kind==='bool'||f.kind==='hidden'||TOP_KEYS.indexOf(f.k)>=0||!fOk(f))return;
       if(f.grp==='addr'){if(f.k===ADDR_KEYS[0])h+=addrHtml(m,d);return}
       // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
       if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
@@ -658,10 +670,10 @@
       if(f.kind==='accounts'){h+=accHtml(m,d);return}
       h+=fieldHtml(f,m,d[f.k]);
     });
-    h+='</div>'+(isMain||!fOk(F.residence_type)||!nOk()?'':'<div class="insbox" data-ins="'+m+'">'+insHtml(m)+'</div>')+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
+    h+='</div>'+(!window.ACL||ACL.cat('docs')?'<div class="docs" data-docs="'+m+'"></div>':'')+'</section>';
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
-    return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
+    return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+topBoxHtml(m)+h
       +(saved[m]?(canC('del')?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')
         :'<div class="mdel"><button class="btn small ghost" type="button" data-mcancel="'+m+'">Убрать новую карточку</button></div>')+'</div>';
   }
@@ -707,7 +719,7 @@
     var m=$('main');
     if(!drafts[0]){m.innerHTML='<div class="empty">Выберите клиента слева или создайте нового.</div>';updateBar();return}
     var n=Object.keys(rows).length-1;
-    var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),histOk=!!window.HIST&&(!A||A.cat('history')),top=topFieldsHtml();
+    var A=window.ACL,apOk=!A||A.can('apps','view'),billOk=!A||A.can('services','view')||A.can('notary','view'),histOk=!!window.HIST&&(!A||A.cat('history')),top=topFieldsHtml(0);
     var tail=canC('del')?'<button class="btn small danger" type="button" id="delBtn">'+(n>0?'Удалить клиента и семью ('+(n+1)+' чел.)':'Удалить клиента')+'</button>':'';
     if(A&&A.isAdmin()&&saved[0])tail+='<button class="btn small ghost" type="button" data-grant="1" title="Дать сотруднику доступ к этому клиенту на время">Доступ сотрудникам</button>';
     if(!canC('edit'))tail='<span class="rohint">Только просмотр: изменять данные может администратор.</span>'+tail;
@@ -728,6 +740,7 @@
     var nos=visibleNos().filter(function(n){return n>0});
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
+    paintMemberBills();
     if(window.DOCS&&(!window.ACL||ACL.cat('docs')))DOCS.paint();
     lockRO();
     updateBar();
@@ -762,7 +775,11 @@
       var m=Number(box.getAttribute('data-box'));if(editable(m))return;
       Array.prototype.forEach.call(box.querySelectorAll('input,select,textarea'),function(el){if(!el.classList.contains('ro'))el.disabled=true});
     });
-    if(!canC('edit'))Array.prototype.forEach.call(document.querySelectorAll('#main .topf input,#main .topf select,#main .topf button[data-rstop],#main [data-istop]'),function(el){el.disabled=true});
+    if(!canC('edit'))Array.prototype.forEach.call(document.querySelectorAll('#main .topf input,#main .topf select,#main .topf button[data-rstop],#main [data-istop]'),function(el){
+      var w=el.closest('[data-wrap]');if(w&&!el.hasAttribute('data-istop')&&editable(Number(w.getAttribute('data-wrap'))))return;
+      el.disabled=true});
+    Array.prototype.forEach.call(document.querySelectorAll('#members [data-wrap] .topf input,#members [data-wrap] .topf select,#members [data-wrap] .topf button[data-rstop]'),function(el){
+      if(!editable(Number(el.closest('[data-wrap]').getAttribute('data-wrap'))))el.disabled=true});
   }
   function updateBar(){
     var d=isDirty();
@@ -834,9 +851,10 @@
   });
   // «Показать подачи клиента»: переход на вкладку «Подачи в процессе», отфильтрованную по этому клиенту
   $('main').addEventListener('click',function(e){
-    var b=e.target.closest&&e.target.closest('[data-showapps]');if(!b||!rows[0])return;
+    var b=e.target.closest&&e.target.closest('[data-showapps]');if(!b)return;
+    var who=rows[Number(b.getAttribute('data-showapps'))||0];if(!who)return;
     if(!setTab('apps'))return;
-    if(window.APPS)APPS.filter(nameOf(rows[0]));
+    if(window.APPS)APPS.filter(nameOf(who));
   });
   $('main').addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;

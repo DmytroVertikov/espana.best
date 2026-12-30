@@ -870,8 +870,9 @@
 
   /* ---------- блок на карточке «Данные клиентов»: ссылки на услуги и переводы, долг ---------- */
   function signed(v){return (v>0?'+':'')+money(v)+' €'}
-  function infoHtml(cn){
-    var fam=clients.filter(function(c){return String(c.case_no)===String(cn)});
+  // m задан — блок члена семьи: только его услуги, переводы и долг; без m — вся семья
+  function infoHtml(cn,m){
+    var fam=clients.filter(function(c){return String(c.case_no)===String(cn)&&(m==null||c.member_no===m)});
     if(!fam.length)return '';
     var vt=r2(fam.reduce(function(s,c){return s+vatOf(c.id)},0));
     var svc=r2(fam.reduce(function(s,c){return s+total(c.id)},0)),nt=r2(fam.reduce(function(s,c){return s+notaryTotal(c.id)},0));
@@ -885,7 +886,7 @@
     var ds=fam.filter(function(c){return (total(c.id)||paidSum(c.id))&&debt(c.id)!==0});
     if(ds.length){
       h+='<div class="bl"><span class="bk">Долг</span>'+ds.map(function(c){
-        return '<span class="debt">'+(fam.length>1?'<span class="dn">'+esc(c.case_no+'.'+c.member_no+' '+nm(c))+':</span> ':'')+signed(debt(c.id))+(hasVat(c.id)?' <span class="dn">(с IVA)</span>':'')+'</span>';
+        return '<span class="debt">'+(m==null&&fam.length>1?'<span class="dn">'+esc(c.case_no+'.'+c.member_no+' '+nm(c))+':</span> ':'')+signed(debt(c.id))+(hasVat(c.id)?' <span class="dn">(с IVA)</span>':'')+'</span>';
       }).join('')+'<span class="bz">«+» нам должны евро, «−» мы должны</span></div>';
     }
     return h;
@@ -894,7 +895,7 @@
     if(loaded&&(isDirty()||Date.now()-lastLoad<20000))return Promise.resolve();
     return load0(true);
   }
-  function paintInfo(el,cn){
+  function paintInfo(el,cn,m){
     if(!el)return;
     el.setAttribute('data-bcase',String(cn));
     if(!el._bound){
@@ -906,7 +907,9 @@
     }
     freshInfo().then(function(){
       if(!loaded||!document.body.contains(el)||el.getAttribute('data-bcase')!==String(cn))return;
-      el.innerHTML=infoHtml(cn);
+      if(m!=null&&!isDirty()&&!clients.some(function(c){return String(c.case_no)===String(cn)&&c.member_no===m}))
+        return load0(true).then(function(){if(document.body.contains(el))el.innerHTML=infoHtml(cn,m)}); // только что добавленный член семьи
+      el.innerHTML=infoHtml(cn,m);
     });
   }
   // открыть вкладку с этим клиентом (семья открывается целиком, карточка клиента развёрнута)
