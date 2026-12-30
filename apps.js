@@ -397,12 +397,14 @@
     $('apCliM').textContent='Клиенты: '+(n?n:'все')+' ▾';
   }
   function drawCli(){
-    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={};
+    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={},every=!Object.keys(pick).length;
     list.forEach(function(r){if(!r.mn)head[r.cn]=1});
-    box.innerHTML=(cliQ.trim()?'':'<label class="fltrow"><input type="checkbox" data-cc="all"'+(Object.keys(pick).length?'':' checked')+'><span class="fn">Все</span></label>')
+    box.innerHTML=(cliQ.trim()?'':'<label class="fltrow"><input type="checkbox" data-cc="all"'+(every?' checked':'')+'><span class="fn">Все</span></label>')
       // отступ только там, где над членом семьи стоит его .0
-      +(list.map(function(r){return '<label class="fltrow'+(r.mn>0&&head[r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>');
+      +(list.map(function(r){return '<label class="fltrow'+(r.mn>0&&head[r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(every&&!cliQ.trim()||pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>');
     box.scrollTop=top;
+    var n=cliAll().filter(function(r){return pick[r.cn]}).length;
+    $('apCliShow').textContent=n?'Показать: '+n:(cliQ.trim()?'Показать найденных: '+list.length:'Показать всех');
   }
   function openCli(btn){
     pick=Object.assign({},fltCli||{});cliQ=$('apCliQ').value='';
@@ -428,16 +430,22 @@
   $('apCliShow').addEventListener('click',showCli);
   $('apCli').addEventListener('change',function(e){
     var k=e.target.getAttribute('data-cc');if(k==null)return;
-    if(k==='all')pick={};else if(e.target.checked)pick[k]=true;else delete pick[k];
-    drawCli();
+    // пока выбраны все, нажатие на человека оставляет только его семью; дальше отметки добавляются и снимаются
+    if(k==='all')pick={};
+    else if(!Object.keys(pick).length){pick={};pick[k]=true}
+    else if(e.target.checked)pick[k]=true;
+    else delete pick[k];
+    // таблица меняется сразу, список остаётся открытым
+    fltCli=Object.keys(pick).length?Object.assign({},pick):'';
+    render();drawCli();
   });
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('[data-clibtn]');
     if(b){if($('apCli').hidden)openCli(b);else closeCli();return}
     if(e.target.isConnected&&!$('apCli').contains(e.target))closeCli();
   });
-  // список висит поверх страницы: при прокрутке таблицы закрываем
-  window.addEventListener('scroll',function(e){if(!$('apCli').hidden&&!$('apCli').contains(e.target)&&window.innerWidth>760)closeCli()},true);
+  // список висит поверх страницы: при прокрутке колесом вне списка закрываем
+  window.addEventListener('wheel',function(e){if(!$('apCli').hidden&&!$('apCli').contains(e.target))closeCli()},{capture:true,passive:true});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCli()});
 
   function visibleRows(){
