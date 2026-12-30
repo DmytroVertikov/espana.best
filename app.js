@@ -975,7 +975,7 @@
       if(!box.querySelector('.accrow.extra'))box.querySelector('[data-accadd]').textContent='+ Второй номер счёта';
       return;
     }
-    if(b.hasAttribute('data-opendict')){setTab('dict');return}
+    if(b.hasAttribute('data-opendict')){if(window.DICT)DICT.goRes();setTab('dict');return}
     if(b.hasAttribute('data-rstop')){
       var rm=Number(b.getAttribute('data-rstop')),rd=drafts[rm];if(!rd||!editable(rm))return;
       rd.residence_notify_stop=norm(rd.residence_notify_stop)===norm(rd.residence_until)?'':rd.residence_until;

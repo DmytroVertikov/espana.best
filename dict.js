@@ -708,6 +708,7 @@
       return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr(),loadBanks()]).then(function(){init();render()});
     },
     goRates:function(){seg='rates'},
+    goRes:function(){seg='res'},
     goMeds:function(){seg='meds'},
     goTrans:function(){seg='trans'},
     isDirty:isDirty,
