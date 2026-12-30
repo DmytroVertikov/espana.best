@@ -93,7 +93,10 @@
   function lnVat(a){return r2(lnNet(a)*VAT)}
   function lnRet(a){return r2(lnNet(a)*RET)}
   function lnToExec(a){return r2(lnNet(a)+lnVat(a)-lnRet(a))}
-  function lnClient(a){return r2(lnNet(a)+lnVat(a))}
+  // стоимость с IVA: пока тариф не вписан вручную, это ровно сумма клиента (без расхождения в цент)
+  function lnClient(a){return a.tarifa!=null?r2(lnNet(a)+lnVat(a)):(a.nocalc?0:eff(a))}
+  // наш IVA — из суммы клиента с IVA: база = сумма / 1,21 с округлением до цента (0,5 — вверх), IVA = сумма − база
+  function ourIva(g){return r2(g-r2(g/(1+VAT)))}
   function nLines(cid){return svcLines(cid,'notary')}
   function nsum(cid,f){return r2(nLines(cid).reduce(function(s,a){return s+f(a)},0))}
   function notaryGross(cid){return sum(cid,'notary')}
@@ -200,11 +203,9 @@
     function pv(v){return '<b>'+(noCalc(a)?'':money(v)+' €')+'</b>'}
     return '<div class="nbt">'
       +cell('t-n','Тариф<br>без IVA:',inp(a.tarifa==null?' auto':'','data-ltar="1"',noCalc(a)?'':numStr(lnNet(a)),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
-      +cell('t-n','IVA<br>21%:',pv(lnVat(a)),'21% от тарифа')
-      +cell('t-out','Платим<br>исполнителю:',pv(lnToExec(a)),'Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
-      +cell('t-out','Платим<br>в AEAT (15%):',pv(lnRet(a)),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
       +cell('t-n','Стоимость<br>с IVA:',pv(lnClient(a)),'Тариф + IVA 21%')
-      +cell('t-get','Клиент<br>платит нам:',inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')+'</div>';
+      +cell('t-get','Клиент<br>платит нам:',inp(auto?' auto':'','data-f="amount"',numStr(auto?eff(a):a.amount),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')
+      +cell('t-n','Наш<br>IVA:','<b>'+(a.amount!=null||auto?money(ourIva(eff(a)))+' €':'')+'</b>','IVA 21% внутри суммы, которую платит клиент')+'</div>';
   }
   // итог по клиенту: суммы по всем его переводам — выводится в заголовке карточки
   function notTotHtml(c){
@@ -212,14 +213,12 @@
     var id=c.id,on=isOpen(c),empty=!nLines(id).length,none=nLines(id).every(noCalc);
     function cell(cls,label,val,tip){return '<span class="'+cls+'" title="'+tip+'"><span>'+label+'</span>'+(empty?'':'<b>'+(none&&cls!=='t-get'?'':money(val)+' €')+'</b>')+'</span>'}
     return cell('t-n','Тариф<br>без IVA:',notaryNet(id),'Сумма тарифов всех переводов')
-      +(on?cell('t-n','IVA<br>21%:',notaryVat(id),'21% от тарифа')
-      +cell('t-out','Платим<br>исполнителю:',notaryToExec(id),'Тариф + IVA − retención 15%: эту сумму исполнителям платим мы')
-      +cell('t-out','Платим<br>в AEAT (15%):',notaryRet(id),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы'):'')
-      +cell('t-n','Стоимость<br>с IVA:',r2(notaryNet(id)+notaryVat(id)),'Тариф + IVA 21%')
-      +cell('t-get','Клиент<br>платит нам:',notaryGross(id),'Сумма с IVA, которую клиент платит нам');
+      +cell('t-n','Стоимость<br>с IVA:',r2(nsum(id,lnClient)),'Тариф + IVA 21%')
+      +cell('t-get','Клиент<br>платит нам:',notaryGross(id),'Сумма с IVA, которую клиент платит нам')
+      +(empty?'<span class="t-n"><span>Наш<br>IVA:</span></span>':'<span class="t-n" title="IVA 21% внутри всей суммы клиента"><span>Наш<br>IVA:</span><b>'+money(ourIva(notaryGross(id)))+' €</b></span>');
   }
   function nbNote(c){
-    return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу. Исполнителю и в Agencia Tributaria (retención 15%) платим мы.</div>':'';
+    return nLines(c.id).length?'<div class="none">Клиент платит нам озвученную сумму (с IVA). Она может быть больше стоимости по тарифу. «Наш IVA» считается из этой суммы.</div>':'';
   }
   function svcLineHtml(c,a){
     var it=a.item_id!=null?itemById(a.item_id):null,auto=isAuto(a),cid=c.id,at=' data-c="'+cid+'" data-k="'+akey(a)+'" ';
@@ -245,7 +244,8 @@
   function dm(v){return v==null?'—':money(v)+' €'}
   function draftVals(d){
     var n=draftNet(d),v=n==null?null:r2(n*VAT),r=n==null?null:r2(n*RET);
-    return {g:draftGross(d),n:n,vat:v,ret:r,exec:n==null?null:r2(n+v-r),cli:n==null?null:r2(n+v)};
+    return {g:draftGross(d),n:n,vat:v,ret:r,exec:n==null?null:r2(n+v-r),cli:parseMoney(d.tarifa).v==null?draftGross(d):(n==null?null:r2(n+v)),
+      iva:draftGross(d)==null?null:ourIva(draftGross(d))};
   }
   function addNbk(c){
     var d=drf(c.id),x=draftVals(d),at=' data-c="'+c.id+'" ';
@@ -254,11 +254,9 @@
     function inp(k,val,ph,label){return '<span class="nbi"><input class="ce mn" type="text" inputmode="decimal" autocomplete="off"'+at+'data-d="'+k+'" aria-label="'+label+'" placeholder="'+esc(ph)+'" value="'+esc(val)+'"> €</span>'}
     return '<div class="nbt">'
       +cell('t-n','Тариф<br>без IVA:',inp('tarifa',d.tarifa,x.n==null?'':numStr(x.n),'Тариф без IVA, €'),'Реальная стоимость перевода без IVA. Пусто — считается из суммы, которую платит клиент')
-      +cell('t-n','IVA<br>21%:',b('vat'),'21% от тарифа')
-      +cell('t-out','Платим<br>исполнителю:',b('exec'),'Тариф + IVA − retención 15%: эту сумму исполнителю платим мы')
-      +cell('t-out','Платим<br>в AEAT (15%):',b('ret'),'Retención 15% от тарифа: удерживаем и платим в Agencia Tributaria мы')
       +cell('t-n','Стоимость<br>с IVA:',b('cli'),'Тариф + IVA 21%')
-      +cell('t-get','Клиент<br>платит нам:',inp('amount',d.amount,x.g==null?'сумма':numStr(x.g),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')+'</div>';
+      +cell('t-get','Клиент<br>платит нам:',inp('amount',d.amount,x.g==null?'сумма':numStr(x.g),'Сколько клиент платит нам, €'),'Сумма с IVA, которую клиент платит нам')
+      +cell('t-n','Наш<br>IVA:',b('iva'),'IVA 21% внутри суммы, которую платит клиент')+'</div>';
   }
   // пересчёт расчётных полей формы без перерисовки (курсор остаётся в поле)
   function updateAddStrip(cid){
