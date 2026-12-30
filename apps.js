@@ -355,7 +355,7 @@
   });
   /* ---------- фильтр по клиентам, как в «Услугах»: семья выбирается целиком, применяется кнопкой «Показать» ---------- */
   // fltCli: '' — все, иначе {номер дела: true}. pick — отметки в открытом списке, ещё не применённые
-  var pick={},cliQ='';
+  var pick={},cliQ='',none=false; // none — все галочки сняты, чтобы отметить нужных
   var TR={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'iu','я':'ia'};
   // разные написания латиницей (Iuliia / Yulia, Dmitrii / Dmitry) приводим к одному виду
   function canon(s){return s.toLowerCase().replace(/[yj]/g,'i').replace(/i+/g,'i').replace(/kh/g,'h').replace(/x/g,'ks')}
@@ -375,7 +375,7 @@
     apps.forEach(function(a){
       if(a._new)return;
       var r=analyse(a,today);
-      if(seen[a.client_id]||(hideResult&&a.result_received&&!pick[r.cn]))return;
+      if(seen[a.client_id]||(hideResult&&a.result_received)||(!showDone&&r.st.done))return; // те же условия, что у строк таблицы
       seen[a.client_id]=1;out.push(r);
     });
     return out.sort(function(x,y){return x.cn-y.cn||x.mn-y.mn});
@@ -397,17 +397,18 @@
     $('apCliM').textContent='Клиенты: '+(n?n:'все')+' ▾';
   }
   function drawCli(){
-    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={},every=!Object.keys(pick).length;
+    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={},every=!none&&!Object.keys(pick).length;
     list.forEach(function(r){if(!r.mn)head[r.cn]=1});
     box.innerHTML=(cliQ.trim()?'':'<label class="fltrow"><input type="checkbox" data-cc="all"'+(every?' checked':'')+'><span class="fn">Все</span></label>')
       // отступ только там, где над членом семьи стоит его .0
       +(list.map(function(r){return '<label class="fltrow'+(r.mn>0&&head[r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(every&&!cliQ.trim()||pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>');
     box.scrollTop=top;
     var n=cliAll().filter(function(r){return pick[r.cn]}).length;
-    $('apCliShow').textContent=n?'Показать: '+n:(cliQ.trim()?'Показать найденных: '+list.length:'Показать всех');
+    $('apCliShow').disabled=none&&!cliQ.trim();
+    $('apCliShow').textContent=none&&!cliQ.trim()?'Отметьте клиента':n?'Показать: '+n:(cliQ.trim()?'Показать найденных: '+list.length:'Показать всех');
   }
   function openCli(btn){
-    pick=Object.assign({},fltCli||{});cliQ=$('apCliQ').value='';
+    none=false;pick=Object.assign({},fltCli||{});cliQ=$('apCliQ').value='';
     var p=$('apCli'),b=btn.getBoundingClientRect();
     p.hidden=false;drawCli();$('apCliList').scrollTop=0;
     p.style.left=Math.max(8,Math.min(b.left,window.innerWidth-p.offsetWidth-8))+'px';
@@ -431,10 +432,11 @@
   $('apCli').addEventListener('change',function(e){
     var k=e.target.getAttribute('data-cc');if(k==null)return;
     // пока выбраны все, нажатие на человека оставляет только его семью; дальше отметки добавляются и снимаются
-    if(k==='all')pick={};
+    if(k==='all'){pick={};none=!e.target.checked}
     else if(!Object.keys(pick).length){pick={};pick[k]=true}
     else if(e.target.checked)pick[k]=true;
     else delete pick[k];
+    if(k!=='all')none=!Object.keys(pick).length;
     // таблица меняется сразу, список остаётся открытым
     fltCli=Object.keys(pick).length?Object.assign({},pick):'';
     render();drawCli();

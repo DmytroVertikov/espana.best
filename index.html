@@ -248,11 +248,13 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 #apAll[hidden]{display:none}
 #apCliM{display:none}
 #apCli[hidden]{display:none}
+#apCliShow:disabled{opacity:.5;cursor:default}
 #apCli .inl{flex:1;min-width:0}
 #apCli .fltlist{overflow:auto}
 #apCli{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
 #apCli .fltrow{font-size:13px;padding:3px 4px}
 #apCli .fltrow.fam{padding-left:18px}
+#apCli .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
 .cliflt{cursor:pointer;text-align:left;font-weight:400}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
 .crit{color:var(--crit)}
@@ -2034,7 +2036,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=fm1"></script>
-<script src="apps.js?v=m15"></script>
+<script src="apps.js?v=m17"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
 <script src="bill.js?v=cards17"></script>
