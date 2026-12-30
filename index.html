@@ -1965,10 +1965,18 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ul.add .sl-n{display:grid;gap:4px}
 .cards .ul.add .btn{grid-column:7/9;width:100%;height:32px;min-height:32px;padding:0 6px;white-space:nowrap}
 .ul.pay.add .pl-s{grid-column:6}
+.addbox{margin:8px -7px 0;padding:6px;border:1px dashed var(--line2);border-radius:10px}
+.addbox.pay{background:var(--ok-bg,rgba(46,125,50,.06))}
+.addbox:focus-within{border-style:solid;border-color:var(--accent)}
+.addbox .ul.add{margin:0;padding:0;border:0;background:none}
+.addsw{display:inline-flex;margin:0 0 6px;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--surface)}
+.addsw button{border:0;background:none;padding:5px 18px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}
+.addsw button.on{background:var(--accent);color:#fff}
 @media (max-width:1100px){.ul{grid-template-columns:104px minmax(0,1fr) 100px 108px 64px 72px 118px 26px;gap:5px}.ul-pm{grid-template-columns:140px minmax(0,1fr)}.cards .ul.add .btn{font-size:12px;padding:0 2px}}
 @media (max-width:760px){
   .ul,.ul.add{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px 0}
-  .ul.add{margin:10px -5px 0;padding:8px 4px}
+  .addbox{margin:10px -5px 0;padding:8px 4px}
+  .addsw{display:flex}.addsw button{flex:1;padding:8px}
   .ul.uh{display:none}
   .ul>input:first-child{grid-column:1/4;grid-row:1}
   .ul>.lnx{grid-column:6;grid-row:1;justify-self:end}
@@ -2122,7 +2130,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
-<script src="bill.js?v=cards20"></script>
+<script src="bill.js?v=cards21"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>

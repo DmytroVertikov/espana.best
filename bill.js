@@ -23,8 +23,7 @@
   var VAT=0.21,RET=0.15; // RET — retención (удержание 15% IRPF) по нотариальным переводам
   var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
   var cur='services',csel={},cq='',lastLoad=0,loadP=null,loadSeq=0;
-  var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='no';
-  try{sortBy=localStorage.getItem('bill_sort')||'no'}catch(_){}
+  var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='paid'; // «Услуги» при каждой загрузке открываются по последней оплате
   var sortNot='no';
   try{sortNot=localStorage.getItem('bill_sort_not')||'no'}catch(_){}
   var SORTS=[['no','по номеру'],['first','по имени'],['last','по фамилии'],['debt','сначала с долгом'],['total','по сумме услуг'],['paid','по последней оплате']];
@@ -313,16 +312,23 @@
       +'<span class="pl-s"><input class="inl" type="text" autocomplete="off" data-d="psum"'+at+'aria-label="Сумма новой оплаты" placeholder="оплата" value="'+esc(d.psum)+'"> €</span>'
       +'<button type="button" class="btn small" data-addpay="'+c.id+'">Добавить оплату</button></div>';
   }
+  // одна форма добавления: сотрудник выбирает, что вносит — услугу или оплату
+  function addHtml(c){
+    var pay=drf(c.id).mode==='pay';
+    function tab(m,label){var on=(m==='pay')===pay;return '<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-addmode="'+m+'" data-c="'+c.id+'">'+label+'</button>'}
+    return '<div class="addbox'+(pay?' pay':'')+'"><div class="addsw" role="group" aria-label="Что добавить">'+tab('svc','Услуга')+tab('pay','Оплата')+'</div>'+(pay?addPayHtml(c):addSvcHtml(c))+'</div>';
+  }
   // услуги и оплаты одним списком по датам; записи без даты — сверху, в прежнем порядке
   function ledgerHtml(c,lines,nt){
     var all=lines.map(function(a){return {d:a.done_on||'',h:svcLineHtml(c,a)}})
       .concat(paysOf(c.id).map(function(p){return {d:p.paid_on||'',h:payLineHtml(c,p)}}));
     all.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});
-    var h='<div class="csec led"><div class="ul uh"><span>Дата</span><span>Услуга / оплата</span><span></span><span>Сумма</span><span>IVA</span><span>С IVA</span><span>Оплата</span><span></span></div>'
-      +all.map(function(x){return x.h}).join('');
+    var h='<div class="csec led"><div class="ul uh"><span>Дата</span><span>Услуга / оплата</span><span></span><span>Сумма</span><span>IVA</span><span>С IVA</span><span>Оплата</span><span></span></div>';
+
     if(nt)h+='<div class="ul"><span></span><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
+    h+=all.map(function(x){return x.h}).join('');
     if(!all.length&&!nt)h+='<div class="none">Услуг и оплат пока нет</div>';
-    return h+addSvcHtml(c)+addPayHtml(c)+'</div>';
+    return h+addHtml(c)+'</div>';
   }
   function cardInner(c){
     var notary=cur==='notary',lines=svcLines(c.id,cur),nt=notaryTotal(c.id),on=isOpen(c);
@@ -772,7 +778,7 @@
     setupClientFilter(P);
     $(P+'Back').addEventListener('click',function(){csel={};cq='';closeFilter();syncCli();render();tbl.parentNode.scrollTop=0});
     $(P+'Sort').addEventListener('change',function(){
-      if(svc){sortBy=this.value;try{localStorage.setItem('bill_sort',sortBy)}catch(_){}}
+      if(svc){sortBy=this.value}
       else{sortNot=this.value;try{localStorage.setItem('bill_sort_not',sortNot)}catch(_){}}
       render();tbl.parentNode.scrollTop=0;
     });
@@ -812,6 +818,7 @@
       var t=e.target.closest('button');if(!t)return;
       if(t.hasAttribute('data-hadd'))colAdd(t.getAttribute('data-hadd'));
       else if(t.hasAttribute('data-hdel'))colDel(+t.getAttribute('data-hdel'));
+      else if(t.hasAttribute('data-addmode')){var mc=+t.getAttribute('data-c'),mm=t.getAttribute('data-addmode');drf(mc).mode=mm;renderCard(mc);var mb=cardOf(mc).querySelector('[data-addmode="'+mm+'"]');if(mb)mb.focus()}
       else if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
       else if(t.hasAttribute('data-delpay'))delPay(+t.getAttribute('data-c'),t.getAttribute('data-delpay'));
       else if(t.hasAttribute('data-addsvc'))addSvc(+t.getAttribute('data-addsvc'));
