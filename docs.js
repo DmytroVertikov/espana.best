@@ -482,7 +482,10 @@
     paint:paint,
     reset:function(){cache={};staged={};declined={};scanDone=[];renaming=null},
     hasStaged:hasStaged,
-    clearStaged:function(){staged={};pendingScans().forEach(function(m){scanDone.push(pendingScan(m))});paint()},
+    clearStaged:function(one){ // без номера — у всех карточек
+      if(one!=null){delete staged[one];var f=pendingScan(one);if(f)scanDone.push(f)}
+      else{staged={};pendingScans().forEach(function(m){scanDone.push(pendingScan(m))})}
+      paint()},
     afterSave:afterSave
   };
 

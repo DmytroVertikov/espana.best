@@ -102,8 +102,6 @@
     ['addr_street',['Адрес'],function(v){return up(v)||null}],
     ['email',['e-mail'],function(v){return txt(v)||null}],
     ['country',['Страна'],function(v){var s=txt(v);return s?COUNTRY[s.toLowerCase()]||s:null}],
-    ['people_count',['Кол-во чел'],function(v){var n=num(v);return n!=null&&n>=0?Math.round(n):null}],
-    ['children_count',['Детей'],function(v){var n=num(v);return n!=null&&n>=0?Math.round(n):null}],
     ['bank_account',['Номер счёта'],function(v){return txt(v)||null}],
     ['mother',['Мама'],function(v){return up(v)||null}],
     ['father',['Папа'],function(v){return up(v)||null}],

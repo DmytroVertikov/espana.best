@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   var SB_URL='https://hqvzrbsyxqjguzagbcgo.supabase.co',SB_KEY='sb_publishable_4C_FvEh_Yd2IoewrY8-Rmg_Pper16y2';
-  var TABLE='clients',MAXP=20;
+  var TABLE='clients',MAXP=20; // MAXP — наибольшее число человек в семье
   var COUNTRIES=["Rusia", "Ucrania", "Bielorrusia", "Azerbaiyán", "Turquía", "Israel", "España", "Venezuela", "Argentina", "Armenia", "Afganistán", "Albania", "Alemania", "Andorra", "Angola", "Anguila", "Antártida", "Antigua y Barbuda", "Arabia Saudí", "Argelia", "Aruba", "Australia", "Austria", "Bahamas", "Bangladés", "Barbados", "Baréin", "Bélgica", "Belice", "Benín", "Bermudas", "Bolivia", "Bosnia y Herzegovina", "Botsuana", "Brasil", "Brunéi", "Bulgaria", "Burkina Faso", "Burundi", "Bután", "Cabo Verde", "Camboya", "Camerún", "Canadá", "Caribe neerlandés", "Catar", "Chad", "Chequia", "Chile", "China", "Chipre", "Ciudad del Vaticano", "Colombia", "Comoras", "Congo", "Corea del Norte", "Corea del Sur", "Costa Rica", "Côte d’Ivoire", "Croacia", "Cuba", "Curazao", "Dinamarca", "Dominica", "Ecuador", "Egipto", "El Salvador", "Emiratos Árabes Unidos", "Eritrea", "Eslovaquia", "Eslovenia", "Estados Unidos", "Estonia", "Esuatini", "Etiopía", "Filipinas", "Finlandia", "Fiyi", "Francia", "Gabón", "Gambia", "Georgia", "Ghana", "Gibraltar", "Granada", "Grecia", "Groenlandia", "Guadalupe", "Guam", "Guatemala", "Guayana Francesa", "Guernesey", "Guinea", "Guinea Ecuatorial", "Guinea-Bisáu", "Guyana", "Haití", "Honduras", "Hungría", "India", "Indonesia", "Irak", "Irán", "Irlanda", "Isla Bouvet", "Isla de Man", "Isla de Navidad", "Isla Norfolk", "Islandia", "Islas Aland", "Islas Cocos", "Islas Cook", "Islas Feroe", "Islas Malvinas", "Islas Marianas del Norte", "Islas Marshall", "Islas menores alejadas de EE. UU.", "Islas Pitcairn", "Islas Salomón", "Islas Turcas y Caicos", "Islas Vírgenes Británicas", "Islas Vírgenes de EE. UU.", "Italia", "Jamaica", "Japón", "Jersey", "Jordania", "Kazajistán", "Kenia", "Kirguistán", "Kiribati", "Kuwait", "Laos", "Lesoto", "Letonia", "Líbano", "Liberia", "Libia", "Liechtenstein", "Lituania", "Luxemburgo", "Macedonia del Norte", "Madagascar", "Malasia", "Malaui", "Maldivas", "Mali", "Malta", "Marruecos", "Martinica", "Mauricio", "Mauritania", "Mayotte", "México", "Moldavia", "Mónaco", "Mongolia", "Montenegro", "Montserrat", "Mozambique", "Myanmar (Birmania)", "Namibia", "Nauru", "Nepal", "Nicaragua", "Níger", "Nigeria", "Niue", "Noruega", "Nueva Caledonia", "Nueva Zelanda", "Omán", "Países Bajos", "Pakistán", "Palaos", "Panamá", "Papúa Nueva Guinea", "Paraguay", "Perú", "Polinesia Francesa", "Polonia", "Portugal", "Puerto Rico", "RAE de Hong Kong (China)", "RAE de Macao (China)", "Reino Unido", "República Centroafricana", "República Democrática del Congo", "República Dominicana", "Reunión", "Ruanda", "Rumanía", "Sáhara Occidental", "Samoa", "Samoa Americana", "San Bartolomé", "San Cristóbal y Nieves", "San Marino", "San Martín", "San Pedro y Miquelón", "San Vicente y las Granadinas", "Santa Elena", "Santa Lucía", "Santo Tomé y Príncipe", "Senegal", "Serbia", "Seychelles", "Sierra Leona", "Singapur", "Sint Maarten", "Siria", "Somalia", "Sri Lanka", "Sudáfrica", "Sudán", "Sudán del Sur", "Suecia", "Suiza", "Surinam", "Svalbard y Jan Mayen", "Tailandia", "Taiwán", "Tanzania", "Tayikistán", "Territorios Australes Franceses", "Territorios Palestinos", "Timor-Leste", "Togo", "Tokelau", "Tonga", "Trinidad y Tobago", "Túnez", "Turkmenistán", "Tuvalu", "Uganda", "Uruguay", "Uzbekistán", "Vanuatu", "Vietnam", "Wallis y Futuna", "Yemen", "Yibuti", "Zambia", "Zimbabue"];
   var NIE_LET='TRWAGMYFPDXBNJZSQVHLCKE';
   var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -33,8 +33,6 @@
     {k:'addr_home',l:'Адрес в своей стране',t:'text',cls:'full',extra:'addr_home_more'},
     {k:'email',l:'E-mail',t:'text',kind:'email'},
     {k:'country',l:'Страна',kind:'country'},
-    {k:'people_count',l:'Кол-во чел',t:'number',main:true,cls:'cnt',big:true},
-    {k:'children_count',l:'Детей',t:'number',main:true,cls:'cnt',big:true},
     {k:'bank_account',l:'Номер счёта',t:'text',kind:'accounts'}, // блок: все счета с банками
     {k:'bank_name',l:'Банк',t:'text',kind:'bankname'},
     {k:'more_accounts',l:'Ещё счета',kind:'accmore'}, // в черновике — строка JSON [{no,bank}]
@@ -428,22 +426,15 @@
   function showBox(m){var el=document.querySelector('[data-wrap="'+m+'"]')||document.querySelector('[data-box="'+m+'"]');if(el)el.scrollIntoView({block:'start'})}
 
   /* ---------- состав семьи ---------- */
-  function extras(){
-    var d=drafts[0];if(!d)return 0;
-    var p=parseInt(d.people_count,10)||1,c=parseInt(d.children_count,10)||0;
-    return Math.min(Math.max(p-1,c),MAXP-1);
-  }
+  // Сохранённые карточки и новые, открытые кнопкой «Добавить члена семьи»
   function visibleNos(){
     if(!drafts[0])return [];
-    var s={0:1},i,n=extras();
-    for(i=1;i<=n;i++)s[i]=1;
-    Object.keys(rows).forEach(function(k){s[k]=1});
-    return Object.keys(s).map(Number).sort(function(a,b){return a-b});
+    return Object.keys(drafts).map(Number).sort(function(a,b){return a-b});
   }
   function formDirty(m){
     var d=drafts[m],base=saved[m]||initial[m];
     if(!d||!base)return false;
-    return FIELDS.some(function(f){return !(f.main&&m>0)&&norm(d[f.k])!==norm(base[f.k])});
+    return FIELDS.some(function(f){return norm(d[f.k])!==norm(base[f.k])});
   }
   function isDirty(){return visibleNos().some(formDirty)||insDirtyIds().length>0||!!(window.DOCS&&DOCS.hasStaged())}
 
@@ -509,11 +500,10 @@
       if(!hit)ro+='<option selected>'+esc(v)+'</option>';
       inp='<select class="inl"'+a+'>'+ro+'</select>';
     }else{
-      var at=' class="inl'+(f.big?' big':'')+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="'+(f.t==='number'?f.t:'text')+'" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
+      var at=' class="inl'+(warn[m+':'+f.k]?' chk':'')+'"'+a+' type="text" value="'+esc(f.kind==='date'?isoToRu(v):v)+'" autocomplete="off"';
       if(f.kind==='date')at+=' inputmode="numeric" placeholder="ДД.ММ.ГГГГ" maxlength="10"';
       if(f.kind==='cp')at+=' inputmode="numeric" maxlength="5" placeholder="03014"';
       if(f.kind==='via')at+=' list="viaList" placeholder="CALLE"';
-      if(f.t==='number')at+=' min="'+(f.k==='people_count'?1:0)+'" max="'+MAXP+'" step="1" inputmode="numeric"';
       if(f.t==='tel')at+=' inputmode="tel"';
       if(f.up)at+=' autocapitalize="characters" spellcheck="false"';
       if(f.kind==='email')at+=' inputmode="email" autocapitalize="none" spellcheck="false"';
@@ -580,7 +570,7 @@
       +'</div>'+prevHtml(m)+'<div class="g2">';
     h+='<label>Номер дела<input class="inl ro" value="'+num+'" readonly tabindex="-1"></label>';
     FIELDS.forEach(function(f){
-      if(f.kind==='bool'||f.kind==='hidden'||(f.main&&!isMain)||(isMain&&TOP_KEYS.indexOf(f.k)>=0)||!fOk(f))return;
+      if(f.kind==='bool'||f.kind==='hidden'||(isMain&&TOP_KEYS.indexOf(f.k)>=0)||!fOk(f))return;
       if(f.grp==='addr'){if(f.k===ADDR_KEYS[0])h+=addrHtml(m,d);return}
       // «Вторая фамилия» живёт в одной ячейке с «Фамилией»: ссылка под полем, а раскрытое поле растёт вниз и сдвигает нижние строки, а не соседей справа.
       if(f.k==='last_name'&&F.second_last_name&&fOk(F.second_last_name)){h+='<div class="pcell nm">'+fieldHtml(f,m,d[f.k])+fieldHtml(F.second_last_name,m,d.second_last_name)+'</div>';return}
@@ -594,7 +584,8 @@
     if(isMain)return h;
     // Член семьи: имя и фамилия — заголовком над карточкой, кнопка удаления — под карточкой.
     return '<div class="mwrap" data-wrap="'+m+'"><h2 class="client-title mt">'+esc(rows[m]?nameOf(rows[m]):'Новый член семьи')+'</h2>'+h
-      +(saved[m]&&canC('del')?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')+'</div>';
+      +(saved[m]?(canC('del')?'<div class="mdel"><button class="btn small danger" type="button" data-del="'+m+'">Удалить члена семьи</button></div>':'')
+        :'<div class="mdel"><button class="btn small ghost" type="button" data-mcancel="'+m+'">Убрать новую карточку</button></div>')+'</div>';
   }
   /* ---------- страховки из «Комиссий» ---------- */
   function insHtml(m){
@@ -645,6 +636,7 @@
     m.innerHTML='<div id="grBanner"></div><h1 class="client-title">'+esc(nameOf(rows[0]))+'</h1>'
       +(apOk||billOk||top?'<div class="topbox">'+(apOk?'<div class="bl apl"><span class="bk">Подачи</span><button class="lnkb" type="button" data-showapps="1">Показать подачи клиента</button></div>':'')+(billOk?'<div class="billbox" id="billBox"></div>':'')+(top?'<div class="g2 topf">'+top+'</div>':'')+'</div>':'')
       +(histOk?'<div class="histbox" id="histBox"></div>':'')+'<div id="mainForm">'+formHtml(0)+'</div><div id="members"></div>'
+      +(canC('add')?'<div class="madd"><button class="btn" type="button" data-madd="1">+ Добавить члена семьи</button></div>':'')
       +'<div class="tail">'+tail+'</div>';
     if(window.GRANTS)GRANTS.paintBanner();
     renderMembers();
@@ -652,18 +644,38 @@
     if(billOk&&window.BILL&&BILL.paint)BILL.paint($('billBox'),selCase);
     if(histOk)HIST.paint($('histBox'),selCase);
   }
-  // Формы членов семьи: появляются по полям «Кол-во чел» и «Детей»; страна и адрес переносятся при создании формы.
+  // Формы членов семьи: сохранённые и добавленные кнопкой под карточкой.
   function renderMembers(){
     var box=$('members');if(!box||!drafts[0])return;
     var nos=visibleNos().filter(function(n){return n>0});
-    Object.keys(drafts).forEach(function(k){k=+k;if(k>0&&!saved[k]&&nos.indexOf(k)<0){delete drafts[k];delete initial[k]}});
-    nos.forEach(function(n){
-      if(!drafts[n]){var d=blank();d.country=drafts[0].country;d.addr_home=drafts[0].addr_home;d.addr_home_more=drafts[0].addr_home_more;d.addr_more=drafts[0].addr_more;ADDR_KEYS.forEach(function(k){d[k]=drafts[0][k]});drafts[n]=d;initial[n]=clone(d)}
-    });
     box.innerHTML=nos.map(function(n){return formHtml(n)}).join('');
     refreshAllWa();
     if(window.DOCS&&(!window.ACL||ACL.cat('docs')))DOCS.paint();
     lockRO();
+    updateBar();
+  }
+  // Новая карточка: страна и адреса переносятся из карточки клиента; номер — первый свободный в семье.
+  function addMember(){
+    if(!drafts[0]||!canC('add'))return;
+    var n=1;while(drafts[n])n++;
+    if(n>=MAXP){toast('В семье не может быть больше '+MAXP+' человек');return}
+    var d=blank();
+    ['country','addr_home','addr_home_more','addr_more'].concat(ADDR_KEYS).forEach(function(k){d[k]=drafts[0][k]});
+    drafts[n]=d;initial[n]=clone(d);
+    // остальные карточки не перерисовываются: в них могут быть открытые поля и скан
+    $('members').insertAdjacentHTML('beforeend',formHtml(n));
+    refreshAllWa();
+    if(window.DOCS&&(!window.ACL||ACL.cat('docs')))DOCS.paint();
+    lockRO();updateBar();
+    showBox(n);
+    var fn=document.querySelector('[data-m="'+n+'"][data-f="first_name"]');if(fn)fn.focus({preventScroll:true});
+  }
+  function cancelMember(m){
+    if(saved[m])return;
+    dropPrev(m);if(window.DOCS)DOCS.clearStaged(m);
+    delete drafts[m];delete initial[m];
+    Object.keys(touched).concat(Object.keys(warn)).forEach(function(k){if(k.indexOf(m+':')===0){delete touched[k];delete warn[k]}});
+    var w=document.querySelector('[data-wrap="'+m+'"]');if(w)w.remove();
     updateBar();
   }
   // Без права «Изменение» поля карточки только для чтения (новая форма члена семьи — по праву «Добавление»)
@@ -678,19 +690,6 @@
     var d=isDirty();
     $('savebar').hidden=!d;$('tabDot').hidden=!d;
     $('saveBtn').disabled=busy;
-  }
-  function enforceCounts(){
-    var d=drafts[0],p=parseInt(d.people_count,10),c=parseInt(d.children_count,10);
-    if(isNaN(p)||p<1)p=1;
-    if(isNaN(c)||c<0)c=0;
-    if(c>MAXP-1)c=MAXP-1;
-    if(p<c+1)p=c+1;
-    if(p>MAXP)p=MAXP;
-    d.people_count=String(p);d.children_count=String(c);
-    var ip=document.querySelector('[data-m="0"][data-f="people_count"]'),ic=document.querySelector('[data-m="0"][data-f="children_count"]');
-    if(ip)ip.value=d.people_count;
-    if(ic)ic.value=d.children_count;
-    renderMembers();
   }
   function sync(el){
     var k=el.getAttribute('data-f');if(!k||!drafts[0])return false;
@@ -740,8 +739,6 @@
     if(e.target.hasAttribute&&e.target.hasAttribute('data-accx')){accSync(e.target.closest('.accs'));return}
     if(onWaBox(e))return;
     if(!sync(e.target))return;
-    var k=e.target.getAttribute('data-f');
-    if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))renderMembers();
     updateBar();
   });
   $('main').addEventListener('change',function(e){
@@ -750,8 +747,6 @@
     if(onAdInput(e.target))return;
     if(onWaBox(e))return;
     if(!sync(e.target))return;
-    var k=e.target.getAttribute('data-f');
-    if(Number(e.target.getAttribute('data-m'))===0&&(k==='people_count'||k==='children_count'))enforceCounts();
     updateBar();
   });
   $('main').addEventListener('focusout',function(e){
@@ -780,6 +775,8 @@
     if(b.hasAttribute('data-phdel')){
       var pc=b.closest('[data-phcell]');b.closest('.phx').remove();phSync(pc);return;
     }
+    if(b.hasAttribute('data-madd')){addMember();return}
+    if(b.hasAttribute('data-mcancel')){cancelMember(Number(b.getAttribute('data-mcancel')));return}
     if(b.hasAttribute('data-adadd')){
       var am=Number(b.getAttribute('data-adadd'));
       b.insertAdjacentHTML('beforebegin',adBlock(am,{},b.parentNode.querySelectorAll('.adx').length+2));
@@ -856,12 +853,9 @@
         document.body.setAttribute('data-mv','list');
       });
     }else{
-      var p=parseInt(saved[0].people_count,10)||1,c=parseInt(saved[0].children_count,10)||0,np=Math.max(1,p-1);
       sb.from(TABLE).delete().eq('id',rows[m].id).then(function(r){
         if(r.error){b.disabled=false;closeConfirm();toast(errText(r.error));return}
-        return sb.from(TABLE).update({people_count:np,children_count:Math.min(c,np-1)}).eq('id',rows[0].id).then(function(){
-          closeConfirm();toast('Член семьи удалён');return reload(selCase,0);
-        });
+        closeConfirm();toast('Член семьи удалён');return reload(selCase,0);
       });
     }
   });
@@ -1218,10 +1212,6 @@
       if(!fOk(f))return; // закрытые категории не отправляются (база их всё равно не примет)
       if(f.kind==='bool'){o[f.k]=!!d[f.k];return}
       if(f.kind==='hidden'){var hv=norm(d[f.k]);o[f.k]=hv&&hv===norm(d.residence_until)?hv:null;return}
-      if(f.main){
-        if(m>0){o[f.k]=null;return}
-        var n=parseInt(d[f.k],10);o[f.k]=isNaN(n)?(f.k==='people_count'?1:0):n;return;
-      }
       if(f.kind==='accmore'||f.kind==='phmore'||f.kind==='admore'||f.kind==='homemore'){var al=accList(d[f.k]);o[f.k]=al.length?al:null;return}
       var v=norm(d[f.k]).trim();
       if(f.up)v=v.toUpperCase();
@@ -1242,7 +1232,6 @@
     var bad=false;
     nos.forEach(function(m){
       FIELDS.forEach(function(f){
-        if(f.main&&m>0)return;
         if(errOf(f,drafts[m][f.k])){bad=true;touched[m+':'+f.k]=1;refreshHint(m,f.k)}
       });
     });
@@ -1307,7 +1296,7 @@
     var l=$('nLast').value.trim().replace(/\s+/g,' ').toUpperCase(),f=$('nFirst').value.trim().replace(/\s+/g,' ').toUpperCase();
     if(!FILLED.test(l)||!FILLED.test(f)){$('nHint').textContent='Заполните и имя, и фамилию';$('nHint').className='hint bad';return}
     $('nOk').disabled=true;
-    sb.from(TABLE).insert({first_name:f,last_name:l,people_count:1,children_count:0}).select('id,case_no').single().then(function(r){
+    sb.from(TABLE).insert({first_name:f,last_name:l}).select('id,case_no').single().then(function(r){
       $('nOk').disabled=false;
       if(r.error){toast(errText(r.error));return}
       clearClientLabelCache();

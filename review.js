@@ -27,7 +27,7 @@
   var COL={
     clients:{first_name:'Имя',last_name:'Фамилия',second_last_name:'Вторая фамилия',phone_more:'Ещё телефоны',phone_es_more:'Ещё испанские телефоны',addr_more:'Ещё адреса',addr_home_more:'Ещё адреса в своей стране',phone_wa:'WhatsApp (тел.)',phone_es:'Испанский телефон',phone_es_wa:'WhatsApp (исп.)',
       passport_no:'Паспорт №',passport_expires:'Срок паспорта',birth_date:'Дата рождения',nie:'NIE',email:'E-mail',country:'Страна',
-      people_count:'Кол-во чел',children_count:'Детей',bank_account:'Номер счёта',bank_name:'Банк',more_accounts:'Ещё счета',mother:'Мама',father:'Папа',
+      bank_account:'Номер счёта',bank_name:'Банк',more_accounts:'Ещё счета',mother:'Мама',father:'Папа',
       birth_place:'Место рождения',tax_id:'Налоговый номер',snils:'СНИЛС',residence_type:'Резиденция',residence_until:'Срок резиденции',
       residence_notify_stop:'Уведомления прекращены на срок',addr_type:'Tipo de vía',addr_street:'Nombre de la vía',addr_no:'Número',addr_stair:'Escalera',
       addr_floor:'Piso',addr_door:'Puerta',addr_city:'Municipio',addr_province:'Provincia',addr_zip:'Código postal',addr_home:'Адрес в своей стране',
@@ -46,7 +46,7 @@
     price_items:{section:'Раздел',code:'Код',price:'Цена',qty_label:'Подпись количества'},
     services:{docs:'Списки документов'},residence_types:{notify_months:'Уведомлять за (мес.)'}
   };
-  var SKIP={id:1,client_id:1,application_id:1,commission_id:1,case_no:1,author_id:1,author_name:1,created_at:1,updated_at:1,sort_order:1};
+  var SKIP={people_count:1,children_count:1,id:1,client_id:1,application_id:1,commission_id:1,case_no:1,author_id:1,author_name:1,created_at:1,updated_at:1,sort_order:1};
   function colName(t,c){return (COL[t]&&COL[t][c])||GEN[c]||c}
 
   /* ---------- журнал для администратора ---------- */
