@@ -246,7 +246,7 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .apq{width:300px}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 #apAll[hidden]{display:none}
-#apCliM{display:none}
+#apFltM{display:none}
 #apCli[hidden]{display:none}
 #apCliShow:disabled{opacity:.5;cursor:default}
 #apCli .inl{flex:1;min-width:0}
@@ -256,6 +256,7 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 #apCli .fltrow.fam{padding-left:18px}
 #apCli .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
 .cliflt{cursor:pointer;text-align:left;font-weight:400}
+.cliflt.has,#apFltM .has{color:var(--accent);border-color:var(--accent);font-weight:600}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
 .crit{color:var(--crit)}
 .apwrap{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-bottom:12px;background:var(--surface)}
@@ -1699,7 +1700,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #appsPane #apNew{flex:none;width:auto;padding-left:10px;padding-right:10px;font-size:14px}
   #appsPane #apQ{flex:1 1 0;width:0;min-width:0}
 }
-@media (max-width:760px){#appsPane #apCliM{display:inline-block}#appsPane #apQ{order:-2}#appsPane #apNew{order:-1}}
+@media (max-width:760px){#appsPane #apFltM{display:flex;flex-wrap:wrap;gap:6px;width:100%}#appsPane #apNew{order:-1}}
 /* телефон, «Услуги» и «Переводы»: поиск и сортировка в строке, кнопки под ними */
 @media (max-width:760px){
   :is(#svcPane,#notPane) .apbar{display:flex;flex-wrap:wrap;gap:8px}
@@ -1953,9 +1954,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <section class="pane" id="appsPane" aria-label="Подачи в процессе" hidden>
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
-          <button class="btn small ghost" type="button" id="apCliM" data-clibtn>Клиенты: все ▾</button>
+          <span id="apFltM"><button class="btn small ghost" type="button" data-flt="nm">Клиенты: все ▾</button><button class="btn small ghost" type="button" data-flt="svc">Услуги: все ▾</button><button class="btn small ghost" type="button" data-flt="exp">Expediente: все ▾</button><button class="btn small ghost" type="button" data-flt="stg">Стадии: все ▾</button></span>
           <div id="apCli" hidden><div style="display:flex;gap:6px;margin-bottom:6px"><input class="inl" type="search" id="apCliQ" placeholder="Имя, фамилия, номер" autocomplete="off"></div><div class="fltlist" id="apCliList"></div><button class="btn small" type="button" id="apCliShow" style="width:100%;margin-top:8px">Показать</button></div>
-          <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
           <label class="chk2"><input type="checkbox" id="apShowRes"> Показать клиентов, по которым получен результат</label>
           <button class="btn small ghost" id="apAll" type="button" hidden>Показать всех клиентов</button>
           <span class="apsum" id="apSum"></span>
@@ -2036,7 +2036,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=fm1"></script>
-<script src="apps.js?v=m17"></script>
+<script src="apps.js?v=m18"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
 <script src="bill.js?v=cards17"></script>

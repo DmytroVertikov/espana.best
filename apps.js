@@ -325,37 +325,18 @@
     filedDir=filedDir===''?'desc':(filedDir==='desc'?'asc':'');
     render();
   });
-  // фильтры в шапке таблицы. '' — все; NONE — услуга не указана
-  var fltSvc='',fltStg='',fltCli='',NONE='__none';
+  /* фильтры в шапке таблицы: один вид и поведение для всех колонок. '' — все; иначе {значение: true} */
+  var NONE='__none';
+  function noFlt(){return {nm:'',svc:'',exp:'',stg:''}}
+  var flt=noFlt();
   function svcKeyOf(a){return String(a.service||'').trim()||NONE}
+  function expKeyOf(a){return String(a.expediente||'').trim()||NONE}
   function stgKeyOf(st){return st.txt.replace(/ \d+/,'')} // «Дозапрос 2: …» и «Дозапрос 1: …» — одна стадия
-  function passFlt(r){return (!fltCli||!!fltCli[r.cn])&&(!fltSvc||svcKeyOf(r.a)===fltSvc)&&(!fltStg||stgKeyOf(r.st)===fltStg)}
-  function fltHtml(id){
-    var today=todayIso(),seen={};
-    var cur=id==='svc'?fltSvc:fltStg;
-    apps.forEach(function(a){
-      var key,label;
-      // выбранный пункт остаётся в списке, даже если его подачи сейчас скрыты
-      if(a._new)return;
-      if(id==='svc'){key=svcKeyOf(a);label=key===NONE?'Не указана':key}
-      else if(id==='svc'){key=svcKeyOf(a);label=key===NONE?'Не указана':key}
-      else{key=stgKeyOf(stageOf(a));label=key}
-      if(key===cur||!(hideResult&&a.result_received))seen[key]=label;
-    });
-    var all=id==='stg'?'Любая':'Все',what=id==='svc'?'услуга':'стадия';
-    return '<select class="inl cmsel hflt" data-apflt="'+id+'" aria-label="Фильтр: '+what+'"><option value="">'+all+'</option>'
-      +Object.keys(seen).sort(function(a,b){return (a===NONE)-(b===NONE)||seen[a].localeCompare(seen[b],'ru')}).map(function(k){
-        return '<option value="'+esc(k)+'"'+(k===cur?' selected':'')+'>'+esc(seen[k])+'</option>';
-      }).join('')+'</select>';
-  }
-  $('apTbl').addEventListener('change',function(e){
-    var id=e.target.getAttribute&&e.target.getAttribute('data-apflt');if(!id)return;
-    if(id==='svc')fltSvc=e.target.value;else fltStg=e.target.value;
-    render();
-  });
-  /* ---------- фильтр по клиентам, как в «Услугах»: семья выбирается целиком, применяется кнопкой «Показать» ---------- */
-  // fltCli: '' — все, иначе {номер дела: true}. pick — отметки в открытом списке, ещё не применённые
-  var pick={},cliQ='',none=false; // none — все галочки сняты, чтобы отметить нужных
+  var KEY={nm:function(r){return r.cn},svc:function(r){return svcKeyOf(r.a)},exp:function(r){return expKeyOf(r.a)},stg:function(r){return stgKeyOf(r.st)}};
+  var TITLE={nm:['Клиенты','Имя, фамилия, номер','Отметьте клиента'],svc:['Услуги','Название услуги','Отметьте услугу'],exp:['Expediente','Номер дела','Отметьте номер'],stg:['Стадии','Название стадии','Отметьте стадию']};
+  function passFlt(r){return Object.keys(KEY).every(function(id){return !flt[id]||!!flt[id][KEY[id](r)]})}
+  // kind — открытый фильтр; pick — отметки в нём; none — все галочки сняты, чтобы отметить нужные
+  var kind='nm',pick={},fq='',none=false;
   var TR={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'i','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'iu','я':'ia'};
   // разные написания латиницей (Iuliia / Yulia, Dmitrii / Dmitry) приводим к одному виду
   function canon(s){return s.toLowerCase().replace(/[yj]/g,'i').replace(/i+/g,'i').replace(/kh/g,'h').replace(/x/g,'ks')}
@@ -370,85 +351,100 @@
       });
     });
   }
-  function cliAll(){
+  // пункты фильтра: только из тех подач, что могут быть в таблице
+  function items(id){
     var today=todayIso(),seen={},out=[];
     apps.forEach(function(a){
       if(a._new)return;
       var r=analyse(a,today);
-      if(seen[a.client_id]||(hideResult&&a.result_received)||(!showDone&&r.st.done))return; // те же условия, что у строк таблицы
-      seen[a.client_id]=1;out.push(r);
+      if((hideResult&&a.result_received)||(!showDone&&r.st.done))return;
+      var k=KEY[id](r),u=id==='nm'?a.client_id:k;
+      if(seen[u])return;
+      seen[u]=1;
+      out.push({k:k,r:r,label:id==='nm'?r.name:(k===NONE?(id==='svc'?'Не указана':'Не указан'):k)});
     });
-    return out.sort(function(x,y){return x.cn-y.cn||x.mn-y.mn});
+    return out.sort(id==='nm'?function(x,y){return x.r.cn-y.r.cn||x.r.mn-y.r.mn}:function(x,y){return (x.k===NONE)-(y.k===NONE)||x.label.localeCompare(y.label,'ru')});
   }
-  function cliFound(){
-    var all=cliAll(),q=cliQ.trim();
+  function found(){
+    var all=items(kind),q=fq.trim();
     if(!q)return all;
-    var cases={};
-    all.forEach(function(r){
-      var no=r.cn+'.'+r.mn;
-      if(/^[\d.,]+$/.test(q)?no.indexOf(q.replace(',','.'))===0:nameHit(r.name,q))cases[r.cn]=1;
+    var keys={};
+    all.forEach(function(x){
+      var hit;
+      if(kind!=='nm')hit=LK.has(x.label,q);
+      else if(/^[\d.,]+$/.test(q))hit=(x.r.cn+'.'+x.r.mn).indexOf(q.replace(',','.'))===0;
+      else hit=nameHit(x.r.name,q);
+      if(hit)keys[x.k]=1;
     });
-    return all.filter(function(r){return cases[r.cn]});
+    return all.filter(function(x){return keys[x.k]}); // семья остаётся целиком
   }
-  function syncCli(){
-    var n=fltCli?cliAll().filter(function(r){return fltCli[r.cn]}).length:0;
-    var h=document.querySelector('#apTbl [data-clibtn]');
-    if(h)h.textContent=(n?'Выбрано: '+n:'Все')+' ▾';
-    $('apCliM').textContent='Клиенты: '+(n?n:'все')+' ▾';
+  function syncFlt(){
+    Array.prototype.forEach.call(document.querySelectorAll('#appsPane [data-flt]'),function(b){
+      var id=b.getAttribute('data-flt'),sel=flt[id];
+      var t=sel?'Выбрано: '+items(id).filter(function(x){return sel[x.k]}).length:'Все';
+      b.textContent=(b.parentNode.id==='apFltM'?TITLE[id][0]+': ':'')+t+' ▾';
+      b.classList.toggle('has',!!sel);
+    });
   }
-  function drawCli(){
-    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={},every=!none&&!Object.keys(pick).length;
-    list.forEach(function(r){if(!r.mn)head[r.cn]=1});
-    box.innerHTML=(cliQ.trim()?'':'<label class="fltrow"><input type="checkbox" data-cc="all"'+(every?' checked':'')+'><span class="fn">Все</span></label>')
+  function drawFlt(){
+    var box=$('apCliList'),top=box.scrollTop,list=found(),head={},every=!none&&!Object.keys(pick).length,q=fq.trim();
+    if(kind==='nm')list.forEach(function(x){if(!x.r.mn)head[x.r.cn]=1});
+    box.innerHTML=(q?'':'<label class="fltrow"><input type="checkbox" data-all'+(every?' checked':'')+'><span class="fn">Все</span></label>')
       // отступ только там, где над членом семьи стоит его .0
-      +(list.map(function(r){return '<label class="fltrow'+(r.mn>0&&head[r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(every&&!cliQ.trim()||pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>');
+      +(list.map(function(x){
+        var nm=kind==='nm';
+        return '<label class="fltrow'+(nm&&x.r.mn>0&&head[x.r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+esc(x.k)+'"'+(every&&!q||pick[x.k]?' checked':'')+'><span class="fn">'+(nm?'<i class="cn">'+x.r.cn+'.'+x.r.mn+'</i> ':'')+esc(x.label)+'</span></label>';
+      }).join('')||'<div class="hint">Ничего не найдено</div>');
     box.scrollTop=top;
-    var n=cliAll().filter(function(r){return pick[r.cn]}).length;
-    $('apCliShow').disabled=none&&!cliQ.trim();
-    $('apCliShow').textContent=none&&!cliQ.trim()?'Отметьте клиента':n?'Показать: '+n:(cliQ.trim()?'Показать найденных: '+list.length:'Показать всех');
+    var n=items(kind).filter(function(x){return pick[x.k]}).length,b=$('apCliShow');
+    b.disabled=none&&!q;
+    b.textContent=none&&!q?TITLE[kind][2]:n?'Показать: '+n:(q?'Показать найденные: '+list.length:'Показать всё');
   }
-  function openCli(btn){
-    none=false;pick=Object.assign({},fltCli||{});cliQ=$('apCliQ').value='';
+  function openFlt(btn){
+    kind=btn.getAttribute('data-flt');
+    none=false;pick=Object.assign({},flt[kind]||{});fq=$('apCliQ').value='';
+    $('apCliQ').placeholder=TITLE[kind][1];
     var p=$('apCli'),b=btn.getBoundingClientRect();
-    p.hidden=false;drawCli();$('apCliList').scrollTop=0;
+    p.hidden=false;drawFlt();$('apCliList').scrollTop=0;
     p.style.left=Math.max(8,Math.min(b.left,window.innerWidth-p.offsetWidth-8))+'px';
     p.style.top=(b.bottom+4)+'px';
     $('apCliList').style.maxHeight=Math.max(120,Math.min(240,window.innerHeight-b.bottom-100))+'px';
     if(window.innerWidth>760)$('apCliQ').focus();
   }
-  function closeCli(){$('apCli').hidden=true}
-  // «Показать»: отмеченные семьи; если ничего не отмечено, но набран текст — все найденные
-  function showCli(){
-    if(!Object.keys(pick).length&&cliQ.trim()){
-      cliFound().forEach(function(r){pick[r.cn]=true});
+  function closeFlt(){$('apCli').hidden=true}
+  function apply(){flt[kind]=Object.keys(pick).length?Object.assign({},pick):'';render()}
+  // кнопка внизу: если ничего не отмечено, но набран текст — берём всё найденное
+  function showFlt(){
+    if(!Object.keys(pick).length&&fq.trim()){
+      found().forEach(function(x){pick[x.k]=true});
       if(!Object.keys(pick).length)return;
     }
-    fltCli=Object.keys(pick).length?Object.assign({},pick):'';
-    closeCli();render();
+    closeFlt();apply();
   }
-  $('apCliQ').addEventListener('input',function(){cliQ=this.value;drawCli()});
-  $('apCliQ').addEventListener('keydown',function(e){if(e.key==='Enter'&&!$('apCli').hidden){e.preventDefault();showCli()}});
-  $('apCliShow').addEventListener('click',showCli);
+  $('apCliQ').addEventListener('input',function(){fq=this.value;drawFlt()});
+  $('apCliQ').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();showFlt()}});
+  $('apCliShow').addEventListener('click',showFlt);
   $('apCli').addEventListener('change',function(e){
-    var k=e.target.getAttribute('data-cc');if(k==null)return;
-    // пока выбраны все, нажатие на человека оставляет только его семью; дальше отметки добавляются и снимаются
-    if(k==='all'){pick={};none=!e.target.checked}
-    else if(!Object.keys(pick).length){pick={};pick[k]=true}
-    else if(e.target.checked)pick[k]=true;
-    else delete pick[k];
-    if(k!=='all')none=!Object.keys(pick).length;
-    // таблица меняется сразу, список остаётся открытым
-    fltCli=Object.keys(pick).length?Object.assign({},pick):'';
-    render();drawCli();
+    var t=e.target,k=t.getAttribute('data-cc');
+    if(t.hasAttribute('data-all')){pick={};none=!t.checked}
+    else if(k==null)return;
+    else{
+      // пока выбрано всё, нажатие на пункт оставляет только его
+      if(!Object.keys(pick).length){pick={};pick[k]=true}
+      else if(t.checked)pick[k]=true;
+      else delete pick[k];
+      none=!Object.keys(pick).length;
+    }
+    apply();drawFlt();
   });
   document.addEventListener('click',function(e){
-    var b=e.target.closest&&e.target.closest('[data-clibtn]');
-    if(b){if($('apCli').hidden)openCli(b);else closeCli();return}
-    if(e.target.isConnected&&!$('apCli').contains(e.target))closeCli();
+    var b=e.target.closest&&e.target.closest('[data-flt]');
+    if(b){if($('apCli').hidden||kind!==b.getAttribute('data-flt'))openFlt(b);else closeFlt();return}
+    if(e.target.isConnected&&!$('apCli').contains(e.target))closeFlt();
   });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFlt()});
   // список висит поверх страницы: при прокрутке колесом вне списка закрываем
-  window.addEventListener('wheel',function(e){if(!$('apCli').hidden&&!$('apCli').contains(e.target))closeCli()},{capture:true,passive:true});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCli()});
+  window.addEventListener('wheel',function(e){if(!$('apCli').hidden&&!$('apCli').contains(e.target))closeFlt()},{capture:true,passive:true});
 
   function visibleRows(){
     var today=todayIso(),q=query.trim().toUpperCase(),all=apps.map(function(a){return analyse(a,today)});
@@ -486,14 +482,14 @@
     return {rows:rows.concat(fresh),total:total};
   }
   // «Показать всех клиентов» видна, только пока что-то отфильтровано: введён поиск или скрыты клиенты с полученным результатом
-  function filtered(){return !!(query.trim()||fltCli||fltSvc||fltStg)}
+  function filtered(){return !!(query.trim()||flt.nm||flt.svc||flt.exp||flt.stg)}
   function syncFilters(){
     var c=$('apShowRes'),b=$('apAll');
     if(c)c.checked=!hideResult;
     if(b)b.hidden=!filtered();
-    syncCli();
+    syncFlt();
   }
-  function resetFilters(){query='';fltCli='';fltSvc='';fltStg='';var q=$('apQ');if(q)q.value='';render()}
+  function resetFilters(){query='';flt=noFlt();render()}
   // телефон: какие карточки развёрнуты
   var openCards={};
   $('apTbl').addEventListener('click',function(e){
@@ -515,8 +511,7 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){var t=esc(c.h).replace(/\n/g,'<br>');
       if(c.id==='filed')t='<button type="button" class="cmsort" data-sortfiled title="Сортировать по дате подачи">'+t+' '+(filedDir==='asc'?'▲':filedDir==='desc'?'▼':'↕')+'</button>';
-      if(c.id==='nm')t+='<br><button type="button" class="inl cmsel hflt cliflt" data-clibtn aria-label="Фильтр: имя и фамилия">Все ▾</button>';
-      if(c.id==='svc'||c.id==='stg')t+='<br>'+fltHtml(c.id);
+      if(KEY[c.id])t+='<br><button type="button" class="inl cmsel hflt cliflt" data-flt="'+c.id+'" aria-label="Фильтр: '+TITLE[c.id][0]+'">Все ▾</button>';
       return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+t+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
       h+='<tr><td colspan="'+cols.length+'" class="empty">'+(vr.total?(filtered()?'Ничего не найдено. Нажмите «Показать всех клиентов».':'Нет подач в работе. Клиенты с полученным результатом скрыты.'):'Подач пока нет. Нажмите «+ Новая подача».')+'</td></tr>';
@@ -808,7 +803,7 @@
       return refresh().then(function(){
         // сохранённая подача не должна «пропадать»: если фильтры её скрывают, показываем
         var vis=function(){return visibleRows().rows.some(function(r){return r.a.id===savedId})};
-        if(!vis()&&filtered()){query='';fltCli='';fltSvc='';fltStg='';$('apQ').value='';note+=' Поиск и фильтры очищены.'}
+        if(!vis()&&filtered()){query='';flt=noFlt();note+=' Поиск и фильтры очищены.'}
         render();
         var tr=trOf(savedId);
         if(tr){tr.scrollIntoView({block:'center'});tr.classList.add('flash')}
@@ -1139,7 +1134,6 @@
 
   /* ---------- панель над таблицей ---------- */
   $('apNew').addEventListener('click',function(){addNew()});
-  $('apQ').addEventListener('input',function(){query=this.value;render()});
   $('apShowRes').addEventListener('change',function(){hideResult=!this.checked;render()});
   $('apAll').addEventListener('click',resetFilters);
 
@@ -1158,8 +1152,8 @@
   window.APPS={
     show:function(){refresh()},
     // показать только подачи одного клиента: подставляем его имя в строку поиска
-    filter:function(q){query=q||'';fltCli='';fltSvc='';fltStg='';hideResult=false;var i=$('apQ');if(i)i.value=query;if(loaded)render()},
-    reset:function(){loadSeq++;hideResult=true;fltCli='';fltSvc='';fltStg='';filedDir='';openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
+    filter:function(q){query=q||'';flt=noFlt();hideResult=false;if(loaded)render()},
+    reset:function(){loadSeq++;hideResult=true;flt=noFlt();filedDir='';openReqs={};apps=[];loaded=false;loading=false;loadP=null;isAdmin=false;cur=null;$('apDrawer').hidden=true;$('apDrawer').innerHTML='';$('apTbl').innerHTML='';orig={};$('apBar').hidden=true;dockPad();
       $('apConfirm').hidden=true},
     isDirty:isDirty,
     // для справочника: данные, роль и перезагрузка справочных таблиц
