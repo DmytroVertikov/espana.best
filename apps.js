@@ -118,7 +118,7 @@
   }
   // «Получен результат»: галочка; строка с галочкой подсвечивается жёлтым
   function rescell(a){
-    return '<label class="resck" title="Получен результат"><input type="checkbox" class="ce" data-k="result_received"'+(a.result_received?' checked':'')+(isResult(a.decision)?' disabled':'')+' aria-label="Получен результат"></label>';
+    return '<label class="resck" title="Получен результат"><input type="checkbox" class="ce" data-k="result_received"'+(a.result_received?' checked':'')+' aria-label="Получен результат"></label>';
   }
   // Услуга: можно выбрать из справочника (стрелка) или ввести своё значение
   function svcSel(a){
