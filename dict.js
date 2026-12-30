@@ -11,7 +11,7 @@
   var $=function(id){return document.getElementById(id)};
   var SCOPES=[['local','Местный'],['region','Региональный'],['national','Национальный']];
 
-  var seg='services',dS=null,dH=null,dR=null,dC=null,dM=null,baseS='',baseH='',baseR='',baseC='',baseM='',admin=false,canComm=false,editC=false,canMed=false,editM=false,dP=null,baseP='',canTr=false,editP=false,showPast=false,busy=false,apps=[];
+  var seg='services',dS=null,dH=null,dR=null,dC=null,dM=null,baseS='',baseH='',baseR='',baseC='',baseM='',admin=false,canComm=false,editC=false,canMed=false,editM=false,dP=null,baseP='',canTr=false,editP=false,showPast=false,busy=false,apps=[],dB=null,baseB='',bankErr=false;
   function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
 
   // ставки комиссий лежат в таблицах раздела «Комиссии компаний», поэтому нужны и его права
@@ -38,6 +38,48 @@
       else dR=(r.data||[]).map(function(x){return {id:x.id,name:x.name,months:String(x.notify_months),orig:x.name}});
       baseR=JSON.stringify(dR);
     });
+  }
+  /* ---------- банки ---------- */
+  function loadBanks(){
+    return sb.from('banks').select('id,name,sort_order').order('sort_order').order('name').then(function(r){
+      bankErr=!!r.error;
+      if(r.error){toast('Не удалось загрузить банки: '+r.error.message);dB=[]}
+      else dB=(r.data||[]).map(function(x){return {id:x.id,name:x.name}});
+      baseB=JSON.stringify(dB);
+    });
+  }
+  function dirtyB(){return !!dB&&JSON.stringify(dB)!==baseB}
+  function bankUsage(name){
+    var n=name.toUpperCase();
+    return C.getClients().filter(function(c){
+      return [{bank:c.bank_name}].concat(c.more_accounts||[]).some(function(x){return String(x.bank||'').toUpperCase()===n});
+    }).length;
+  }
+  function banksHtml(ro){
+    if(bankErr)return '<div class="dempty">Список банков не загрузился. Если он ещё не создан в базе, выполните banks.sql.</div>';
+    var h='<div class="dtools">'+(admin?'<button class="btn small" type="button" data-act="addB">+ Добавить банк</button>':'')+'</div>'
+      +'<p class="dnote">Эти банки подсказываются в поле «Банк» в карточке клиента; можно вписать и любой другой. Переименование и удаление не меняют уже заполненные карточки.</p>';
+    if(!dB.length)h+='<div class="dempty">В списке пока нет банков.</div>';
+    else h+='<div class="drow dhead res"><span>Порядок</span><span>Название</span><span></span><span>Клиентов</span><span></span></div>';
+    dB.forEach(function(o,i){
+      h+='<div class="drow res"><span class="dmv"><button type="button" class="ib" data-bup="'+i+'" aria-label="Выше"'+(i&&admin?'':' disabled')+'>↑</button><button type="button" class="ib" data-bdown="'+i+'" aria-label="Ниже"'+(i<dB.length-1&&admin?'':' disabled')+'>↓</button></span>'
+        +'<input class="inl" data-f="bname" data-i="'+i+'" value="'+esc(o.name)+'" aria-label="Название банка" placeholder="Название" autocomplete="off"'+ro+'><span></span>'
+        +'<span class="du">'+((o.name&&bankUsage(o.name))||'—')+'</span>'
+        +'<button type="button" class="ib del" data-bdel="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+    });
+    return h;
+  }
+  function saveBanks(){
+    var base=JSON.parse(baseB),keep={},chain=Promise.resolve();
+    dB.forEach(function(o){if(o.id!=null)keep[o.id]=1});
+    var gone=base.filter(function(o){return !keep[o.id]}).map(function(o){return o.id});
+    if(gone.length)chain=chain.then(function(){return sb.from('banks').delete().in('id',gone).then(chk)});
+    dB.forEach(function(o,idx){
+      if(o.id!=null)chain=chain.then(function(){return sb.from('banks').update({name:o.name,sort_order:idx}).eq('id',o.id).then(chk)});
+    });
+    var fresh=[];dB.forEach(function(o,idx){if(o.id==null)fresh.push({name:o.name,sort_order:idx})});
+    if(fresh.length)chain=chain.then(function(){return sb.from('banks').insert(fresh).then(chk)});
+    return chain;
   }
   /* ---------- ставки комиссий ---------- */
   function prodInfo(){return window.COMM&&COMM.GROUPS?COMM:{GROUPS:[],PROD:{}}}
@@ -217,7 +259,7 @@
   function resUsage(name){return C.getClients().filter(function(c){return c.residence_type===name}).length}
   function dirtyS(){return !!dS&&JSON.stringify(dS)!==baseS}
   function dirtyH(){return !!dH&&JSON.stringify(dH)!==baseH}
-  function isDirty(){return dirtyS()||dirtyH()||dirtyR()||dirtyC()||dirtyM()||dirtyP()}
+  function isDirty(){return dirtyS()||dirtyH()||dirtyR()||dirtyC()||dirtyM()||dirtyP()||dirtyB()}
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
   /* ---------- документы вида услуги: основной и дополнительный списки ---------- */
@@ -253,7 +295,7 @@
 
   /* ---------- вывод ---------- */
   function render(){
-    var m=$('dictBody');if(!m||!dS||!dR||!dC||!dM||!dP)return;
+    var m=$('dictBody');if(!m||!dS||!dR||!dC||!dM||!dP||!dB)return;
     if(seg==='rates'&&!canComm)seg='services';
     if(seg==='meds'&&!canMed)seg='services';
     if(seg==='trans'&&!canTr)seg='services';
@@ -262,10 +304,11 @@
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
       +(canTr?'<button type="button" class="dsb" role="tab" data-seg="trans" aria-selected="'+(seg==='trans')+'">Переводы <span class="dn">'+dP.length+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button>'
+      +'<button type="button" class="dsb" role="tab" data-seg="banks" aria-selected="'+(seg==='banks')+'">Банки <span class="dn">'+dB.length+'</span></button>'
       +(canComm?'<button type="button" class="dsb" role="tab" data-seg="rates" aria-selected="'+(seg==='rates')+'">Ставки комиссий <span class="dn">'+compCount()+'</span></button>':'')
       +(canMed?'<button type="button" class="dsb" role="tab" data-seg="meds" aria-selected="'+(seg==='meds')+'">Посредники <span class="dn">'+dM.length+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
-    h+='<div class="card dcard'+(seg==='services'||seg==='trans'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='rates'?ratesHtml():seg==='meds'?medsHtml():seg==='trans'?transHtml():holidaysHtml(ro))+'</div>';
+    h+='<div class="card dcard'+(seg==='services'||seg==='trans'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='banks'?banksHtml(ro):seg==='rates'?ratesHtml():seg==='meds'?medsHtml():seg==='trans'?transHtml():holidaysHtml(ro))+'</div>';
     m.innerHTML=h;
     var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
   }
@@ -333,6 +376,13 @@
     if(act==='addS'){dS.push({id:null,name:'',orig:'',docs:[]});rerender();var l=document.querySelectorAll('#dictBody [data-f="name"]');if(l.length)l[l.length-1].focus();return}
     if(act==='sortaz'||act==='sortza'){dS.sort(function(a,b){return (act==='sortaz'?1:-1)*a.name.localeCompare(b.name,'ru')});rerender();return}
     if(act==='addH'){dH.unshift({key:null,day:'',name:'',scope:'local'});showPast=true;rerender();var f=document.querySelector('#dictBody [data-f="day"]');if(f)f.focus();return}
+    if(act==='addB'){dB.push({id:null,name:''});rerender();var bn=document.querySelectorAll('#dictBody [data-f="bname"]');if(bn.length)bn[bn.length-1].focus();return}
+    if(t.hasAttribute('data-bup')||t.hasAttribute('data-bdown')){
+      var x=+(t.getAttribute('data-bup')||t.getAttribute('data-bdown')),y=t.hasAttribute('data-bup')?x-1:x+1;
+      if(y<0||y>=dB.length)return;
+      dB.splice(y,0,dB.splice(x,1)[0]);rerender();return;
+    }
+    if(t.hasAttribute('data-bdel')){dB.splice(+t.getAttribute('data-bdel'),1);rerender();return}
     if(act==='addR'){dR.push({id:null,name:'',months:'2',orig:''});rerender();var r=document.querySelectorAll('#dictBody [data-f="rname"]');if(r.length)r[r.length-1].focus();return}
     if(t.hasAttribute('data-rup')||t.hasAttribute('data-rdown')){
       var a=+(t.getAttribute('data-rup')||t.getAttribute('data-rdown')),b=t.hasAttribute('data-rup')?a-1:a+1;
@@ -406,6 +456,7 @@
     else if(f==='name')dS[i].name=el.value;
     else if(f==='hname')dH[i].name=el.value;
     else if(f==='rname')dR[i].name=el.value;
+    else if(f==='bname')dB[i].name=el.value;
     else if(f==='mname'&&editM)dM[i].name=el.value;
     else if((f==='mphone'||f==='mwa')&&editM){
       var pk=+el.getAttribute('data-k');
@@ -459,7 +510,7 @@
     }
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){init();Promise.all([loadRes(),loadComm(),loadMed(),loadTr()]).then(function(){render();toast('Изменения отменены')})});
+  $('dictCancel').addEventListener('click',function(){init();Promise.all([loadRes(),loadComm(),loadMed(),loadTr(),loadBanks()]).then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -498,6 +549,15 @@
         seen[rn.toLowerCase()]=1;
         var mo=parseInt(dR[i].months,10);
         if(isNaN(mo)||mo<0||mo>24){seg='res';rerender();return fail('«Уведомить за» — число месяцев от 0 до 24','[data-f="rmonths"][data-i="'+i+'"]')}
+      }
+    }
+    if(dirtyB()){
+      seen={};
+      for(i=0;i<dB.length;i++){
+        var bk=dB[i].name.trim().replace(/\s+/g,' ');dB[i].name=bk;
+        if(!bk){seg='banks';rerender();return fail('Заполните название у каждого банка','[data-f="bname"][data-i="'+i+'"]')}
+        if(seen[bk.toLowerCase()]){seg='banks';rerender();return fail('Банки не должны повторяться: «'+bk+'»','[data-f="bname"][data-i="'+i+'"]')}
+        seen[bk.toLowerCase()]=1;
       }
     }
     if(dirtyM()){
@@ -541,6 +601,8 @@
     if(dirtyH())chain=chain.then(saveHolidays);
     var resChanged=dirtyR();
     if(resChanged)chain=chain.then(saveRes);
+    var banksChanged=dirtyB();
+    if(banksChanged)chain=chain.then(saveBanks);
     if(dirtyC())chain=chain.then(saveComm);
     if(dirtyM())chain=chain.then(saveMed);
     if(dirtyP())chain=chain.then(saveTrans);
@@ -549,7 +611,7 @@
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
       if(C.clearPriceItemCache)C.clearPriceItemCache();
-      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr(),window.REVIEW&&REVIEW.refreshLook?REVIEW.refreshLook():null,resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr(),loadBanks(),window.REVIEW&&REVIEW.refreshLook?REVIEW.refreshLook():null,(resChanged||banksChanged)&&C.reloadClients?C.reloadClients():null]).then(function(){
         init();render();
       });
     });
@@ -643,12 +705,12 @@
 
   window.DICT={
     show:function(){
-      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr()]).then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr(),loadBanks()]).then(function(){init();render()});
     },
     goRates:function(){seg='rates'},
     goMeds:function(){seg='meds'},
     goTrans:function(){seg='trans'},
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;dR=null;dC=null;dM=null;dP=null;baseS=baseH=baseR=baseC=baseM=baseP='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dB=null;baseB='';dS=null;dH=null;dR=null;dC=null;dM=null;dP=null;baseS=baseH=baseR=baseC=baseM=baseP='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();

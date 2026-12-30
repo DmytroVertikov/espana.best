@@ -225,7 +225,7 @@
     return true;
   }
   /* ---------- банковские счета ---------- */
-  // Банки Испании и общеевропейские; в поле «Банк» можно вписать и любой другой.
+  // Список банков редактируется в Справочнике (таблица banks); этот — запасной, пока таблицы нет. Можно вписать и любой другой.
   var BANKS=['CaixaBank','Banco Santander','BBVA','Banco Sabadell','Bankinter','Unicaja','Abanca','Kutxabank','Ibercaja','Cajamar','Caja Rural','Eurocaja Rural','Laboral Kutxa','Caja de Ingenieros','Caixa Popular','Banca March','Arquia Banca','ING','Openbank','imagin','MyInvestor','Deutsche Bank','Banco Mediolanum','Triodos Bank',
     'Revolut','N26','Wise','bunq','Trade Republic','Vivid','Paysera','BNP Paribas','Société Générale','Crédit Agricole','Commerzbank','UniCredit','Intesa Sanpaolo','HSBC','Barclays','ABN AMRO','Rabobank','KBC','Erste Bank','Raiffeisen Bank','PKO Bank Polski','Nordea','Swedbank','SEB','Millennium BCP'];
   // Дополнительные счета: пустые строки не считаются, порядок ключей один и тот же (для сравнения «изменено»).
@@ -373,9 +373,14 @@
       if(!r.error)resTypes=r.data||[];
     });
   }
+  function loadBanks(){
+    return sb.from('banks').select('name').order('sort_order').order('name').then(function(r){
+      if(!r.error)BANKS=(r.data||[]).map(function(x){return x.name});
+    });
+  }
   function load(){
     // полная карточка только через clients_list(): закрытые группе категории приходят пустыми
-    return Promise.all([sb.rpc('clients_list'),loadRes()]).then(function(rs){
+    return Promise.all([sb.rpc('clients_list'),loadRes(),loadBanks()]).then(function(rs){
       var r=rs[0];
       if(r.error){toast('Не удалось загрузить клиентов: '+r.error.message);return false}
       clients=r.data||[];return true;
@@ -1511,7 +1516,7 @@
     getPriceItems:getPriceItems,
     clearPriceItemCache:clearPriceItemCache,
     // справочник резиденций: после сохранения перечитать виды и названия у клиентов
-    reloadClients:function(){return isDirty()?loadRes():reload(selCase,focusM)},
+    reloadClients:function(){return isDirty()?Promise.all([loadRes(),loadBanks()]):reload(selCase,focusM)},
     showTab:function(t){return setTab(t)},
     openClient:function(cn,m){setTab('data');openCase(cn,m||0,false)},
     refreshBar:function(){updateBar()},
