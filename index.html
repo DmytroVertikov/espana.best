@@ -1032,6 +1032,13 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .ntbtn{display:inline-block;padding:3px 10px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);color:var(--accent);font-weight:600;font-size:13px;text-decoration:none}
 .ntbtn:hover{background:var(--accent-soft)}
 .nback{margin:4px 0 8px}
+.newtr-open{margin-top:6px;border:0;background:none;padding:2px 0;font:inherit;font-size:13px;font-weight:600;color:var(--accent);cursor:pointer;text-align:left}
+.newtr-open:hover{text-decoration:underline}
+.newtr{display:grid;gap:5px;margin-top:6px}
+.cards .newtr .inl{height:34px;width:100%;box-sizing:border-box}
+.newtr>span{display:flex;gap:6px;flex-wrap:wrap}
+.drow.tr{grid-template-columns:68px minmax(180px,1fr) 90px 100px 170px 34px}
+@media (max-width:760px){.drow.dhead.tr{display:none}.drow.tr{grid-template-columns:repeat(2,minmax(0,1fr))}.drow.tr .dmv,.drow.tr [data-f="pname"]{grid-column:1/-1}}
 .ccard .csec.pays{background:#f3f8f2}
 @media (prefers-color-scheme: dark){.ccard .csec.pays{background:#1b2419}}
 .ccard .pays .cttl{color:var(--ok);font-weight:700}
@@ -2143,9 +2150,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=fm3"></script>
 <script src="apps.js?v=m18"></script>
-<script src="dict.js?v=tp7"></script>
+<script src="dict.js?v=tp7-tr"></script>
 <script src="docs.js?v=fm1"></script>
-<script src="bill.js?v=cards25"></script>
+<script src="bill.js?v=cards26"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>

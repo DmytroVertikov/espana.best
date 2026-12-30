@@ -269,6 +269,33 @@
     if(t)t.placeholder=x.n==null?'':numStr(x.n);
     if(a){a.placeholder=x.g==null?'сумма':numStr(x.g);if(document.activeElement!==a)a.value=drf(cid).amount||''}
   }
+  // новый перевод сразу в прайс (Справочник); прайс меняет только администратор
+  function newTrHtml(c){
+    if(!isAdmin)return '';
+    var d=drf(c.id),at=' data-c="'+c.id+'" ';
+    if(!d.newtr)return '<button type="button" class="newtr-open" data-newtr="1"'+at+'>+ Новый перевод в Справочник</button>';
+    return '<span class="newtr"><input class="inl" type="text" autocomplete="off" data-d="trname"'+at+'placeholder="название нового перевода" aria-label="Название нового перевода" value="'+esc(d.trname||'')+'">'
+      +'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="trprice"'+at+'placeholder="цена, € (необязательно)" aria-label="Цена нового перевода, €" value="'+esc(d.trprice||'')+'">'
+      +'<span><button type="button" class="btn small" data-trsave="1"'+at+'>Добавить в Справочник</button><button type="button" class="btn small ghost" data-newtr="0"'+at+'>Отмена</button></span></span>';
+  }
+  function saveTr(cid,btn){
+    var d=drf(cid),name=String(d.trname||'').trim().replace(/\s+/g,' '),m=parseMoney(d.trprice);
+    if(!name){toast('Введите название перевода');return}
+    if(m.err){toast('Цена вводится числом');return}
+    function pick(id){d.item=String(id);d.newtr=false;d.trname=d.trprice=d.qty=d.amount=d.tarifa='';d.atouched=false;render()}
+    var list=secItems('notary'),same=list.filter(function(x){return x.name.trim().toLowerCase()===name.toLowerCase()})[0];
+    if(same){pick(same.id);toast('Такой перевод уже есть в Справочнике — он выбран');return}
+    var row={section:'notary',name:name,price:m.v,sort_order:list.reduce(function(x,i){return Math.max(x,i.sort_order)},0)+1};
+    btn.disabled=true;
+    sb.from('price_items').insert(row).select('id,section,code,name,price,qty_label,sort_order').single().then(function(r){
+      if(r.error){btn.disabled=false;toast('Не удалось добавить: '+r.error.message);return}
+      var it=r.data;items.push(it);
+      // позиция уже в базе: она не считается несохранённым изменением
+      if(orig)orig.items[it.id]=JSON.parse(JSON.stringify(snap().items[it.id]));
+      if(C.clearPriceItemCache)C.clearPriceItemCache();
+      pick(it.id);updateBar();toast('Перевод добавлен в Справочник');
+    });
+  }
   function addSvcHtml(c){
     var notary=cur==='notary',d=drf(c.id),own=!notary&&d.item==='own';
     var it=d.item&&!own?itemById(+d.item):null;
@@ -277,7 +304,7 @@
     }).join('');
     var ph='сумма';
     if(it&&it.price!=null){var q=parseMoney(d.qty);ph=it.qty_label?(q.v!=null?money(r2(q.v*it.price)):'сумма'):money(it.price)}
-    if(notary)return '<div class="sl add nl"><span class="sl-n"><span class="selw'+(it?'':' ph')+'"><span class="selv">'+(it?esc(it.name):'Выберите перевод…')+'</span><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Перевод">'+opts+'</select></span></span>'
+    if(notary)return '<div class="sl add nl"><span class="sl-n"><span class="selw'+(it?'':' ph')+'"><span class="selv">'+(it?esc(it.name):'Выберите перевод…')+'</span><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="Перевод">'+opts+'</select></span>'+newTrHtml(c)+'</span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
       +'<div class="nbl add" data-c="'+c.id+'">'+addNbk(c)+'</div>'
       +'<button type="button" class="btn small" data-addsvc="'+c.id+'">Добавить перевод</button></div>';
@@ -368,7 +395,11 @@
   function renderCards(sec){
     var R=paneRefs(sec),box=$(R.tbl);if(!box)return;
     var wrap=box.parentNode,st=wrap.scrollTop,rows=rowsOf(),pb=$(pfx(sec)+'Price');
-    if(pb){pb.hidden=!isAdmin;pb.textContent=priceMode[sec]?'← К клиентам':(sec==='services'?'Прайс услуг':'Прайс переводов')}
+    // прайс переводов ведётся в Справочнике, прайс услуг — здесь
+    if(pb){
+      pb.hidden=sec==='services'?!isAdmin:!!(window.ACL&&!ACL.can('dict','view'));
+      pb.textContent=sec==='services'?(priceMode[sec]?'← К клиентам':'Прайс услуг'):'Прайс переводов — в Справочнике';
+    }
     $(R.sum).innerHTML=summary(sec,rows);
     if(priceMode[sec]&&isAdmin){box.innerHTML=priceHtml(sec);autosize(box)}
     else{
@@ -787,7 +818,9 @@
     });
     $(P+'OpenAll').addEventListener('click',function(){rowsOf().forEach(function(c){opened[c.id]=true});priceMode[sec]=false;render()});
     $(P+'CloseAll').addEventListener('click',function(){opened={};openCase=null;priceMode[sec]=false;render()});
-    $(P+'Price').addEventListener('click',function(){priceMode[sec]=!priceMode[sec];render();tbl.parentNode.scrollTop=0});
+    $(P+'Price').addEventListener('click',function(){
+      if(sec==='notary'){if(window.DICT)DICT.goTrans();$('dictBtn').click();return}
+      priceMode[sec]=!priceMode[sec];render();tbl.parentNode.scrollTop=0});
     if(svc){document.addEventListener('click',closeFilter);document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFilter()})}
     tbl.addEventListener('input',function(e){
       var el=e.target;
@@ -823,6 +856,8 @@
       else if(t.hasAttribute('data-hdel'))colDel(+t.getAttribute('data-hdel'));
       else if(t.hasAttribute('data-addmode')){var mc=+t.getAttribute('data-c'),mm=t.getAttribute('data-addmode');drf(mc).mode=mm;renderCard(mc);var mb=cardOf(mc).querySelector('[data-addmode="'+mm+'"]');if(mb)mb.focus()}
       else if(t.hasAttribute('data-payshow')){var pf=t.parentNode.querySelector('[data-pf="'+t.getAttribute('data-payshow')+'"]');if(pf){t.hidden=true;pf.hidden=false;pf.focus()}}
+      else if(t.hasAttribute('data-newtr')){var nc=+t.getAttribute('data-c');drf(nc).newtr=t.getAttribute('data-newtr')==='1';renderCard(nc);var nf=cardOf(nc).querySelector('[data-d="trname"]');if(nf)nf.focus()}
+      else if(t.hasAttribute('data-trsave'))saveTr(+t.getAttribute('data-c'),t);
       else if(t.hasAttribute('data-addpay'))addPay(+t.getAttribute('data-addpay'));
       else if(t.hasAttribute('data-delpay'))delPay(+t.getAttribute('data-c'),t.getAttribute('data-delpay'));
       else if(t.hasAttribute('data-addsvc'))addSvc(+t.getAttribute('data-addsvc'));

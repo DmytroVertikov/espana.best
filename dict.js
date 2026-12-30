@@ -11,7 +11,7 @@
   var $=function(id){return document.getElementById(id)};
   var SCOPES=[['local','Местный'],['region','Региональный'],['national','Национальный']];
 
-  var seg='services',dS=null,dH=null,dR=null,dC=null,dM=null,baseS='',baseH='',baseR='',baseC='',baseM='',admin=false,canComm=false,editC=false,canMed=false,editM=false,showPast=false,busy=false,apps=[];
+  var seg='services',dS=null,dH=null,dR=null,dC=null,dM=null,baseS='',baseH='',baseR='',baseC='',baseM='',admin=false,canComm=false,editC=false,canMed=false,editM=false,dP=null,baseP='',canTr=false,editP=false,showPast=false,busy=false,apps=[];
   function todayIso(){var t=new Date(),p=function(n){return n<10?'0'+n:''+n};return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())}
 
   // ставки комиссий лежат в таблицах раздела «Комиссии компаний», поэтому нужны и его права
@@ -22,6 +22,8 @@
     editC=admin&&!!(a&&a.can('commissions','edit')&&a.can('commissions','add')&&a.can('commissions','del'));
     canMed=!!(a&&a.can('mediators','view'));
     editM=admin&&!!(a&&a.can('mediators','edit')&&a.can('mediators','add'));
+    canTr=!!(a&&a.can('notary','view'));
+    editP=admin&&!!(a&&a.isAdmin()); // прайс в базе меняет только администратор
   }
   function init(){
     var r=APPS.refs();setPerms();apps=r.apps;
@@ -97,6 +99,59 @@
       baseM=JSON.stringify(dM);
     });
   }
+  /* ---------- прайс переводов ---------- */
+  function loadTr(){
+    setPerms();
+    if(!canTr){dP=[];baseP=JSON.stringify(dP);return Promise.resolve()}
+    return sb.from('price_items').select('id,code,name,price,qty_label,sort_order').eq('section','notary').order('sort_order').order('id').then(function(r){
+      if(r.error){toast('Не удалось загрузить прайс переводов: '+r.error.message);dP=[]}
+      else dP=(r.data||[]).map(function(x){return {id:x.id,name:x.name||'',code:x.code||'',price:x.price==null?'':String(+x.price).replace('.',','),qty:x.qty_label||''}});
+      baseP=JSON.stringify(dP);
+    });
+  }
+  function dirtyP(){return !!dP&&JSON.stringify(dP)!==baseP}
+  function transHtml(){
+    var ro=editP?'':' disabled';
+    var h='<div class="dtools">'+(editP?'<button class="btn small" type="button" data-act="addP">+ Новый перевод</button>':'')+'</div>'
+      +'<p class="dnote">Эти переводы выбираются во вкладке «Нотариальные переводы». Цена подставляется в новую строку.</p>'
+      +(editP?'':'<p class="dnote">Менять прайс может только администратор.</p>');
+    if(!dP.length)return h+'<div class="dempty">Переводов в прайсе пока нет.</div>';
+    h+='<div class="drow dhead tr"><span>Порядок</span><span>Название перевода</span><span>Код</span><span>Цена, €</span><span>Подпись количества</span><span></span></div>';
+    dP.forEach(function(o,i){
+      function inp(f,v,label,mode){return '<input class="inl" type="text"'+(mode?' inputmode="decimal"':'')+' autocomplete="off" data-f="'+f+'" data-i="'+i+'" value="'+esc(v)+'" aria-label="'+label+'" placeholder="'+label+'"'+ro+'>'}
+      h+='<div class="drow tr"><span class="dmv"><button type="button" class="ib" data-pup="'+i+'" aria-label="Выше"'+(i&&editP?'':' disabled')+'>↑</button><button type="button" class="ib" data-pdown="'+i+'" aria-label="Ниже"'+(i<dP.length-1&&editP?'':' disabled')+'>↓</button></span>'
+        +inp('pname',o.name,'Название')+inp('pcode',o.code,'Код')+inp('pprice',o.price,'Цена',1)+inp('pqty',o.qty,'Подпись количества')
+        +'<button type="button" class="ib del" data-pdel="'+i+'" aria-label="Удалить"'+ro+'>×</button></div>';
+    });
+    return h;
+  }
+  // удаление позиции убирает и суммы клиентов по ней — спрашиваем, зная, сколько их
+  function delTr(i){
+    var o=dP[i];
+    if(o.id==null){dP.splice(i,1);rerender();return}
+    sb.from('client_amounts').select('client_id').eq('item_id',o.id).then(function(r){
+      if(r.error){toast('Ошибка: '+r.error.message);return}
+      var n={};(r.data||[]).forEach(function(x){n[x.client_id]=1});n=Object.keys(n).length;
+      if(!window.confirm('Удалить «'+o.name+'» из прайса?'+(n?' Суммы у клиентов ('+n+') по этому переводу тоже удалятся после сохранения.':'')))return;
+      var at=dP.indexOf(o);if(at>=0){dP.splice(at,1);rerender()}
+    });
+  }
+  function saveTrans(){
+    var base=JSON.parse(baseP),was={},keep={},chain=Promise.resolve(),fresh=[];
+    base.forEach(function(b,i){was[b.id]={o:b,i:i}});
+    dP.forEach(function(o){if(o.id!=null)keep[o.id]=1});
+    var gone=base.filter(function(b){return !keep[b.id]}).map(function(b){return b.id});
+    if(gone.length)chain=chain.then(function(){return sb.from('price_items').delete().in('id',gone).then(chk)});
+    dP.forEach(function(o,idx){
+      var row={name:o.name,code:o.code||null,price:o.price===''?null:num(o.price),qty_label:o.qty||null,sort_order:idx+1};
+      if(o.id==null){row.section='notary';fresh.push(row);return}
+      var w=was[o.id];
+      if(w.i===idx&&JSON.stringify(w.o)===JSON.stringify(o))return;
+      chain=chain.then(function(){return sb.from('price_items').update(row).eq('id',o.id).then(chk)});
+    });
+    if(fresh.length)chain=chain.then(function(){return sb.from('price_items').insert(fresh).then(chk)});
+    return chain;
+  }
   function dirtyM(){return !!dM&&JSON.stringify(dM)!==baseM}
   function medsHtml(){
     var ro=editM?'':' disabled';
@@ -162,7 +217,7 @@
   function resUsage(name){return C.getClients().filter(function(c){return c.residence_type===name}).length}
   function dirtyS(){return !!dS&&JSON.stringify(dS)!==baseS}
   function dirtyH(){return !!dH&&JSON.stringify(dH)!==baseH}
-  function isDirty(){return dirtyS()||dirtyH()||dirtyR()||dirtyC()||dirtyM()}
+  function isDirty(){return dirtyS()||dirtyH()||dirtyR()||dirtyC()||dirtyM()||dirtyP()}
   function usage(name){return apps.filter(function(a){return a.service===name}).length}
 
   /* ---------- документы вида услуги: основной и дополнительный списки ---------- */
@@ -198,17 +253,19 @@
 
   /* ---------- вывод ---------- */
   function render(){
-    var m=$('dictBody');if(!m||!dS||!dR||!dC||!dM)return;
+    var m=$('dictBody');if(!m||!dS||!dR||!dC||!dM||!dP)return;
     if(seg==='rates'&&!canComm)seg='services';
     if(seg==='meds'&&!canMed)seg='services';
+    if(seg==='trans'&&!canTr)seg='services';
     var ro=admin?'':' disabled';
     var h='<h2 class="dh">Справочник</h2><p class="dsub">'+(admin?'Изменения применяются после нажатия «Сохранить».':'Справочник может менять только администратор.')+'</p>'
       +'<div class="dseg" role="tablist"><button type="button" class="dsb" role="tab" data-seg="services" aria-selected="'+(seg==='services')+'">Виды услуг <span class="dn">'+dS.length+'</span></button>'
+      +(canTr?'<button type="button" class="dsb" role="tab" data-seg="trans" aria-selected="'+(seg==='trans')+'">Переводы <span class="dn">'+dP.length+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="res" aria-selected="'+(seg==='res')+'">Резиденции <span class="dn">'+dR.length+'</span></button>'
       +(canComm?'<button type="button" class="dsb" role="tab" data-seg="rates" aria-selected="'+(seg==='rates')+'">Ставки комиссий <span class="dn">'+compCount()+'</span></button>':'')
       +(canMed?'<button type="button" class="dsb" role="tab" data-seg="meds" aria-selected="'+(seg==='meds')+'">Посредники <span class="dn">'+dM.length+'</span></button>':'')
       +'<button type="button" class="dsb" role="tab" data-seg="holidays" aria-selected="'+(seg==='holidays')+'">Праздники <span class="dn">'+dH.length+'</span></button></div>';
-    h+='<div class="card dcard'+(seg==='services'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='rates'?ratesHtml():seg==='meds'?medsHtml():holidaysHtml(ro))+'</div>';
+    h+='<div class="card dcard'+(seg==='services'||seg==='trans'?' wide':'')+'">'+(seg==='services'?servicesHtml(ro):seg==='res'?resHtml(ro):seg==='rates'?ratesHtml():seg==='meds'?medsHtml():seg==='trans'?transHtml():holidaysHtml(ro))+'</div>';
     m.innerHTML=h;
     var bar=$('dictBar');bar.hidden=!(admin&&isDirty());
   }
@@ -287,6 +344,16 @@
       if(ru&&!window.confirm('Резиденция «'+ro.name+'» выбрана у клиентов: '+ru+'. После удаления у них останется обычный текст, уведомления по ним приходить не будут. Удалить?'))return;
       dR.splice(k,1);rerender();return;
     }
+    if(act==='addP'&&editP){
+      dP.push({id:null,name:'',code:'',price:'',qty:''});rerender();
+      var pn=document.querySelectorAll('#dictBody [data-f="pname"]');if(pn.length)pn[pn.length-1].focus();return;
+    }
+    if((t.hasAttribute('data-pup')||t.hasAttribute('data-pdown'))&&editP){
+      var x=+(t.getAttribute('data-pup')||t.getAttribute('data-pdown')),y=t.hasAttribute('data-pup')?x-1:x+1;
+      if(y<0||y>=dP.length)return;
+      dP.splice(y,0,dP.splice(x,1)[0]);rerender();return;
+    }
+    if(t.hasAttribute('data-pdel')&&editP){delTr(+t.getAttribute('data-pdel'));return}
     if(act==='addM'&&editM){
       dM.push({id:null,name:'',phones:[''],wa:[false]});rerender();
       var mn=document.querySelectorAll('#dictBody [data-f="mname"]');if(mn.length)mn[mn.length-1].focus();return;
@@ -349,6 +416,10 @@
         a.hidden=!wl;if(wl)a.href=wl;else a.removeAttribute('href');
       }
     }
+    else if(f==='pname'&&editP)dP[i].name=el.value;
+    else if(f==='pcode'&&editP)dP[i].code=el.value;
+    else if(f==='pqty'&&editP)dP[i].qty=el.value;
+    else if(f==='pprice'&&editP){var pv=el.value.replace(/[^\d.,]/g,'');if(pv!==el.value)el.value=pv;dP[i].price=pv}
     else if(f==='cname'&&editC)dC[i].name=el.value;
     else if(f==='crate'&&editC){var cv=el.value.replace(/[^\d.,]/g,'');if(cv!==el.value)el.value=cv;dC[i].rates[+el.getAttribute('data-k')].rate=cv}
     else if(f==='rmonths'){var dv=el.value.replace(/\D/g,'').slice(0,2);if(dv!==el.value)el.value=dv;dR[i].months=dv}
@@ -388,7 +459,7 @@
     }
     if(el.getAttribute('data-f')==='scope'&&admin){dH[+el.getAttribute('data-i')].scope=el.value;$('dictBar').hidden=!isDirty()}
   });
-  $('dictCancel').addEventListener('click',function(){init();Promise.all([loadRes(),loadComm(),loadMed()]).then(function(){render();toast('Изменения отменены')})});
+  $('dictCancel').addEventListener('click',function(){init();Promise.all([loadRes(),loadComm(),loadMed(),loadTr()]).then(function(){render();toast('Изменения отменены')})});
   $('dictSave').addEventListener('click',save);
 
   /* ---------- сохранение ---------- */
@@ -454,6 +525,16 @@
         }
       }
     }
+    if(dirtyP()){
+      seen={};
+      for(i=0;i<dP.length;i++){
+        var tn=dP[i].name.trim().replace(/\s+/g,' ');dP[i].name=tn;dP[i].code=dP[i].code.trim();dP[i].qty=dP[i].qty.trim();
+        if(!tn){seg='trans';rerender();return fail('Заполните название у каждого перевода','[data-f="pname"][data-i="'+i+'"]')}
+        if(seen[tn.toLowerCase()]){seg='trans';rerender();return fail('Названия переводов не должны повторяться: «'+tn+'»','[data-f="pname"][data-i="'+i+'"]')}
+        seen[tn.toLowerCase()]=1;
+        if(dP[i].price!==''&&!isFinite(num(dP[i].price))){seg='trans';rerender();return fail('Цена вводится числом','[data-f="pprice"][data-i="'+i+'"]')}
+      }
+    }
     busy=true;$('dictSave').disabled=true;
     var chain=Promise.resolve();
     if(dirtyS())chain=chain.then(saveServices);
@@ -462,12 +543,13 @@
     if(resChanged)chain=chain.then(saveRes);
     if(dirtyC())chain=chain.then(saveComm);
     if(dirtyM())chain=chain.then(saveMed);
+    if(dirtyP())chain=chain.then(saveTrans);
     chain.then(function(){toast('Справочник сохранён')},function(err){
       toast('Ошибка: '+(err&&err.code==='23505'?'такое значение уже есть':(err&&err.message||'не удалось сохранить')));
     }).then(function(){
       busy=false;$('dictSave').disabled=false;
       if(C.clearPriceItemCache)C.clearPriceItemCache();
-      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),window.REVIEW&&REVIEW.refreshLook?REVIEW.refreshLook():null,resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr(),window.REVIEW&&REVIEW.refreshLook?REVIEW.refreshLook():null,resChanged&&C.reloadClients?C.reloadClients():null]).then(function(){
         init();render();
       });
     });
@@ -561,11 +643,12 @@
 
   window.DICT={
     show:function(){
-      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed()]).then(function(){init();render()});
+      return Promise.all([APPS.refreshRefs(),loadRes(),loadComm(),loadMed(),loadTr()]).then(function(){init();render()});
     },
     goRates:function(){seg='rates'},
     goMeds:function(){seg='meds'},
+    goTrans:function(){seg='trans'},
     isDirty:isDirty,
-    reset:function(){dS=null;dH=null;dR=null;dC=null;dM=null;baseS=baseH=baseR=baseC=baseM='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
+    reset:function(){dS=null;dH=null;dR=null;dC=null;dM=null;dP=null;baseS=baseH=baseR=baseC=baseM=baseP='';seg='services';showPast=false;$('dictBody').innerHTML='';$('dictBar').hidden=true}
   };
 })();
