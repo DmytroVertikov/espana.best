@@ -176,9 +176,6 @@
     return h;
   }
   function ivaTxt(a){var v=itVatSum(a);return v?'+'+money(v):''}
-  function flagCell(c,f,label){
-    return '<label class="resck" title="'+label+'"><input type="checkbox" class="ce" data-c="'+c.id+'" data-flag="'+f+'"'+(hasRes(c.id)?' checked':'')+'><span>'+label.replace(' ',' <br>')+'</span></label>';
-  }
   /* ---------- «Услуги»: блок на каждого клиента ---------- */
   function today(){var d=new Date();return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear()}
   // строки клиента по разделу: услуги (в т.ч. не из прайса) или переводы, в порядке добавления
@@ -318,7 +315,7 @@
   function cardInner(c){
     var notary=cur==='notary',lines=svcLines(c.id,cur),nt=notaryTotal(c.id),on=isOpen(c);
     var h='<div class="chead'+(notary?' nh':'')+'" data-toggle="'+c.id+'"><button type="button" class="ctgl" aria-expanded="'+on+'" aria-label="'+(on?'Свернуть ':'Развернуть ')+esc(nm(c))+'">'+(on?'▾':'▸')+'</button><span class="cno">'+c.case_no+'.'+c.member_no+'</span><span class="cnm">'+esc(nm(c))+'</span>'
-      +(notary?'<span class="ctot nbt'+(on?'':' cl')+'">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>'+flagCell(c,'res','Получен результат'))+'</div>';
+      +(notary?'<span class="ctot nbt'+(on?'':' cl')+'">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>')+'</div>';
     if(!on)return h;
     if(notary){
       return h+'<div class="csec nsec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
@@ -479,7 +476,7 @@
      (так же, как на вкладке «Подачи в процессе»). */
   function nn(v){return v==null||v===''?null:+v}
   function snap(){
-    var o={items:{},am:{},pays:{},notes:{},flags:{}};
+    var o={items:{},am:{},pays:{},notes:{}};
     items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
     Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){
       if(a.item_id!=null&&nn(a.qty)==null&&nn(a.amount)==null)return;
@@ -487,7 +484,6 @@
     })});
     Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(nn(p.amount)==null&&!p.paid_on&&!p.note&&!p.method)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,method:p.method||null,note:p.note||null}})});
     Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
-    Object.keys(flags).forEach(function(c){var f=flags[c];if(f.res)o.flags[c]={res:true}});
     return o;
   }
   function takeOrig(){orig=JSON.parse(JSON.stringify(snap()))}
@@ -547,12 +543,11 @@
       Object.keys(o.pays).forEach(function(k){if(!cur.pays[k])gone.push(+k)});
       if(ins.length)c2=c2.then(function(){done+=ins.length;return sb.from('client_payments').insert(ins).then(chk)});
       if(gone.length)c2=c2.then(function(){done+=gone.length;return sb.from('client_payments').delete().in('id',gone).then(chk)});
-      // 5. примечания и галочка «Получен результат» (одна строка client_billing на клиента)
-      var ids={},NF={res:false};
-      Object.keys(cur.notes).concat(Object.keys(o.notes),Object.keys(cur.flags),Object.keys(o.flags)).forEach(function(c){ids[c]=1});
+      // 5. примечания (client_billing; отметка «Получен результат» ставится только в «Подачах в процессе»)
+      var ids={};
+      Object.keys(cur.notes).concat(Object.keys(o.notes)).forEach(function(c){ids[c]=1});
       Object.keys(ids).forEach(function(c){
-        var fn=cur.flags[c]||NF,fo=o.flags[c]||NF;
-        if((cur.notes[c]||null)!==(o.notes[c]||null)||!same(fn,fo))c2=c2.then(function(){done++;return sb.from('client_billing').upsert({client_id:+c,notary_note:cur.notes[c]||null,result_received:!!fn.res}).then(chk)});
+        if((cur.notes[c]||null)!==(o.notes[c]||null))c2=c2.then(function(){done++;return sb.from('client_billing').upsert({client_id:+c,notary_note:cur.notes[c]||null}).then(chk)});
       });
       return c2;
     });
@@ -605,12 +600,6 @@
     el.classList.remove('bad');
     if(p[f]===v)return;
     p[f]=v;
-    refreshRow(cid);updateBar();
-  }
-  function saveFlag(el){
-    var cid=+el.getAttribute('data-c'),f=el.getAttribute('data-flag');
-    var x=flags[cid]=flags[cid]||{res:false};
-    x[f]=el.checked;
     refreshRow(cid);updateBar();
   }
   function saveVat(el){
@@ -772,7 +761,6 @@
       var el=e.target;
       if(el.hasAttribute('data-d')){if(el.tagName==='SELECT'||el.type==='checkbox')setDraft(el)}
       else if(el.hasAttribute('data-vat'))saveVat(el);
-      else if(el.hasAttribute('data-flag'))saveFlag(el);
       else if(el.hasAttribute('data-hf'))headChange(el);
       else if(el.hasAttribute('data-note'))saveNote(el);
       else if(el.hasAttribute('data-ltar'))saveTar(el);
