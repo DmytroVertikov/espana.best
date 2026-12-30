@@ -77,10 +77,9 @@
   /* ---------- вывод ---------- */
   function matches(r,skipMed){
     if(r.id==null)return true;
-    if(!skipMed&&flt.med&&String(r.mediator_id)!==flt.med)return false;
-    if(flt.client&&CLIENTPICK.label(r)!==flt.client)return false;
-    if(flt.status==='debt'&&debt(r)<=0)return false;
-    if(flt.status==='paid'&&status(r)!=='paid')return false;
+    if(!skipMed&&flt.med&&!flt.med[r.mediator_id])return false;
+    if(flt.client&&!flt.client[clKey(r)])return false;
+    if(flt.status&&!(flt.status.debt&&debt(r)>0)&&!(flt.status.paid&&status(r)==='paid'))return false;
     var q=flt.q.trim().toUpperCase();
     var m=med(r.mediator_id);
     return !q||LK.has([m?m.name:'',fullNo(r),r.client_name].join(' '),q);
@@ -124,15 +123,25 @@
       +'<td class="mo"><button type="button" class="lnadd" data-card="'+key(r)+'">'+(open?'Свернуть':'Все поля')+'</button></td></tr>';
   }
   // фильтры стоят прямо в шапке таблицы, под названием колонки
-  function clientOpts(sel){
-    var seen={};rows.forEach(function(r){if(r.client_name)seen[CLIENTPICK.label(r)]=1});
-    return Object.keys(seen).sort(function(a,b){return (/^\d/.test(b)-/^\d/.test(a))||a.localeCompare(b,'ru',{numeric:true})}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+  var SCOPE='md:';
+  // клиенты: ключ — номер дела, поэтому семья выбирается целиком
+  function clKey(r){return r.case_no!=null?'c'+r.case_no:CLIENTPICK.label(r)}
+  function clItems(){
+    var seen={},out=[];
+    rows.forEach(function(r){
+      var l=CLIENTPICK.label(r);
+      if(!r.client_name||seen[l])return;
+      seen[l]=1;
+      out.push(r.case_no!=null?{k:clKey(r),label:r.client_name,no:r.case_no+'.'+(r.member_no||0),sub:r.member_no||0,c:r.case_no}:{k:clKey(r),label:r.client_name,c:1e9});
+    });
+    return out.sort(function(a,b){return a.c-b.c||(a.sub||0)-(b.sub||0)||a.label.localeCompare(b.label,'ru')});
   }
+  function cf(f,title,items){return COLFLT.button(SCOPE+f,title,{items:items,get:function(){return flt[f]},set:function(v){flt[f]=v;render()}})}
   function headCell(i,h){
     var sel='';
-    if(i===0)sel='<select class="inl cmsel hflt" data-flt="med" aria-label="Фильтр: посредник"><option value="">Все</option>'+meds.map(function(m){return '<option value="'+m.id+'"'+(flt.med===String(m.id)?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>';
-    else if(i===1)sel='<select class="inl cmsel hflt" data-flt="client" aria-label="Фильтр: клиент"><option value="">Все</option>'+clientOpts(flt.client)+'</select>';
-    else if(i===8)sel='<select class="inl cmsel hflt" data-flt="status" aria-label="Фильтр: статус"><option value="">Любой</option><option value="debt"'+(flt.status==='debt'?' selected':'')+'>Есть долг</option><option value="paid"'+(flt.status==='paid'?' selected':'')+'>Выплачено</option></select>';
+    if(i===0)sel=cf('med','посредник',function(){return meds.map(function(m){return {k:String(m.id),label:m.name}})});
+    else if(i===1)sel=cf('client','клиент',clItems);
+    else if(i===8)sel=cf('status','статус',function(){return [{k:'debt',label:'Есть долг'},{k:'paid',label:'Выплачено'}]});
     return '<th>'+h+(sel?'<br>'+sel:'')+'</th>';
   }
   function render(){
@@ -182,7 +191,7 @@
   }
   function addRow(){
     var r={id:null,_k:'n'+(++seq)};COLS.forEach(function(k){r[k]=null});r.member_no=0;
-    if(flt.med)r.mediator_id=+flt.med;
+    if(Object.keys(flt.med||{}).length===1)r.mediator_id=+Object.keys(flt.med)[0];
     rows.push(r);render();
     var t=$('mdTbl').querySelector('tr.row[data-k="'+r._k+'"]');
     if(t){t.scrollIntoView({block:'nearest'});t.querySelector('select').focus()}
@@ -212,7 +221,7 @@
     p.addEventListener('input',function(e){
       if(e.target.getAttribute('data-f')==='paid_on'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
-    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-flt')){flt[e.target.getAttribute('data-flt')]=e.target.value;render()}else if(e.target.hasAttribute('data-f'))change(e.target)});
+    p.addEventListener('change',function(e){if(e.target.hasAttribute('data-f'))change(e.target)});
     p.addEventListener('keydown',function(e){
       if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
       e.preventDefault();e.target.blur();

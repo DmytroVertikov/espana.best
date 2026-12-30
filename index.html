@@ -247,14 +247,14 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 #apAll[hidden]{display:none}
 #apFltM{display:none}
-:is(#apCli,#cdPop)[hidden]{display:none}
+:is(#apCli,#cdPop,#colPop)[hidden]{display:none}
 #apCliShow:disabled,#cdShow:disabled{opacity:.5;cursor:default}
-:is(#apCli,#cdPop) .inl{flex:1;min-width:0}
-:is(#apCli,#cdPop) .fltlist{overflow:auto}
-:is(#apCli,#cdPop){position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
-:is(#apCli,#cdPop) .fltrow{font-size:13px;padding:3px 4px}
-:is(#apCli,#cdPop) .fltrow.fam{padding-left:18px}
-:is(#apCli,#cdPop) .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
+:is(#apCli,#cdPop,#colPop) .inl{flex:1;min-width:0}
+:is(#apCli,#cdPop,#colPop) .fltlist{overflow:auto}
+:is(#apCli,#cdPop,#colPop){position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
+:is(#apCli,#cdPop,#colPop) .fltrow{font-size:13px;padding:3px 4px}
+:is(#apCli,#cdPop,#colPop) .fltrow.fam{padding-left:18px}
+:is(#apCli,#cdPop,#colPop) .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
 .cliflt{cursor:pointer;text-align:left;font-weight:400}
 .cliflt.has,#apFltM .has{color:var(--accent);border-color:var(--accent);font-weight:600}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
@@ -2050,8 +2050,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="bill.js?v=cards18"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
-<script src="commissions.js?v=m8"></script>
-<script src="mediators.js?v=mob1"></script>
+<script src="colflt.js?v=1"></script>
+<script src="commissions.js?v=m8-f1"></script>
+<script src="mediators.js?v=mob1-f1"></script>
 <script src="notices.js?v=nt8"></script>
 <script src="datefield.js?v=df1"></script>
 <script src="tasks.js?v=grp3"></script>

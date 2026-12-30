@@ -68,11 +68,12 @@
   }
 
   var want=null;
+  function one(k){var o={};o[k]=true;return o}
   function applyWant(){
     if(!want)return;
     var w=want;want=null;
     var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn&&(!w.product||r.product===w.product)})[0];
-    flt={q:'',company:'',product:hit?w.product:'',client:hit&&hit.client_name?CLIENTPICK.label(hit):'',status:''};
+    flt={q:'',company:'',product:hit&&w.product?one(w.product):'',client:hit&&hit.client_name?one(clKey(hit)):'',status:''};
     var i=$('cmQ');if(i)i.value='';
   }
 
@@ -115,10 +116,10 @@
   /* ---------- вывод ---------- */
   function matches(r,skipCompany){
     if(r.id==null)return true; // новая строка не должна прятаться фильтром
-    if(!skipCompany&&flt.company&&String(r.company_id)!==flt.company)return false;
-    if(flt.product&&r.product!==flt.product)return false;
-    if(flt.client&&CLIENTPICK.label(r)!==flt.client)return false;
-    if(flt.status&&status(r)!==flt.status)return false;
+    if(!skipCompany&&flt.company&&!flt.company[r.company_id])return false;
+    if(flt.product&&!flt.product[r.product])return false;
+    if(flt.client&&!flt.client[clKey(r)])return false;
+    if(flt.status&&!flt.status[status(r)])return false;
     var q=flt.q.trim().toUpperCase();
     if(!q)return true;
     var c=comp(r.company_id);
@@ -184,20 +185,27 @@
       +'<td class="mo"><button type="button" class="lnadd" data-card="'+key(r)+'">'+(open?'Свернуть':'Все поля')+'</button></td></tr>';
   }
   // фильтры стоят прямо в шапке таблицы, под названием колонки
-  function fSel(f,all,opts){
-    return '<select class="inl cmsel hflt" data-flt="'+f+'" aria-label="Фильтр: '+esc(all)+'"><option value="">'+esc(all)+'</option>'+opts+'</select>';
+  var SCOPE='cm:';
+  // клиенты: ключ — номер дела, поэтому семья выбирается целиком
+  function clKey(r){return r.case_no!=null?'c'+r.case_no:CLIENTPICK.label(r)}
+  function clItems(){
+    var seen={},out=[];
+    rows.forEach(function(r){
+      var l=CLIENTPICK.label(r);
+      if(!r.client_name||seen[l])return;
+      seen[l]=1;
+      out.push(r.case_no!=null?{k:clKey(r),label:r.client_name,no:r.case_no+'.'+(r.member_no||0),sub:r.member_no||0,c:r.case_no}:{k:clKey(r),label:r.client_name,c:1e9});
+    });
+    return out.sort(function(a,b){return a.c-b.c||(a.sub||0)-(b.sub||0)||a.label.localeCompare(b.label,'ru')});
   }
-  function clientOpts(sel){
-    var seen={};rows.forEach(function(r){if(r.client_name)seen[CLIENTPICK.label(r)]=1});
-    return Object.keys(seen).sort(function(a,b){return (/^\d/.test(b)-/^\d/.test(a))||a.localeCompare(b,'ru',{numeric:true})}).map(function(n){return '<option value="'+esc(n)+'"'+(sel===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
-  }
+  function cf(f,title,items){return COLFLT.button(SCOPE+f,title,{items:items,get:function(){return flt[f]},set:function(v){flt[f]=v;render()}})}
   function headCell(i,h){
     var sel='';
     if(i===0)return '<th aria-sort="'+(dateDir==='asc'?'ascending':dateDir==='desc'?'descending':'none')+'"><button type="button" class="cmsort" data-sortdate title="Сортировать по дате">'+h+' '+(dateDir==='asc'?'▲':dateDir==='desc'?'▼':'↕')+'</button></th>';
-    if(i===1)sel=fSel('company','Все',byName().map(function(c){return '<option value="'+c.id+'"'+(flt.company===String(c.id)?' selected':'')+'>'+esc(compLabel(c))+'</option>'}).join(''));
-    else if(i===5)sel=fSel('product','Все',GROUPS.map(function(g){return '<optgroup label="'+g.l+'">'+g.p.map(function(p){return '<option value="'+p[0]+'"'+(flt.product===p[0]?' selected':'')+'>'+esc(PROD[p[0]].l)+'</option>'}).join('')+'</optgroup>'}).join(''));
-    else if(i===7)sel=fSel('client','Все',clientOpts(flt.client));
-    else if(i===14)sel=fSel('status','Любой',Object.keys(ST).map(function(k){return '<option value="'+k+'"'+(flt.status===k?' selected':'')+'>'+ST[k][0]+'</option>'}).join(''));
+    if(i===1)sel=cf('company','компания',function(){return byName().map(function(c){return {k:String(c.id),label:compLabel(c)}})});
+    else if(i===5)sel=cf('product','услуга',function(){var o=[];GROUPS.forEach(function(g){g.p.forEach(function(p){o.push({k:p[0],label:PROD[p[0]].l})})});return o});
+    else if(i===7)sel=cf('client','клиент',clItems);
+    else if(i===14)sel=cf('status','статус',function(){return Object.keys(ST).map(function(k){return {k:k,label:ST[k][0]}})});
     return '<th>'+h.replace('Сумма договора, €','Сумма договора,<br>€')+(sel?'<br>'+sel:'')+'</th>';
   }
   function renderTable(){
@@ -272,7 +280,7 @@
   }
   function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
   function addRow(){
-    var r={id:null,_k:'n'+(++seq),deal_date:today(),company_id:flt.company?+flt.company:null,product:null,case_no:null,member_no:0,client_name:null,address:null,base:null,rate_type:'pct',rate:null,invoice_no:null,invoiced_on:null,paid_on:null,policy_number:null,insurance_company:null,until:null,notify_stop:null};
+    var r={id:null,_k:'n'+(++seq),deal_date:today(),company_id:Object.keys(flt.company||{}).length===1?+Object.keys(flt.company)[0]:null,product:null,case_no:null,member_no:0,client_name:null,address:null,base:null,rate_type:'pct',rate:null,invoice_no:null,invoiced_on:null,paid_on:null,policy_number:null,insurance_company:null,until:null,notify_stop:null};
     applyRate(r);rows.push(r);render();
     var t=$('cmTbl').querySelector('tr.row[data-k="'+r._k+'"]');
     if(t){t.scrollIntoView({block:'nearest'});t.querySelector('select[data-f="company_id"]').focus()}
@@ -304,8 +312,7 @@
       if(f==='deal_date'||f==='invoiced_on'||f==='paid_on'||f==='until'){var v=maskDate(e.target.value);if(v!==e.target.value)e.target.value=v}
     });
     p.addEventListener('change',function(e){
-      if(e.target.hasAttribute('data-flt')){flt[e.target.getAttribute('data-flt')]=e.target.value;render()}
-      else if(e.target.hasAttribute('data-f'))change(e.target);
+      if(e.target.hasAttribute('data-f'))change(e.target);
     });
     p.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')){e.preventDefault();e.target.blur()}});
     p.addEventListener('click',function(e){
