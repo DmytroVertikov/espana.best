@@ -338,7 +338,8 @@
       +(notary?'<span class="ctot nbt'+(on?'':' cl')+'">'+notTotHtml(c)+'</span>':'<span class="ctot">'+totHtml(c)+'</span>')+'</div>';
     if(!on)return h;
     if(notary){
-      return h+'<div class="csec nsec"><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
+      var back='<a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">← Услуги клиента</a>';
+      return h+'<div class="csec nsec"><div class="nback">'+back+'</div><div class="cttl">Переводы</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('')
         +(lines.length?'':'<div class="none">Переводов пока нет</div>')+addSvcHtml(c)
         +nbNote(c)
         +'<div class="nfoot"><span class="cttl">Примечание</span><textarea class="ce" rows="1" data-c="'+c.id+'" data-note="1" aria-label="Примечание" placeholder="примечание">'+esc(notes[c.id]||'')+'</textarea>'
