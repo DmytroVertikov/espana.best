@@ -1910,6 +1910,29 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .imconf{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:4px 0;font-size:14px}
 .imbtns{display:flex;gap:8px;justify-content:flex-end}
 .imerr{color:var(--crit)}
+/* «Услуги»: услуги и оплаты одним плотным списком */
+.csec.led{padding-top:4px;padding-bottom:4px}
+.ul{display:grid;grid-template-columns:104px minmax(0,1fr) 110px 110px 64px 100px 130px 28px;gap:6px;align-items:center;padding:1px 0;border-bottom:1px solid var(--line)}
+.ul input:not([type=checkbox]),.ul select{width:100%;min-width:0;height:28px;min-height:0;padding:2px 8px;box-sizing:border-box}
+.ul .btn{grid-column:7/9;padding:3px 6px;min-height:28px}
+.ul.uh{font-size:11px;font-weight:700;color:var(--muted)}
+.ul.pay{background:var(--ok-bg,rgba(46,125,50,.06))}
+.ul.add{border-bottom:0;margin-top:3px}
+.ul-pm{grid-column:2/5;display:grid;grid-template-columns:180px minmax(0,1fr);gap:6px}
+.ul .pl-s{grid-column:7}
+.ul>.lnx{grid-column:8}
+.ul .ivax{font-size:13px;text-align:right;white-space:nowrap}
+.ul .sl-v{display:contents}
+.ul .ivack{justify-self:start;padding:2px 6px}
+.ul.add .sl-n{display:grid;gap:3px}
+@media (max-width:760px){
+  .ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 0}
+  .ul.uh{display:none}
+  .ul .sl-n,.ul-pm,.ul .btn{grid-column:1/-1}
+  .ul .pl-s,.ul>.lnx{grid-column:auto}
+  .ul>span:empty,.ul .sl-q:empty{display:none}
+  .ul-pm{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body data-mv="list">
@@ -2049,7 +2072,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
-<script src="bill.js?v=cards18"></script>
+<script src="bill.js?v=cards18-led"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>

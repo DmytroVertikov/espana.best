@@ -132,7 +132,7 @@
     loadP=Promise.all([
       C.getClientLabels(),
       C.getPriceItems(),
-      all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa,nocalc','id'),
+      all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa,nocalc,done_on','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
       all('client_billing','client_id,notary_note')
     ]).then(function(rs){
@@ -174,7 +174,7 @@
     h+='<input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" data-c="'+c.id+'" data-i="'+it.id+'" data-f="amount" value="'+esc(numStr(val))+'">';
     return h;
   }
-  function ivaTxt(a){var v=itVatSum(a);return v?'+'+money(v):''}
+  function ivaTxt(a){return a.vat?money(r2(eff(a)+itVatSum(a)))+' €':''} // сумма с IVA
   /* ---------- «Услуги»: блок на каждого клиента ---------- */
   function today(){var d=new Date();return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear()}
   // строки клиента по разделу: услуги (в т.ч. не из прайса) или переводы, в порядке добавления
@@ -182,7 +182,7 @@
     return rowsAm(cid).filter(function(a){return secOf(a)===(sec||'services')&&(a.item_id==null||a.amount!=null||a.qty!=null)});
   }
   // черновик «добавить услугу / оплату» у каждой вкладки свой
-  function drf(cid){var k=cur+cid;return draft[k]=draft[k]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',tarifa:'',method:'',note:''}}
+  function drf(cid){var k=cur+cid;return draft[k]=draft[k]||{item:'',name:'',qty:'',amount:'',vat:false,pdate:today(),psum:'',tarifa:'',method:'',note:'',sdate:today()}}
   function totHtml(c){
     var t=total(c.id),p=paidSum(c.id),d=debt(c.id),v=vatOf(c.id);
     // четыре колонки фиксированной ширины, чтобы суммы у всех клиентов стояли друг под другом
@@ -229,10 +229,10 @@
     var qty='<span class="sl-q">'+(it&&it.qty_label?'<input class="ce q" type="text" inputmode="decimal" autocomplete="off"'+at+'data-f="qty" title="'+esc(it.qty_label)+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(numStr(a.qty))+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>';
     var del='<button type="button" class="lnx" data-delsvc="'+akey(a)+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button>';
     if(cur==='notary')return '<div class="sl nl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'+qty+'<div class="nbl" data-nl="'+akey(a)+'">'+lineNbk(c,a)+'</div>'+del+'</div>';
-    return '<div class="sl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'+qty
+    return '<div class="ul" data-line="'+akey(a)+'"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата услуги"'+at+'data-f="done_on" value="'+esc(a.done_on?isoToRu(a.done_on):'')+'"><span class="sl-n">'+name+'</span>'+qty
       +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €"'+at+'data-f="amount" value="'+esc(numStr(auto?eff(a):a.amount))+'"> €</span>'
       +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span></span>'
-      +del+'</div>';
+      +'<span></span>'+del+'</div>';
   }
   // «озвученная» сумма и Tarifa из черновика нового перевода (пусто — по прайсу / из озвученной суммы)
   function draftGross(d){
@@ -282,34 +282,47 @@
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
       +'<div class="nbl add" data-c="'+c.id+'">'+addNbk(c)+'</div>'
       +'<button type="button" class="btn small" data-addsvc="'+c.id+'">Добавить перевод</button></div>';
-    return '<div class="sl add"><span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="'+(notary?'Перевод':'Услуга')+'">'+opts+'</select>'
+    return '<div class="'+(notary?'sl':'ul')+' add">'+(notary?'':'<input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="sdate" data-c="'+c.id+'" aria-label="Дата услуги" placeholder="дд.мм.гггг" value="'+esc(d.sdate)+'">')+'<span class="sl-n"><select class="inl" data-d="item" data-c="'+c.id+'" aria-label="'+(notary?'Перевод':'Услуга')+'">'+opts+'</select>'
       +(own?'<input class="inl" type="text" autocomplete="off" data-d="name" data-c="'+c.id+'" aria-label="Название своей услуги" placeholder="название услуги" value="'+esc(d.name)+'">':'')+'</span>'
       +'<span class="sl-q">'+(it&&it.qty_label?'<input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="qty" data-c="'+c.id+'" aria-label="'+esc(it.qty_label)+'" placeholder="'+esc(qtyHint(it.qty_label))+'" value="'+esc(d.qty)+'"><small>'+esc(it.qty_label)+'</small>':'')+'</span>'
       +'<span class="sl-s"><input class="inl" type="text" inputmode="decimal" autocomplete="off" data-d="amount" data-c="'+c.id+'" aria-label="Сумма, €" placeholder="'+esc(ph)+'" value="'+esc(d.amount)+'"> €</span>'
-      +'<span class="sl-v">'+(notary?'':'<label class="ivack"><input type="checkbox" data-d="vat" data-c="'+c.id+'"'+(d.vat?' checked':'')+'> IVA</label>')+'</span>'
+      +'<span class="sl-v">'+(notary?'':'<label class="ivack"><input type="checkbox" data-d="vat" data-c="'+c.id+'"'+(d.vat?' checked':'')+'> IVA</label>')+'</span>'+(notary?'':'<span></span>')
       +'<button type="button" class="btn small" data-addsvc="'+c.id+'">'+(notary?'Добавить перевод':'Добавить услугу')+'</button></div>';
   }
   function methodOpts(v,empty){
     var list=v&&METHODS.indexOf(v)<0?METHODS.concat(v):METHODS;
     return '<option value="">'+empty+'</option>'+list.map(function(m){return '<option'+(m===v?' selected':'')+'>'+esc(m)+'</option>'}).join('');
   }
-  function payHtml(c){
-    var list=paysOf(c.id).slice();
-    var h=list.map(function(p){
-      var at=' data-c="'+c.id+'" data-pid="'+pkey(p)+'" ';
-      return '<div class="pl"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
-        +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" inputmode="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
-        +'<select class="ce" aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
-        +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'">'
-        +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
-    }).join('');
-    var d=drf(c.id);
-    return '<div class="pl ph"><span>Дата</span><span class="r">Сумма</span><span>Способ</span><span>Примечание</span><span></span></div>'+(h||'<div class="none">Оплат пока нет</div>')
-      +'<div class="pl add"><input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="pdate" data-c="'+c.id+'" aria-label="Дата новой оплаты" placeholder="дд.мм.гггг" value="'+esc(d.pdate)+'">'
-      +'<span class="pl-s"><input class="inl" type="text" inputmode="text" autocomplete="off" data-d="psum" data-c="'+c.id+'" aria-label="Сумма новой оплаты" placeholder="сумма" value="'+esc(d.psum)+'"> €</span>'
-      +'<select class="inl" data-d="method" data-c="'+c.id+'" aria-label="Способ новой оплаты">'+methodOpts(d.method,'способ оплаты…')+'</select>'
-      +'<input class="inl" type="text" autocomplete="off" data-d="note" data-c="'+c.id+'" aria-label="Примечание к новой оплате" placeholder="примечание" value="'+esc(d.note)+'">'
+  function methodOpts(v,empty){
+    var list=v&&METHODS.indexOf(v)<0?METHODS.concat(v):METHODS;
+    return '<option value="">'+empty+'</option>'+list.map(function(m){return '<option'+(m===v?' selected':'')+'>'+esc(m)+'</option>'}).join('');
+  }
+  function payLineHtml(c,p){
+    var at=' data-c="'+c.id+'" data-pid="'+pkey(p)+'" ';
+    return '<div class="ul pay"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
+      +'<span class="ul-pm"><select class="ce" aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
+      +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'"></span>'
+      +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
+      +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
+  }
+  function addPayHtml(c){
+    var d=drf(c.id),at=' data-c="'+c.id+'" ';
+    return '<div class="ul pay add"><input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="pdate"'+at+'aria-label="Дата новой оплаты" placeholder="дд.мм.гггг" value="'+esc(d.pdate)+'">'
+      +'<span class="ul-pm"><select class="inl" data-d="method"'+at+'aria-label="Способ новой оплаты">'+methodOpts(d.method,'способ оплаты…')+'</select>'
+      +'<input class="inl" type="text" autocomplete="off" data-d="note"'+at+'aria-label="Примечание к новой оплате" placeholder="примечание (возврат — сумма с минусом)" value="'+esc(d.note)+'"></span>'
+      +'<span class="pl-s"><input class="inl" type="text" autocomplete="off" data-d="psum"'+at+'aria-label="Сумма новой оплаты" placeholder="оплата" value="'+esc(d.psum)+'"> €</span>'
       +'<button type="button" class="btn small" data-addpay="'+c.id+'">Добавить оплату</button></div>';
+  }
+  // услуги и оплаты одним списком по датам; записи без даты — сверху, в прежнем порядке
+  function ledgerHtml(c,lines,nt){
+    var all=lines.map(function(a){return {d:a.done_on||'',h:svcLineHtml(c,a)}})
+      .concat(paysOf(c.id).map(function(p){return {d:p.paid_on||'',h:payLineHtml(c,p)}}));
+    all.sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0});
+    var h='<div class="csec led"><div class="ul uh"><span>Дата</span><span>Услуга / оплата</span><span></span><span>Сумма</span><span>IVA</span><span>С IVA</span><span>Оплата</span><span></span></div>'
+      +all.map(function(x){return x.h}).join('');
+    if(nt)h+='<div class="ul"><span></span><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span></span><span class="sl-s ro">'+money(nt)+' €</span></div>';
+    if(!all.length&&!nt)h+='<div class="none">Услуг и оплат пока нет</div>';
+    return h+addSvcHtml(c)+addPayHtml(c)+'</div>';
   }
   function cardInner(c){
     var notary=cur==='notary',lines=svcLines(c.id,cur),nt=notaryTotal(c.id),on=isOpen(c);
@@ -324,10 +337,7 @@
         +'<span class="nlink">Оплаты и долг клиента ведутся во вкладке «Услуги»: <a href="#" class="ntbtn" data-gosvc="'+esc(c.case_no)+'" title="Открыть услуги и оплаты клиента">Услуги и оплаты →</a></span></div>'
         +'</div>';
     }
-    h+='<div class="csec"><div class="cttl">Услуги</div>'+lines.map(function(a){return svcLineHtml(c,a)}).join('');
-    if(nt)h+='<div class="sl ref"><span class="sl-n"><a href="#" class="ntbtn" data-gonot="'+esc(c.case_no)+'" title="Открыть переводы клиента">Нотариальные переводы →</a></span><span class="sl-q"></span><span class="sl-s ro"><span class="rov">'+money(nt)+'</span> €</span></div>';
-    if(!lines.length&&!nt)h+='<div class="none">Услуг пока нет</div>';
-    return h+addSvcHtml(c)+'</div><div class="csec pays"><div class="cttl">История оплат <span class="refhint">Возврат клиенту указывайте со знаком минус, например -50</span></div>'+payHtml(c)+'</div>';
+    return h+ledgerHtml(c,lines,nt);
   }
   function cardOf(cid){return document.querySelector('#'+paneRefs(cur).tbl+' .ccard[data-id="'+cid+'"]')}
   function renderCard(cid){
@@ -379,8 +389,10 @@
       var gr=sumv!=null?sumv:(qty!=null&&price!=null?r2(qty*price):null);
       tv=gr!=null&&tm.v===r2(gr/(1+VAT))?null:tm.v;
     }
-    addLine(cid,{item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:cur==='services'&&d.vat,tarifa:tv});
-    d.item=d.name=d.qty=d.amount=d.tarifa='';d.vat=false;d.atouched=false;
+    var day=null;
+    if(cur==='services'&&d.sdate.trim()){day=ruToIso(d.sdate.trim());if(!day||!validIso(day)){toast('Дата в формате ДД.ММ.ГГГГ');return}}
+    addLine(cid,{done_on:day,item_id:it?it.id:null,name:name,qty:qty,amount:sumv,vat:cur==='services'&&d.vat,tarifa:tv});
+    d.item=d.name=d.qty=d.amount=d.tarifa='';d.vat=false;d.atouched=false;d.sdate=today();
     renderCard(cid);updateBar();
   }
   function delSvc(cid,k){
@@ -478,7 +490,7 @@
     items.forEach(function(i){o.items[i.id]={section:i.section,name:i.name,code:i.code||null,price:nn(i.price),qty_label:i.qty_label||null,sort_order:i.sort_order}});
     Object.keys(amounts).forEach(function(c){amounts[c].forEach(function(a){
       if(a.item_id!=null&&nn(a.qty)==null&&nn(a.amount)==null)return;
-      o.am[akey(a)]={client_id:+c,item_id:a.item_id,name:a.item_id==null?a.name:null,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat,tarifa:a.item_id!=null?nn(a.tarifa):null,nocalc:!!a.nocalc};
+      o.am[akey(a)]={client_id:+c,item_id:a.item_id,name:a.item_id==null?a.name:null,qty:nn(a.qty),amount:nn(a.amount),vat:!!a.vat,tarifa:a.item_id!=null?nn(a.tarifa):null,nocalc:!!a.nocalc,done_on:a.done_on||null};
     })});
     Object.keys(pays).forEach(function(c){pays[c].forEach(function(p){if(nn(p.amount)==null&&!p.paid_on&&!p.note&&!p.method)return;o.pays[pkey(p)]={client_id:+c,kind:p.kind,amount:nn(p.amount),paid_on:p.paid_on||null,method:p.method||null,note:p.note||null}})});
     Object.keys(notes).forEach(function(c){if(notes[c])o.notes[c]=notes[c]});
@@ -600,6 +612,12 @@
     p[f]=v;
     refreshRow(cid);updateBar();
   }
+  function saveDate(el){
+    var a=lineByKey(+el.getAttribute('data-c'),el.getAttribute('data-k')),t=el.value.trim(),v=t?ruToIso(t):null;
+    if(!a)return;
+    if(t&&(!v||!validIso(v))){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}
+    el.classList.remove('bad');a.done_on=v;updateBar();
+  }
   function saveVat(el){
     var cid=+el.getAttribute('data-c'),a=lineByKey(cid,el.getAttribute('data-k'));
     if(!a)return;
@@ -627,9 +645,9 @@
   function addPay(cid){
     var d=drf(cid),m=parseMoney(d.psum),iso=ruToIso(d.pdate.trim());
     if(m.err||m.v==null||m.v===0){toast('Введите сумму оплаты');return}
-    if(!iso||!validIso(iso)){toast('Дата в формате ДД.ММ.ГГГГ');return}
+    if(d.pdate.trim()&&(!iso||!validIso(iso))){toast('Дата в формате ДД.ММ.ГГГГ');return}
     if(!d.method){toast('Выберите способ оплаты');return}
-    (pays[cid]=pays[cid]||[]).push({id:null,_k:'n'+(++seq),client_id:cid,kind:'extra',amount:m.v,paid_on:iso,method:d.method,note:d.note.trim()||null});
+    (pays[cid]=pays[cid]||[]).push({id:null,_k:'n'+(++seq),client_id:cid,kind:'extra',amount:m.v,paid_on:iso||null,method:d.method,note:d.note.trim()||null});
     d.psum=d.method=d.note='';d.pdate=today();
     renderCard(cid);updateBar();
   }
@@ -764,7 +782,7 @@
     if(svc){document.addEventListener('click',closeFilter);document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFilter()})}
     tbl.addEventListener('input',function(e){
       var el=e.target;
-      if(el.getAttribute('data-pf')==='paid_on'||el.getAttribute('data-d')==='pdate'){var v=maskDate(el.value);if(v!==el.value)el.value=v}
+      if(el.getAttribute('data-pf')==='paid_on'||el.getAttribute('data-d')==='pdate'||el.getAttribute('data-d')==='sdate'||el.getAttribute('data-f')==='done_on'){var v=maskDate(el.value);if(v!==el.value)el.value=v}
       if(el.hasAttribute('data-d')&&el.tagName!=='SELECT')setDraft(el);
       if(el.tagName==='TEXTAREA')autosize(el.parentNode);
     });
@@ -776,6 +794,7 @@
       else if(el.hasAttribute('data-note'))saveNote(el);
       else if(el.hasAttribute('data-ltar'))saveTar(el);
       else if(el.hasAttribute('data-pf'))savePay(el);
+      else if(el.getAttribute('data-f')==='done_on')saveDate(el);
       else if(el.hasAttribute('data-f'))saveAmount(el);
     });
     tbl.addEventListener('keydown',function(e){if(e.key==='Enter'&&(e.target.tagName==='INPUT'||(e.target.tagName==='TEXTAREA'&&e.target.getAttribute('data-hf')==='qty_label'))){e.preventDefault();e.target.blur()}});
