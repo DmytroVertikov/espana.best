@@ -83,6 +83,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g2>.accs{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .g2>.accs{font-size:12px}
 .accs .acch{font-weight:600}
+.bankmenu{position:fixed;z-index:1000;max-height:220px;overflow-y:auto;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.bankmenu button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:6px 10px;cursor:pointer}
+.bankmenu button:hover,.bankmenu button.on{background:var(--sage-light)}
 .accs .accrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 30px;gap:6px;align-self:stretch;align-items:center}
 .accs .accrow input{width:100%;min-width:0;font-size:12px}
 .accs .accrow .btn{padding-left:0;padding-right:0;justify-content:center}
@@ -2162,7 +2165,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr2"></script>
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=fm6"></script>
+<script src="app.js?v=fm7"></script>
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=banks1"></script>
 <script src="docs.js?v=fm1"></script>

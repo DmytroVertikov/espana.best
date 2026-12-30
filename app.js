@@ -237,7 +237,7 @@
   function accRow(m,no,bank,extra){
     var at=function(k){return extra?' data-accx="'+k+'"':' data-m="'+m+'" data-f="'+(k==='no'?'bank_account':'bank_name')+'"'};
     return '<div class="accrow'+(extra?' extra':'')+'"><input class="inl"'+at('no')+' value="'+esc(no)+'" autocomplete="off" aria-label="Номер счёта">'
-      +'<input class="inl bank"'+at('bank')+' value="'+esc(bank)+'" list="bankList" placeholder="Банк" autocomplete="off" aria-label="Банк">'
+      +'<input class="inl bank"'+at('bank')+' value="'+esc(bank)+'" data-banks="1" placeholder="Банк" autocomplete="off" aria-label="Банк">'
       +(extra&&editable(m)?'<button class="btn small ghost" type="button" data-accdel="'+m+'" title="Убрать этот счёт" aria-label="Убрать этот счёт">×</button>':'')+(canAddBank(m)?'<span class="newbank">'+newBankLink+'</span>':'')+'</div>';
   }
   // Новый банк прямо из карточки — как «+ Новый перевод в Справочник» (только администратор)
@@ -275,15 +275,57 @@
       return {no:r.querySelector('[data-accx="no"]').value,bank:r.querySelector('[data-accx="bank"]').value}}));
     updateBar();
   }
-  // Подсказки банков: общий список плюс уже вписанные у клиентов свои названия.
-  function fillBanks(){
+  // Подсказки банков: свой список вместо браузерного, чтобы находить банк и при неверной раскладке (LK).
+  var bankMenu=null,bankInp=null,bankAt=-1;
+  function bankNames(){
     var seen={},out=[];
     function add(b){b=norm(b).trim();if(b&&!seen[b.toUpperCase()]){seen[b.toUpperCase()]=1;out.push(b)}}
     BANKS.forEach(add);
-    clients.concat(Object.keys(drafts).map(function(m){return drafts[m]})).forEach(function(c){
-      add(c.bank_name);(typeof c.more_accounts==='string'?accList(c.more_accounts):c.more_accounts||[]).forEach(function(x){add(x.bank)})});
-    $('bankList').innerHTML=out.map(function(b){return '<option value="'+esc(b)+'">'}).join('');
+    clients.forEach(function(c){add(c.bank_name);(c.more_accounts||[]).forEach(function(x){add(x.bank)})});
+    return out;
   }
+  function bankClose(){if(bankMenu)bankMenu.remove();bankMenu=bankInp=null;bankAt=-1}
+  function bankOpen(inp,all){
+    bankClose();
+    var q=all?'':inp.value.trim(),l=bankNames().filter(function(b){return !q||LK.has(b,q)});
+    if(!l.length)return;
+    // сначала названия, которые начинаются с набранного
+    if(q)l.sort(function(x,y){return LK.starts(y,q)-LK.starts(x,q)});
+    bankInp=inp;bankMenu=document.createElement('div');bankMenu.className='bankmenu';
+    bankMenu.innerHTML=l.map(function(b){return '<button type="button" tabindex="-1">'+esc(b)+'</button>'}).join('');
+    var r=inp.getBoundingClientRect();
+    bankMenu.style.left=r.left+'px';bankMenu.style.top=r.bottom+2+'px';bankMenu.style.minWidth=r.width+'px';
+    bankMenu.addEventListener('mousedown',function(e){
+      e.preventDefault();var b=e.target.closest('button');if(b)bankPick(b.textContent);
+    });
+    document.body.appendChild(bankMenu);
+  }
+  function bankSet(inp,v){inp.value=v;inp.dispatchEvent(new Event('input',{bubbles:true}))}
+  function bankPick(v){var inp=bankInp;if(!inp)return;bankSet(inp,v);bankClose()}
+  // Название набрано целиком, но не в той раскладке: при выходе из поля заменяется на банк из списка
+  function bankFix(inp){
+    var v=inp.value.trim().toLowerCase();if(!v)return;
+    var l=bankNames();
+    function find(t){return l.filter(function(b){return b.toLowerCase()===t})[0]}
+    var hit=find(v)||LK.variants(v).map(find).filter(Boolean)[0];
+    if(hit&&hit!==inp.value)bankSet(inp,hit);
+  }
+  function isBank(el){return !!(el&&el.getAttribute&&el.getAttribute('data-banks'))}
+  document.addEventListener('focusin',function(e){if(isBank(e.target))bankOpen(e.target,true)});
+  document.addEventListener('input',function(e){if(isBank(e.target)&&e.isTrusted)bankOpen(e.target)});
+  document.addEventListener('focusout',function(e){if(isBank(e.target)){bankClose();bankFix(e.target)}});
+  document.addEventListener('scroll',function(e){if(e.target!==bankMenu)bankClose()},true);
+  document.addEventListener('keydown',function(e){
+    if(!bankMenu||e.target!==bankInp)return;
+    var l=bankMenu.children;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(l[bankAt])l[bankAt].classList.remove('on');
+      bankAt=bankAt<0?(e.key==='ArrowDown'?0:l.length-1):(bankAt+(e.key==='ArrowDown'?1:-1)+l.length)%l.length;
+      l[bankAt].classList.add('on');l[bankAt].scrollIntoView({block:'nearest'});
+    }else if(e.key==='Enter'&&l[bankAt]){e.preventDefault();bankPick(l[bankAt].textContent)}
+    else if(e.key==='Escape')bankClose();
+  });
 
   function nameOf(c){return (norm(c.first_name)+' '+norm(c.last_name)).trim()}
 
@@ -853,7 +895,6 @@
     var h=document.querySelector('[data-inshint="'+id+'"]');if(h)h.innerHTML=insHint(id);
     updateBar();return true;
   }
-  $('main').addEventListener('focusin',function(e){if(e.target.getAttribute&&e.target.getAttribute('list')==='bankList')fillBanks()});
   $('main').addEventListener('input',function(e){
     if(onInsInput(e.target))return;
     if(onPhInput(e.target))return;
