@@ -184,7 +184,10 @@ select.inl{appearance:auto}
   .g2>label,.g2>.pcell{grid-column:span 2}
   .g2>label.full{grid-column:1/-1}
   .g2>label.insl{grid-column:span 4}
-  .g2>.accs{grid-column:span 4}
+  .g2>.accs{grid-column:span 8}
+  /* широкое поле счёта, банк, «×» и справа — «+ Новый банк в Справочник» */
+  .g2>.accs .accrow{grid-template-columns:minmax(0,380px) minmax(0,190px) 30px minmax(0,230px)}
+  .g2>.accs .accrow .newbank{grid-column:4;grid-row:1;justify-content:flex-start}
   .g2>label.brk{grid-column:1/span 2}
   .g2>label.tax{white-space:nowrap}
   .g2>label.tax .hint{white-space:normal}
