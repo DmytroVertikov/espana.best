@@ -1689,7 +1689,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #appsPane #apNew{flex:none;width:auto;padding-left:10px;padding-right:10px;font-size:14px}
   #appsPane #apQ{flex:1 1 0;width:0;min-width:0}
 }
-@media (max-width:760px){#appsPane #apQ{order:-2}#appsPane #apNew{order:-1}}
+@media (max-width:760px){#appsPane #apCliWrap{flex:1 0 100%;max-width:none}#appsPane #apQ{order:-2}#appsPane #apNew{order:-1}}
 /* телефон, «Услуги» и «Переводы»: поиск и сортировка в строке, кнопки под ними */
 @media (max-width:760px){
   :is(#svcPane,#notPane) .apbar{display:flex;flex-wrap:wrap;gap:8px}
@@ -1943,6 +1943,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
       <section class="pane" id="appsPane" aria-label="Подачи в процессе" hidden>
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
+          <span class="fltwrap clifld" id="apCliWrap"><input class="inl apq" type="search" id="apCliQ" placeholder="Клиенты: имя, фамилия, номер" autocomplete="off"><div class="fltpop" id="apCli" hidden></div></span>
           <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
           <label class="chk2"><input type="checkbox" id="apShowRes"> Показать клиентов, по которым получен результат</label>
           <button class="btn small ghost" id="apAll" type="button" hidden>Показать всех клиентов</button>
@@ -2024,7 +2025,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
 <script src="app.js?v=fm1"></script>
-<script src="apps.js?v=m12"></script>
+<script src="apps.js?v=m13"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
 <script src="bill.js?v=cards17"></script>
