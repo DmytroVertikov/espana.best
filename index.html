@@ -1658,7 +1658,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #cmTbl,#cmTbl thead,#cmTbl tbody,#cmTbl tr{display:block;width:100%}
   #cmTbl thead tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;margin-bottom:10px}
   #cmTbl th{display:none;position:static;padding:0;border:0;background:transparent}
-  #cmTbl th:has(select){display:block}
+  #cmTbl th:has(select,[data-cf]){display:block}
+  #cmTbl th [data-cf]{width:100%;max-width:none;font-size:16px;min-height:36px}
   #cmTbl th select{width:100%;font-size:16px;min-height:36px}
   #cmTbl tr.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;margin-bottom:10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
   #cmTbl tr.row>td{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:10px;min-width:0;max-width:none;width:auto;padding:4px 0;border:0;background:transparent;text-align:left}
@@ -1732,7 +1733,8 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   #mdTbl,#mdTbl thead,#mdTbl tbody,#mdTbl tr{display:block;width:100%}
   #mdTbl thead tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;margin-bottom:10px}
   #mdTbl th{display:none;position:static;padding:0;border:0;background:transparent}
-  #mdTbl th:has(select){display:block}
+  #mdTbl th:has(select,[data-cf]){display:block}
+  #mdTbl th [data-cf]{width:100%;max-width:none;font-size:16px;min-height:36px}
   #mdTbl th select{width:100%;font-size:16px;min-height:36px}
   #mdTbl tr.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;margin-bottom:10px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
   #mdTbl tr.row>td{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:10px;min-width:0;max-width:none;width:auto;padding:4px 0;border:0;background:transparent;text-align:left}
@@ -2051,7 +2053,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>
-<script src="commissions.js?v=m8-f1"></script>
+<script src="commissions.js?v=m8-f12"></script>
 <script src="mediators.js?v=mob1-f1"></script>
 <script src="notices.js?v=nt8"></script>
 <script src="datefield.js?v=df1"></script>

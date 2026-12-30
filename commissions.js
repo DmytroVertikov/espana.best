@@ -22,7 +22,7 @@
 
   var rows=[],comps=[],rates={},clients=[],orig=null,seq=0,saving=false;
   var dateDir=''; // сортировка по дате: '' — как загружено, 'asc', 'desc'
-  var flt={q:'',company:'',product:'',client:'',status:''};
+  var flt={company:'',policy:'',product:'',client:'',invoice:'',status:''};
 
   /* ---------- вычисления ---------- */
   function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
@@ -73,8 +73,7 @@
     if(!want)return;
     var w=want;want=null;
     var hit=rows.filter(function(r){return r.case_no===w.cn&&(r.member_no||0)===w.mn&&(!w.product||r.product===w.product)})[0];
-    flt={q:'',company:'',product:hit&&w.product?one(w.product):'',client:hit&&hit.client_name?one(clKey(hit)):'',status:''};
-    var i=$('cmQ');if(i)i.value='';
+    flt={company:'',policy:'',invoice:'',product:hit&&w.product?one(w.product):'',client:hit&&hit.client_name?one(clKey(hit)):'',status:''};
   }
 
   /* ---------- черновик: в базу правки уходят по кнопке «Сохранить» ---------- */
@@ -120,10 +119,9 @@
     if(flt.product&&!flt.product[r.product])return false;
     if(flt.client&&!flt.client[clKey(r)])return false;
     if(flt.status&&!flt.status[status(r)])return false;
-    var q=flt.q.trim().toUpperCase();
-    if(!q)return true;
-    var c=comp(r.company_id);
-    return LK.has([c?compLabel(c):'',r.client_name,fullNo(r),r.invoice_no,r.policy_number,r.insurance_company].join(' '),q);
+    if(flt.policy&&!flt.policy[numKey(r.policy_number)])return false;
+    if(flt.invoice&&!flt.invoice[numKey(r.invoice_no)])return false;
+    return true;
   }
   function total(list){return r2(list.reduce(function(s,r){return s+(commission(r)||0)},0))}
   function renderSummary(){
@@ -199,10 +197,19 @@
     return out.sort(function(a,b){return a.c-b.c||(a.sub||0)-(b.sub||0)||a.label.localeCompare(b.label,'ru')});
   }
   function cf(f,title,items){return COLFLT.button(SCOPE+f,title,{items:items,get:function(){return flt[f]},set:function(v){flt[f]=v;render()}})}
+  // номера полисов и фактур: пустые собраны в пункт «Не указан»
+  function numKey(v){return String(v||'').trim()||'__none'}
+  function numItems(field){
+    var seen={};
+    rows.forEach(function(r){if(r.id!=null)seen[numKey(r[field])]=1});
+    return Object.keys(seen).sort(function(a,b){return (a==='__none')-(b==='__none')||a.localeCompare(b,'ru',{numeric:true})}).map(function(k){return {k:k,label:k==='__none'?'Не указан':k}});
+  }
   function headCell(i,h){
     var sel='';
     if(i===0)return '<th aria-sort="'+(dateDir==='asc'?'ascending':dateDir==='desc'?'descending':'none')+'"><button type="button" class="cmsort" data-sortdate title="Сортировать по дате">'+h+' '+(dateDir==='asc'?'▲':dateDir==='desc'?'▼':'↕')+'</button></th>';
     if(i===1)sel=cf('company','компания',function(){return byName().map(function(c){return {k:String(c.id),label:compLabel(c)}})});
+    else if(i===2)sel=cf('policy','номер полиса',function(){return numItems('policy_number')});
+    else if(i===11)sel=cf('invoice','номер фактуры',function(){return numItems('invoice_no')});
     else if(i===5)sel=cf('product','услуга',function(){var o=[];GROUPS.forEach(function(g){g.p.forEach(function(p){o.push({k:p[0],label:PROD[p[0]].l})})});return o});
     else if(i===7)sel=cf('client','клиент',clItems);
     else if(i===14)sel=cf('status','статус',function(){return Object.keys(ST).map(function(k){return {k:k,label:ST[k][0]}})});
@@ -290,14 +297,12 @@
   function build(){
     $('comPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="cmNew">+ Новая комиссия</button>'
-      +'<input class="inl apq" type="search" id="cmQ" placeholder="Компания, клиент, фактура" autocomplete="off">'
       +'<button type="button" class="btn small ghost" id="cmRatesBtn" title="Компании, услуги и проценты правятся в Справочнике">Ставки — в Справочнике</button>'
       +'<span class="apsum" id="cmSum"></span></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="cmTbl"></table></div>'
       +'<div class="savebar" id="cmBar" role="region" aria-label="Сохранение комиссий" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="cmCancel">Отмена</button><button class="btn" type="button" id="cmSave">Сохранить</button></div>';
     $('cmNew').addEventListener('click',addRow);
-    $('cmQ').addEventListener('input',function(){flt.q=this.value;render()});
     $('cmRatesBtn').addEventListener('click',function(){
       if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
       if(window.DICT)DICT.goRates();
@@ -347,7 +352,7 @@
     // из «Списка дел»: при следующем открытии показать строки только этого клиента (фильтры в шапке таблицы)
     filter:function(cn,mn,product){want={cn:cn,mn:mn,product:product||''}},
     show:function(){return load().then(applyWant).then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={q:'',company:'',product:'',client:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmQ').value='';$('cmBar').hidden=true;$('tabCom').hidden=true},
+    reset:function(){rows=[];comps=[];rates={};clients=[];orig=null;flt={company:'',policy:'',product:'',client:'',invoice:'',status:''};$('cmTbl').innerHTML='';$('cmSum').innerHTML='';$('cmBar').hidden=true;$('tabCom').hidden=true},
     isDirty:isDirty,
     GROUPS:GROUPS,PROD:PROD,
     _t:{commission:commission,status:status}
