@@ -8,7 +8,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var rows=[],meds=[],clients=[],orig=null,seq=0,saving=false;
-  var flt={q:'',med:'',client:'',status:''};
+  var flt={med:'',client:'',status:''};
   var NUM={base:1,pct:1,amount:1,paid:1};
   var COLS=['mediator_id','case_no','member_no','client_name','base','pct','amount','paid','paid_on','comment','note'];
 
@@ -80,9 +80,7 @@
     if(!skipMed&&flt.med&&!flt.med[r.mediator_id])return false;
     if(flt.client&&!flt.client[clKey(r)])return false;
     if(flt.status&&!(flt.status.debt&&debt(r)>0)&&!(flt.status.paid&&status(r)==='paid'))return false;
-    var q=flt.q.trim().toUpperCase();
-    var m=med(r.mediator_id);
-    return !q||LK.has([m?m.name:'',fullNo(r),r.client_name].join(' '),q);
+    return true;
   }
   function totals(list){
     var t={due:0,paid:0,debt:0};
@@ -201,14 +199,12 @@
   function build(){
     $('medPane').innerHTML='<div class="apbar">'
       +'<button type="button" class="btn" id="mdNew">+ Новая выплата</button>'
-      +'<input class="inl apq" type="search" id="mdQ" placeholder="Посредник, № клиента, клиент" autocomplete="off">'
       +'<button type="button" class="btn small ghost" id="mdListBtn" title="Имена и телефоны посредников правятся в Справочнике">Посредники — в Справочнике</button>'
       +'<span class="apsum" id="mdSum"></span></div>'
       +'<div class="apwrap"><table class="aptbl cmtbl" id="mdTbl"></table></div>'
       +'<div class="savebar" id="mdBar" role="region" aria-label="Сохранение выплат посредникам" hidden><span class="sbmsg">Есть несохранённые изменения</span>'
       +'<button class="btn ghost" type="button" id="mdCancel">Отмена</button><button class="btn" type="button" id="mdSave">Сохранить</button></div>';
     $('mdNew').addEventListener('click',addRow);
-    $('mdQ').addEventListener('input',function(){flt.q=this.value;render()});
     $('mdListBtn').addEventListener('click',function(){
       if(window.ACL&&!ACL.can('dict','view')){toast('Нет доступа к Справочнику');return}
       if(window.DICT)DICT.goMeds();
@@ -248,7 +244,7 @@
   window.addEventListener('beforeunload',function(e){if(isDirty()){e.preventDefault();e.returnValue=''}});
   window.MED={
     show:function(){return load().then(render).catch(function(e){toast('Не удалось загрузить данные: '+(e&&e.message||e))})},
-    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={q:'',med:'',client:'',status:''};['mdTbl','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdQ').value='';$('mdBar').hidden=true;$('tabMed').hidden=true},
+    reset:function(){rows=[];meds=[];clients=[];orig=null;flt={med:'',client:'',status:''};['mdTbl','mdSum'].forEach(function(id){$(id).innerHTML=''});$('mdBar').hidden=true;$('tabMed').hidden=true},
     isDirty:isDirty
   };
 })();
