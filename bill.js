@@ -229,7 +229,7 @@
     var del='<button type="button" class="lnx" data-delsvc="'+akey(a)+'" data-c="'+cid+'" title="Убрать услугу" aria-label="Убрать услугу">×</button>';
     if(cur==='notary')return '<div class="sl nl" data-line="'+akey(a)+'"><span class="sl-n">'+name+'</span>'+qty+'<div class="nbl" data-nl="'+akey(a)+'">'+lineNbk(c,a)+'</div>'+del+'</div>';
     return '<div class="ul" data-line="'+akey(a)+'"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата услуги"'+at+'data-f="done_on" value="'+esc(a.done_on?isoToRu(a.done_on):'')+'"><span class="sl-n">'+name+'</span>'+qty
-      +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €"'+at+'data-f="amount" value="'+esc(numStr(auto?eff(a):a.amount))+'"> €</span>'
+      +'<span class="sl-s"><input class="ce mn'+(auto?' auto':'')+'" type="text" inputmode="decimal" autocomplete="off" aria-label="Сумма, €"'+at+'data-f="amount" value="'+esc(money(auto?eff(a):a.amount))+'"> €</span>'
       +'<span class="sl-v"><label class="ivack" title="Добавить IVA 21% к этой услуге"><input type="checkbox"'+at+'data-vat="1"'+(a.vat?' checked':'')+'> IVA</label><span class="ivax" data-ivax="'+akey(a)+'">'+ivaTxt(a)+'</span></span>'
       +'<span></span>'+del+'</div>';
   }
@@ -301,7 +301,7 @@
     return '<div class="ul pay"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
       +'<span class="ul-pm"><select class="ce" aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
       +'<input class="ce nt" type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'"></span>'
-      +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(numStr(p.amount))+'"> €</span>'
+      +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(money(p.amount))+'"> €</span>'
       +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
   }
   function addPayHtml(c){
@@ -481,7 +481,7 @@
         var it=a.item_id!=null?itemById(a.item_id):null;
         if(!it||!it.qty_label||!inp||inp===document.activeElement)return;
         var auto=isAuto(a);
-        inp.value=auto?numStr(eff(a)):numStr(a.amount);inp.classList.toggle('auto',auto);
+        inp.value=money(auto?eff(a):a.amount);inp.classList.toggle('auto',auto);
       });
     }
     $(paneRefs(cur).sum).innerHTML=summary(cur,rowsOf());
@@ -594,8 +594,8 @@
     el.classList.remove('bad');
     var v=p.v;
     // сумма, совпавшая с расчётной «кол-во × цена», остаётся расчётной
-    if(f==='amount'&&a&&v!=null&&isAuto(a)&&v===eff(a)){el.value=numStr(v);return}
-    el.value=numStr(v);
+    if(f==='amount'&&a&&v!=null&&isAuto(a)&&v===eff(a)){el.value=money(v);return}
+    el.value=f==='amount'?money(v):numStr(v);
     if(!a){
       if(v==null)return;
       a=addLine(cid,{item_id:+el.getAttribute('data-i')});
@@ -608,7 +608,7 @@
   function savePay(el){
     var cid=+el.getAttribute('data-c'),f=el.getAttribute('data-pf'),pid=el.getAttribute('data-pid');
     var p=paysOf(cid).filter(function(x){return pkey(x)===pid})[0],v;if(!p)return;
-    if(f==='amount'){var m=parseMoney(el.value);if(m.err){el.classList.add('bad');toast('Введите число');return}v=m.v;el.value=numStr(v)}
+    if(f==='amount'){var m=parseMoney(el.value);if(m.err){el.classList.add('bad');toast('Введите число');return}v=m.v;el.value=money(v)}
     else if(f==='paid_on'){
       var s=el.value.trim();
       if(!s)v=null;else{v=ruToIso(s);if(!v||!validIso(v)){el.classList.add('bad');toast('Дата в формате ДД.ММ.ГГГГ');return}}
