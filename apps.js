@@ -391,26 +391,29 @@
     return all.filter(function(r){return cases[r.cn]});
   }
   function syncCli(){
-    var i=$('apCliQ');if(!i)return;
     var n=fltCli?cliAll().filter(function(r){return fltCli[r.cn]}).length:0;
-    i.placeholder=n?'Выбрано клиентов: '+n+' (нажмите, чтобы изменить)':'Клиенты: имя, фамилия, номер';
-    i.classList.toggle('has',n>0);
+    var h=document.querySelector('#apTbl [data-clibtn]');
+    if(h)h.textContent=(n?'Выбрано: '+n:'Все')+' ▾';
+    $('apCliM').textContent='Клиенты: '+(n?n:'все')+' ▾';
   }
   function drawCli(){
-    var pop=$('apCli'),old=pop.querySelector('.fltlist'),top=old?old.scrollTop:0,list=cliFound();
-    pop.innerHTML='<div class="fltact"><button type="button" class="btn small" data-ca="show">Показать</button>'
-      +'<button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cliQ.trim()?' найденных':' всех')+'</button>'
-      +'<button type="button" class="btn small ghost" data-ca="clear">Снять выбор</button></div>'
-      +'<div class="hint" style="margin:0 0 6px">Выбор одного члена семьи выбирает всю семью.</div><div class="fltlist">'
-      +(list.map(function(r){return '<label class="fltrow'+(r.mn>0?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>')+'</div>';
-    pop.querySelector('.fltlist').scrollTop=top;
+    var box=$('apCliList'),top=box.scrollTop,list=cliFound(),head={};
+    list.forEach(function(r){if(!r.mn)head[r.cn]=1});
+    box.innerHTML=(cliQ.trim()?'':'<label class="fltrow"><input type="checkbox" data-cc="all"'+(Object.keys(pick).length?'':' checked')+'><span class="fn">Все</span></label>')
+      // отступ только там, где над членом семьи стоит его .0
+      +(list.map(function(r){return '<label class="fltrow'+(r.mn>0&&head[r.cn]?' fam':'')+'"><input type="checkbox" data-cc="'+r.cn+'"'+(pick[r.cn]?' checked':'')+'><span class="fn"><i class="cn">'+r.cn+'.'+r.mn+'</i> '+esc(r.name)+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>');
+    box.scrollTop=top;
   }
-  function openCli(){
-    if(!$('apCli').hidden)return;
+  function openCli(btn){
     pick=Object.assign({},fltCli||{});cliQ=$('apCliQ').value='';
-    $('apCli').hidden=false;drawCli();
+    var p=$('apCli'),b=btn.getBoundingClientRect();
+    p.hidden=false;drawCli();$('apCliList').scrollTop=0;
+    p.style.left=Math.max(8,Math.min(b.left,window.innerWidth-p.offsetWidth-8))+'px';
+    p.style.top=(b.bottom+4)+'px';
+    $('apCliList').style.maxHeight=Math.max(120,Math.min(240,window.innerHeight-b.bottom-100))+'px';
+    if(window.innerWidth>760)$('apCliQ').focus();
   }
-  function closeCli(){$('apCli').hidden=true;$('apCliQ').value=cliQ=''}
+  function closeCli(){$('apCli').hidden=true}
   // «Показать»: отмеченные семьи; если ничего не отмечено, но набран текст — все найденные
   function showCli(){
     if(!Object.keys(pick).length&&cliQ.trim()){
@@ -418,26 +421,23 @@
       if(!Object.keys(pick).length)return;
     }
     fltCli=Object.keys(pick).length?Object.assign({},pick):'';
-    closeCli();$('apCliQ').blur();render();
+    closeCli();render();
   }
-  $('apCliQ').addEventListener('click',openCli);
-  $('apCliQ').addEventListener('focus',openCli);
-  $('apCliQ').addEventListener('input',function(){var v=this.value;openCli();cliQ=this.value=v;drawCli()});
+  $('apCliQ').addEventListener('input',function(){cliQ=this.value;drawCli()});
   $('apCliQ').addEventListener('keydown',function(e){if(e.key==='Enter'&&!$('apCli').hidden){e.preventDefault();showCli()}});
-  $('apCliWrap').addEventListener('click',function(e){
-    e.stopPropagation();
-    var b=e.target.closest('[data-ca]');if(!b)return;
-    var a=b.getAttribute('data-ca');
-    if(a==='show'){showCli();return}
-    if(a==='clear')pick={};else cliFound().forEach(function(r){pick[r.cn]=true});
-    drawCli();
-  });
+  $('apCliShow').addEventListener('click',showCli);
   $('apCli').addEventListener('change',function(e){
     var k=e.target.getAttribute('data-cc');if(k==null)return;
-    if(e.target.checked)pick[k]=true;else delete pick[k];
+    if(k==='all')pick={};else if(e.target.checked)pick[k]=true;else delete pick[k];
     drawCli();
   });
-  document.addEventListener('click',function(e){if(e.target.isConnected&&!$('apCliWrap').contains(e.target))closeCli()});
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-clibtn]');
+    if(b){if($('apCli').hidden)openCli(b);else closeCli();return}
+    if(e.target.isConnected&&!$('apCli').contains(e.target))closeCli();
+  });
+  // список висит поверх страницы: при прокрутке таблицы закрываем
+  window.addEventListener('scroll',function(e){if(!$('apCli').hidden&&!$('apCli').contains(e.target)&&window.innerWidth>760)closeCli()},true);
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCli()});
 
   function visibleRows(){
@@ -505,6 +505,7 @@
     $('apSum').innerHTML='В работе: <b>'+apps.filter(function(a){return !a.decision}).length+'</b>'+(urgent?' · срочных: <b class="crit">'+urgent+'</b>':'');
     var h='<thead><tr>'+cols.map(function(c){var t=esc(c.h).replace(/\n/g,'<br>');
       if(c.id==='filed')t='<button type="button" class="cmsort" data-sortfiled title="Сортировать по дате подачи">'+t+' '+(filedDir==='asc'?'▲':filedDir==='desc'?'▼':'↕')+'</button>';
+      if(c.id==='nm')t+='<br><button type="button" class="inl cmsel hflt cliflt" data-clibtn aria-label="Фильтр: имя и фамилия">Все ▾</button>';
       if(c.id==='svc'||c.id==='stg')t+='<br>'+fltHtml(c.id);
       return '<th class="'+(c.c||'')+(c.n?' num':'')+'">'+t+'</th>'}).join('')+'</tr></thead><tbody>';
     if(!rows.length){
