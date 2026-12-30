@@ -21,7 +21,7 @@
   var $=function(id){return document.getElementById(id)};
 
   var VAT=0.21,RET=0.15; // RET — retención (удержание 15% IRPF) по нотариальным переводам
-  var items=[],amounts={},pays={},notes={},flags={},clients=[],isAdmin=false,loaded=false,loading=false;
+  var items=[],amounts={},pays={},notes={},clients=[],isAdmin=false,loaded=false,loading=false;
   var cur='services',csel={},cq='',lastLoad=0,loadP=null,loadSeq=0;
   var orig=null,seq=0,tmpItem=0,saving=false,priceMode={services:false,notary:false},draft={},opened={},openCase=null,sortBy='no';
   try{sortBy=localStorage.getItem('bill_sort')||'no'}catch(_){}
@@ -104,7 +104,6 @@
   function notaryToExec(cid){return nsum(cid,lnToExec)}
   function notaryTotal(cid){return notaryGross(cid)}
   function notaryBreak(cid){return '<span>платим исполнителю '+money(notaryToExec(cid))+'</span><span>платим в AEAT '+money(notaryRet(cid))+'</span>'}
-  function hasRes(cid){return !!(flags[cid]&&flags[cid].res)}
   // IVA 21% по отдельной услуге (галочка в ячейке услуги); нотариальные переводы — см. notaryGross
   function itVatSum(a){return a&&a.vat?r2(eff(a)*VAT):0}
   function vatOf(cid){return r2(rowsAm(cid).reduce(function(s,a){return secOf(a)==='services'?s+itVatSum(a):s},0))}
@@ -135,13 +134,13 @@
       C.getPriceItems(),
       all('client_amounts','id,client_id,item_id,name,qty,amount,vat,tarifa,nocalc','id'),
       all('client_payments','id,client_id,kind,amount,paid_on,method,note,created_at'),
-      all('client_billing','client_id,notary_note,result_received')
+      all('client_billing','client_id,notary_note')
     ]).then(function(rs){
       if(seq!==loadSeq)return;
       clients=rs[0]||[];items=rs[1]||[];
       amounts={};rs[2].forEach(function(x){(amounts[x.client_id]=amounts[x.client_id]||[]).push(x)});
       pays={};rs[3].sort(function(a,b){return a.id-b.id}).forEach(function(p){(pays[p.client_id]=pays[p.client_id]||[]).push(p)});
-      notes={};flags={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||'';flags[x.client_id]={res:!!x.result_received}});
+      notes={};rs[4].forEach(function(x){notes[x.client_id]=x.notary_note||''});
       isAdmin=!!(window.ACL&&ACL.isAdmin()); // прайс (колонки, цены) меняет только администратор
       loaded=true;lastLoad=Date.now();
     }).catch(function(e){if(seq===loadSeq&&!quiet)toast('Не удалось загрузить данные: '+(e&&e.message||e))}).then(function(){if(seq===loadSeq){loading=false;loadP=null}});
@@ -334,7 +333,7 @@
   function renderCard(cid){
     var el=cardOf(cid),c=clients.filter(function(x){return x.id===cid})[0];
     if(!el||!c)return;
-    el.classList.toggle('res',cur==='services'&&hasRes(cid));el.innerHTML=cardInner(c);autosize(el);
+    el.innerHTML=cardInner(c);autosize(el);
     $(paneRefs(cur).sum).innerHTML=summary(cur,rowsOf());
   }
   function priceHtml(sec){
@@ -356,7 +355,7 @@
     else{
       var famN={};clients.forEach(function(c){famN[c.case_no]=(famN[c.case_no]||0)+1});
       box.innerHTML=sortRows(rows).map(function(c){
-        return '<article class="ccard'+(famN[c.case_no]>1?' fam':'')+(sec==='services'&&hasRes(c.id)?' res':'')+'" data-id="'+c.id+'">'+cardInner(c)+'</article>';
+        return '<article class="ccard'+(famN[c.case_no]>1?' fam':'')+'" data-id="'+c.id+'">'+cardInner(c)+'</article>';
       }).join('')||'<div class="empty">'+(clients.length?(Object.keys(csel).length||cq.trim()?'Никто не найден.':(sec==='services'?'Нет клиентов с услугами или оплатами. Найдите клиента в поиске, чтобы добавить услугу.':'Нет клиентов с переводами. Найдите клиента в поиске, чтобы добавить перевод.')):'В «Данных клиентов» пока нет клиентов.')+'</div>';
       autosize(box);
     }
@@ -456,7 +455,6 @@
   function refreshRow(cid){
     var c=clients.filter(function(x){return x.id===cid})[0],el=cardOf(cid);
     if(el&&c){
-      if(cur==='services')el.classList.toggle('res',hasRes(cid));
       el.querySelector('.ctot').innerHTML=cur==='services'?totHtml(c):notTotHtml(c);
       if(cur==='notary')svcLines(cid,'notary').forEach(function(a){var b=el.querySelector('.nbl[data-nl="'+akey(a)+'"]');if(b)rebuildStrip(c,a,b)});
       svcLines(cid,cur).forEach(function(a){
@@ -854,8 +852,8 @@
       return load0().then(go);
     },
     paint:paintInfo,
-    reset:function(){loadSeq++;loading=false;draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};flags={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
+    reset:function(){loadSeq++;loading=false;draft={};opened={};openCase=null;priceMode={services:false,notary:false};lastLoad=0;loadP=null;items=[];amounts={};pays={};notes={};clients=[];orig=null;loaded=false;isAdmin=false;['svcTbl','notTbl'].forEach(function(id){$(id).innerHTML=''})},
     isDirty:isDirty,
-    _t:{eff:eff,total:total,vatOf:vatOf,debt:debt,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients;flags=d.flags||{}}}
+    _t:{eff:eff,total:total,vatOf:vatOf,debt:debt,set:function(d){items=d.items;amounts=d.amounts;pays=d.pays;clients=d.clients}}
   };
 })();
