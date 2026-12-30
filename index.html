@@ -247,14 +247,14 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 #apAll[hidden]{display:none}
 #apFltM{display:none}
-#apCli[hidden]{display:none}
-#apCliShow:disabled{opacity:.5;cursor:default}
-#apCli .inl{flex:1;min-width:0}
-#apCli .fltlist{overflow:auto}
-#apCli{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
-#apCli .fltrow{font-size:13px;padding:3px 4px}
-#apCli .fltrow.fam{padding-left:18px}
-#apCli .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
+:is(#apCli,#cdPop)[hidden]{display:none}
+#apCliShow:disabled,#cdShow:disabled{opacity:.5;cursor:default}
+:is(#apCli,#cdPop) .inl{flex:1;min-width:0}
+:is(#apCli,#cdPop) .fltlist{overflow:auto}
+:is(#apCli,#cdPop){position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
+:is(#apCli,#cdPop) .fltrow{font-size:13px;padding:3px 4px}
+:is(#apCli,#cdPop) .fltrow.fam{padding-left:18px}
+:is(#apCli,#cdPop) .fltrow .cn{min-width:0;margin:0} /* имя сразу после номера */
 .cliflt{cursor:pointer;text-align:left;font-weight:400}
 .cliflt.has,#apFltM .has{color:var(--accent);border-color:var(--accent);font-weight:600}
 .apsum{margin-left:auto;font-size:13.5px;color:var(--muted)}
@@ -1945,6 +1945,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
     <aside class="left" aria-label="Клиенты">
       <div class="lt">
         <button class="btn" id="addBtn" type="button">+ Новый клиент</button>
+        <input class="inl" type="search" id="cdQ" placeholder="Поиск: имя, фамилия, номер" autocomplete="off">
+        <button class="inl cliflt" type="button" id="cdFlt" aria-label="Фильтр по клиентам">Все клиенты ▾</button>
+        <div id="cdPop" hidden><input class="inl" type="search" id="cdPopQ" placeholder="Имя, фамилия, номер" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:6px"><div class="fltlist" id="cdList"></div><button class="btn small" type="button" id="cdShow" style="width:100%;margin-top:8px">Показать</button></div>
       </div>
       <div id="newBox" hidden></div>
       <div class="list" id="list"></div>
@@ -2035,7 +2038,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr2"></script>
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=fm1"></script>
+<script src="app.js?v=fm2"></script>
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
