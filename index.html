@@ -86,6 +86,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .accs .accrow{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) 30px;gap:6px;align-self:stretch;align-items:center}
 .accs .accrow input{width:100%;min-width:0;font-size:12px}
 .accs .accrow .btn{padding-left:0;padding-right:0;justify-content:center}
+.accs .accrow .newbank{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.accs .accrow .newbank input{flex:1 1 100%}
+.accs .accrow .newbank .btn{padding-left:10px;padding-right:10px}
 .g2 fieldset.addr{grid-column:1/-1;margin:0;padding:8px 12px 4px;border:1px solid var(--addr-line);background:var(--addr-bg);border-radius:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
 .addr legend{font-size:13px;font-weight:700;padding:0 6px}
 .addr label.as,.addr label.ac{grid-column:1/-1}
@@ -2155,7 +2158,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="tieaddr.js?v=addr2"></script>
 <script src="acl.js?v=mg1"></script>
 <script src="scanpdf.js?v=pdf1"></script>
-<script src="app.js?v=fm5"></script>
+<script src="app.js?v=fm6"></script>
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=banks1"></script>
 <script src="docs.js?v=fm1"></script>

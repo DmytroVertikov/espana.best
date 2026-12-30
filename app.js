@@ -238,7 +238,29 @@
     var at=function(k){return extra?' data-accx="'+k+'"':' data-m="'+m+'" data-f="'+(k==='no'?'bank_account':'bank_name')+'"'};
     return '<div class="accrow'+(extra?' extra':'')+'"><input class="inl"'+at('no')+' value="'+esc(no)+'" autocomplete="off" aria-label="Номер счёта">'
       +'<input class="inl bank"'+at('bank')+' value="'+esc(bank)+'" list="bankList" placeholder="Банк" autocomplete="off" aria-label="Банк">'
-      +(extra&&editable(m)?'<button class="btn small ghost" type="button" data-accdel="'+m+'" title="Убрать этот счёт" aria-label="Убрать этот счёт">×</button>':'')+'</div>';
+      +(extra&&editable(m)?'<button class="btn small ghost" type="button" data-accdel="'+m+'" title="Убрать этот счёт" aria-label="Убрать этот счёт">×</button>':'')+(canAddBank(m)?'<span class="newbank">'+newBankLink+'</span>':'')+'</div>';
+  }
+  // Новый банк прямо из карточки — как «+ Новый перевод в Справочник» (только администратор)
+  var newBankLink='<button type="button" class="hlnk sm" data-newbank="1">+ Новый банк в Справочник</button>';
+  function canAddBank(m){return !!(window.ACL&&ACL.isAdmin())&&editable(m)}
+  function saveBank(btn){
+    var row=btn.closest('.accrow'),box=btn.closest('.newbank'),name=box.querySelector('input').value.trim().replace(/\s+/g,' ');
+    if(!name){toast('Введите название банка');return}
+    function pick(v){
+      var f=row.querySelector('input.bank');f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}));
+      box.innerHTML=newBankLink;
+    }
+    btn.disabled=true;
+    sb.from('banks').select('name,sort_order').then(function(r){
+      if(r.error){btn.disabled=false;toast('Не удалось добавить: '+r.error.message);return}
+      var list=r.data||[],same=list.filter(function(x){return x.name.trim().toLowerCase()===name.toLowerCase()})[0];
+      if(same){pick(same.name);toast('Такой банк уже есть в Справочнике — он выбран');return}
+      var order=list.reduce(function(x,i){return Math.max(x,i.sort_order)},0)+1;
+      return sb.from('banks').insert({name:name,sort_order:order}).then(function(r){
+        if(r.error){btn.disabled=false;toast('Не удалось добавить: '+r.error.message);return}
+        BANKS.push(name);pick(name);toast('Банк добавлен в Справочник');
+      });
+    });
   }
   function accHtml(m,d){
     var more=accList(d.more_accounts);
@@ -895,6 +917,14 @@
     if(b.hasAttribute('data-homedel')){
       var hc=b.closest('[data-homecell]');b.parentNode.remove();homeSync(hc);return;
     }
+    if(b.hasAttribute('data-newbank')){
+      var nb=b.parentNode;
+      if(b.getAttribute('data-newbank')==='0'){nb.innerHTML=newBankLink;return}
+      nb.innerHTML='<input class="inl" type="text" autocomplete="off" placeholder="название нового банка" aria-label="Название нового банка">'
+        +'<button type="button" class="btn small" data-banksave="1">Добавить в Справочник</button><button type="button" class="btn small ghost" data-newbank="0">Отмена</button>';
+      nb.querySelector('input').focus();return;
+    }
+    if(b.hasAttribute('data-banksave')){saveBank(b);return}
     if(b.hasAttribute('data-accadd')){
       b.insertAdjacentHTML('beforebegin',accRow(Number(b.getAttribute('data-accadd')),'','',true));
       b.textContent='+ Ещё номер счёта';b.previousElementSibling.querySelector('input').focus();return;
