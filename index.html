@@ -247,7 +247,10 @@ body[data-tab="apps"] .left,body[data-tab="apps"] .mnav{display:none}
 .chk2{display:flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 #apAll[hidden]{display:none}
 #apCliM{display:none}
-#apCli{position:fixed;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
+#apCli[hidden]{display:none}
+#apCli .inl{flex:1;min-width:0}
+#apCli .fltlist{overflow:auto}
+#apCli{position:fixed;z-index:40;background:var(--surface);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:10px;width:280px;max-width:calc(100vw - 16px);font-weight:400;text-align:left}
 #apCli .fltrow{font-size:13px;padding:3px 4px}
 #apCli .fltrow.fam{padding-left:18px}
 .cliflt{cursor:pointer;text-align:left;font-weight:400}
@@ -1949,7 +1952,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
         <div class="apbar">
           <button class="btn" id="apNew" type="button">+ Новая подача</button>
           <button class="btn small ghost" type="button" id="apCliM" data-clibtn>Клиенты: все ▾</button>
-          <div class="fltpop" id="apCli" hidden><div style="display:flex;gap:6px;margin-bottom:6px"><input class="inl" type="search" id="apCliQ" placeholder="Имя, фамилия, номер" autocomplete="off"><button class="btn small" type="button" id="apCliShow">Показать</button></div><div class="fltlist" id="apCliList"></div></div>
+          <div id="apCli" hidden><div style="display:flex;gap:6px;margin-bottom:6px"><input class="inl" type="search" id="apCliQ" placeholder="Имя, фамилия, номер" autocomplete="off"><button class="btn small" type="button" id="apCliShow">Показать</button></div><div class="fltlist" id="apCliList"></div></div>
           <input class="inl apq" type="search" id="apQ" placeholder="Поиск: фамилия, услуга, expediente" autocomplete="off">
           <label class="chk2"><input type="checkbox" id="apShowRes"> Показать клиентов, по которым получен результат</label>
           <button class="btn small ghost" id="apAll" type="button" hidden>Показать всех клиентов</button>
