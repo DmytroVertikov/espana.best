@@ -65,16 +65,14 @@
   function analyse(a,today){
     var st=stageOf(a),due=null,di=null,prio,sub;
     if(st.wait){due=reqDue(st.wait);if(due)di=dueInfo(due,today)}
-    // порядок: 0 ждут ответа на дозапрос (по сроку, просроченные первыми), 1 не хватает документов,
-    // 2 в подготовке, 3 остальные поданные (по дате подачи), 4 есть решение, 5 получен результат
+    // порядок стадий — такой же, как в фильтре «Стадия»: 0 дозапрос: нужно ответить, 1 ответ подан, 2 подано,
+    // 3 подготовка, 4 cambiado, 5 negativo, 6 positivo
     var decided=a.decided_on&&validIso(a.decided_on)?-utcOf(a.decided_on)/864e5:0;
     var filed=a.filed_on&&validIso(a.filed_on)?utcOf(a.filed_on)/864e5:1e9;
-    if(a.result_received){prio=5;sub=decided}
+    if(st.done){prio=a.decision==='cambiado'?4:(a.decision==='negativo'?5:6);sub=decided}
     else if(st.wait){prio=0;sub=due?utcOf(due.date)/864e5:1e9}
-    else if(st.done){prio=4;sub=decided}
-    else if(lacksDocs(a)){prio=1;sub=filed}
-    else if(st.cls==='mute'){prio=2;sub=0}
-    else{prio=3;sub=filed}
+    else if(st.cls==='mute'){prio=3;sub=filed}
+    else{prio=sortReqs(a).some(function(q){return q.requested_on&&validIso(q.requested_on)})?1:2;sub=filed}
     var c=a.clients||{};
     return {a:a,st:st,due:due,di:di,prio:prio,sub:sub,cn:c.case_no,mn:c.member_no,name:nameOf(c),reqs:sortReqs(a)};
   }
@@ -120,7 +118,7 @@
   }
   // «Получен результат»: галочка; строка с галочкой подсвечивается жёлтым
   function rescell(a){
-    return '<label class="resck" title="Получен результат"><input type="checkbox" class="ce" data-k="result_received"'+(a.result_received?' checked':'')+' aria-label="Получен результат"></label>';
+    return '<label class="resck" title="Получен результат"><input type="checkbox" class="ce" data-k="result_received"'+(a.result_received?' checked':'')+(isResult(a.decision)?' disabled':'')+' aria-label="Получен результат"></label>';
   }
   // Услуга: можно выбрать из справочника (стрелка) или ввести своё значение
   function svcSel(a){
@@ -154,13 +152,7 @@
   function expInput(v){return '<input class="ce expn" type="text" autocomplete="off" data-exp="1" aria-label="Expediente" value="'+esc(v)+'">'}
   function expCell(r){
     var l=expList(r.a.expediente);
-    return (l.length?l:['']).map(expInput).join('')+'<button type="button" class="lnadd" data-addexp="1">+ номер</button>';
-  }
-  function addExp(td){
-    var last=td.querySelectorAll('[data-exp]');last=last[last.length-1];
-    if(last&&!last.value.trim()){last.focus();return}
-    td.querySelector('[data-addexp]').insertAdjacentHTML('beforebegin',expInput(''));
-    td.querySelector('[data-addexp]').previousElementSibling.focus();
+    return (l.length?l:['']).map(expInput).join('');
   }
   function saveExp(a,el){
     var td=el.closest('td');
@@ -179,10 +171,6 @@
     var n=String(name||'').trim().toLowerCase(),list=[];
     if(n)svcList.forEach(function(x){if(x.name.trim().toLowerCase()===n)list=x.docs||[]});
     return list;
-  }
-  function lacksDocs(a){
-    var has={};(a.docs_provided||[]).forEach(function(id){has[id]=1});
-    return docsOfSvc(a.service).concat(a.docs_own||[]).some(function(d){return !has[d.id]});
   }
   // own — документ вписан прямо в этой подаче (в справочнике его нет), его можно убрать крестиком
   function docLine(d,on){
@@ -279,12 +267,14 @@
     if(!dl){dl=document.createElement('datalist');dl.id='apCliList';document.body.appendChild(dl)}
     dl.innerHTML=C.getClients().map(function(c){return '<option value="'+esc(cliLabel(c))+'">'}).join('');
   }
-  function addNew(){
+  function addNew(preset){
     var a={id:-(++newSeq),_new:true,client_id:null,clients:null,service:null,expediente:null,arrival_on:null,visa_until:null,filed_on:null,
       decision:null,decided_on:null,result_received:false,comment:null,application_requests:[]};
+    if(preset)Object.keys(preset).forEach(function(k){a[k]=preset[k]});
     apps.push(a);cliDatalist();render();updateBar();
     var tr=trOf(a.id);
     if(tr){tr.scrollIntoView({block:'nearest'});var i=tr.querySelector('[data-newcli]');if(i)i.focus()}
+    return a;
   }
   function pickNewCli(a,el){
     var v=el.value.trim(),hit=null;
@@ -391,6 +381,8 @@
         if(x.cn!==y.cn)return x.cn-y.cn;
         return x.gk<y.gk?-1:1;
       }
+      // внутри семьи — тот же порядок стадий (при сортировке по дате подачи — по номеру)
+      if(!filedDir&&x.prio!==y.prio)return x.prio-y.prio;
       if(x.mn!==y.mn)return x.mn-y.mn;
       return lessRow(x,y)?-1:(lessRow(y,x)?1:0);
     });
@@ -765,17 +757,29 @@
     dockPad();
   }
   function saveField(a,k,el){
-    if(k==='result_received'){
-      // один признак на клиента: те же значения у всех его подач (и во вкладке «Услуги», через базу)
-      apps.forEach(function(x){if(x.client_id===a.client_id&&x.client_id!=null){x.result_received=el.checked;refreshRow(x.id)}});
-      a.result_received=el.checked;refreshRow(a.id);updateBar();return}
+    if(k==='result_received'){a.result_received=el.checked;refreshRow(a.id);updateBar();return}
+    var was=a[k];
     var p=parseCell(k,el);
     if(p.err){el.classList.add('bad');toast(p.err);return}
     el.classList.remove('bad');
     el.value=shown(k,p.v);
     a[k]=p.v;
+    if(k==='decision')a.result_received=autoResult(was,p.v,a.result_received);
     var st=el.parentNode&&el.parentNode.querySelector&&el.parentNode.querySelector('.selt');if(st)st.textContent=p.v||'';
-    refreshRow(a.id);updateBar();
+    refreshRow(a.id,k==='decision'?['res']:[]);updateBar();
+    if(k==='decision'&&p.v==='cambiado'&&was!=='cambiado')offerNew(a);
+  }
+  // при positivo/negativo результат получен; если такое решение сняли — отметка снимается (то же делает база)
+  function isResult(d){return d==='positivo'||d==='negativo'}
+  function autoResult(was,now,cur){return isResult(now)?true:(isResult(was)&&was!==now?false:!!cur)}
+  // cambiado: миграционная служба поменяла номер дела — предлагаем новую подачу для того же клиента
+  function offerNew(a){
+    var c=a.clients;if(!c||!a.client_id)return;
+    ask('Создать новую подачу?','Миграционная служба поменяла номер дела. Создать новую подачу для клиента '+nameOf(c)+'? Услуга, даты и документы перенесутся, номер Expediente нужно вписать новый.','Создать подачу',function(){
+      var n=addNew({client_id:a.client_id,clients:c,service:a.service,arrival_on:a.arrival_on,visa_until:a.visa_until,filed_on:a.filed_on,
+        docs_provided:(a.docs_provided||[]).slice(),docs_own:JSON.parse(JSON.stringify(a.docs_own||[]))});
+      var tr=trOf(n.id),i=tr&&tr.querySelector('[data-exp]');if(i)i.focus();
+    });
   }
   function reqOf(a,key){var l=a.application_requests||[];for(var i=0;i<l.length;i++)if(l[i]._k===key)return l[i];return null}
   function saveReqField(a,key,field,el){
@@ -956,7 +960,6 @@
     if(b.hasAttribute('data-open'))showMenu(b,+b.getAttribute('data-open'));
     else if(b.hasAttribute('data-addreq'))addReq(+b.getAttribute('data-addreq'));
     else if(b.hasAttribute('data-delnew')){var nid=+b.getAttribute('data-delnew');apps=apps.filter(function(x){return x.id!==nid});render();updateBar()}
-    else if(b.hasAttribute('data-addexp'))addExp(b.closest('td'));
     else if(b.hasAttribute('data-docadd'))docInput(b.closest('td'),+b.getAttribute('data-docadd'));
     else if(b.hasAttribute('data-docdel'))docDel(findApp(rowId(b)),b.getAttribute('data-docdel'));
     else if(b.hasAttribute('data-delreq'))delReq(rowId(b),b.getAttribute('data-delreq'));
@@ -1036,7 +1039,7 @@
   $('apCfYes').addEventListener('click',function(){var cb=askCb;closeAsk();if(cb)cb()});
 
   /* ---------- панель над таблицей ---------- */
-  $('apNew').addEventListener('click',addNew);
+  $('apNew').addEventListener('click',function(){addNew()});
   $('apQ').addEventListener('input',function(){query=this.value;render()});
   $('apShowRes').addEventListener('change',function(){hideResult=!this.checked;render()});
   $('apAll').addEventListener('click',resetFilters);
