@@ -1484,6 +1484,7 @@
   }
   // Что нужно вкладке «Подачи в процессе» от основного кода
   window.CRM={
+    nameHit:nameHit,
     sb:sb,esc:esc,toast:toast,isoToRu:isoToRu,ruToIso:ruToIso,maskDate:maskDate,validIso:validIso,nameOf:nameOf,
     notice:{minusMonths:minusMonths},
     getClients:function(){return clients},

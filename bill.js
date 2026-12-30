@@ -154,7 +154,7 @@
     if(Object.keys(csel).length)return clients.filter(function(c){return csel[c.case_no]});
     var q=cq.trim().toUpperCase();
     // поиск ищет среди всех клиентов; без поиска и без галочки остаются только клиенты с ненулевой общей суммой
-    if(q)return clients.filter(function(c){return LK.has(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
+    if(q)return clients.filter(function(c){return window.CRM.nameHit(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0});
     // семья показывается целиком, если хотя бы у одного её члена сумма не нулевая
     var cases={};
     clients.forEach(function(c){if(cur==='services'?(total(c.id)!==0||paidSum(c.id)!==0):notaryTotal(c.id)!==0)cases[c.case_no]=1});
@@ -676,7 +676,7 @@
     var q=cq.trim().toUpperCase();
     if(!q)return clients;
     var cases={};
-    clients.forEach(function(c){if(LK.has(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0||String(c.case_no)===q)cases[c.case_no]=1});
+    clients.forEach(function(c){if(window.CRM.nameHit(nm(c),q)||(c.case_no+'.'+c.member_no).indexOf(q)>=0||String(c.case_no)===q)cases[c.case_no]=1});
     // показываем семью целиком, если совпал хотя бы один её член
     return clients.filter(function(c){return cases[c.case_no]});
   }
@@ -694,14 +694,24 @@
   function renderClientFilter(pfx){
     var pop=$(pfx+'Cli');if(!pop)return;
     syncCli();
-    var list=cliShown();
-    var h='<div class="fltact"><button type="button" class="btn small ghost" data-ca="found">Выбрать'+(cq.trim()?' найденных':' всех')+'</button><button type="button" class="btn small ghost" data-ca="clear">Снять выбор</button></div>'
-      +'<div class="hint" style="margin:0 0 6px">Выбор одного члена семьи выбирает всю семью. </div><div class="fltlist">';
-    list.forEach(function(c){
-      h+='<label class="fltrow'+(c.member_no>0?' fam':'')+'"><input type="checkbox" data-cc="'+c.case_no+'"'+(csel[c.case_no]?' checked':'')+'><span class="fn"><i class="cn">'+c.case_no+'.'+c.member_no+'</i> '+esc(nm(c))+'</span></label>';
-    });
-    if(!list.length)h+='<div class="hint">Никого не найдено</div>';
-    pop.innerHTML=h+'</div>';
+    var list=cliShown(),old=pop.querySelector('.fltlist'),top=old?old.scrollTop:0,q=cq.trim(),every=allPicked(),head={};
+    list.forEach(function(c){if(!c.member_no)head[c.case_no]=1});
+    var n=clients.filter(function(c){return csel[c.case_no]}).length;
+    pop.innerHTML='<div class="fltlist">'
+      +(q?'':'<label class="fltrow"><input type="checkbox" data-all'+(every?' checked':'')+'><span class="fn">Все</span></label>')
+      // отступ только там, где над членом семьи стоит его .0
+      +(list.map(function(c){return '<label class="fltrow'+(c.member_no>0&&head[c.case_no]?' fam':'')+'"><input type="checkbox" data-cc="'+c.case_no+'"'+(csel[c.case_no]?' checked':'')+'><span class="fn"><i class="cn">'+c.case_no+'.'+c.member_no+'</i> '+esc(nm(c))+'</span></label>'}).join('')||'<div class="hint">Никого не найдено</div>')
+      +'</div><button type="button" class="btn small fltgo" data-ca="show"'+(n||q?'':' disabled')+'>'+(every?'Показать всех':n?'Показать: '+n:q?'Показать найденных: '+list.length:'Отметьте клиента')+'</button>';
+    pop.querySelector('.fltlist').scrollTop=top;
+  }
+  function allPicked(){return clients.length>0&&clients.every(function(c){return csel[c.case_no]})}
+  // кнопка внизу и Enter: если ничего не отмечено, но набран текст — берём всех найденных
+  function doneCli(pfx){
+    if(!Object.keys(csel).length&&cq.trim()){
+      cliShown().forEach(function(c){csel[c.case_no]=true});
+      if(!Object.keys(csel).length)return;
+    }
+    cq='';closeFilter();$(pfx+'CliQ').blur();syncCli();render();
   }
   function openCli(pfx){closeFilter();$(pfx+'Cli').hidden=false;renderClientFilter(pfx)}
   function setupClientFilter(pfx){
@@ -711,14 +721,17 @@
     inp.addEventListener('input',function(){cq=this.value;if(pop.hidden)openCli(pfx);else renderClientFilter(pfx);render()});
     pop.addEventListener('click',function(e){
       e.stopPropagation();
-      var b=e.target.closest('[data-ca]');if(!b)return;
-      if(b.getAttribute('data-ca')==='clear'){csel={};cq=''}
-      else cliShown().forEach(function(c){csel[c.case_no]=true});
-      renderClientFilter(pfx);render();
+      if(e.target.closest('[data-ca]'))doneCli(pfx);
     });
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&!pop.hidden){e.preventDefault();doneCli(pfx)}});
     pop.addEventListener('change',function(e){
-      var k=e.target.getAttribute('data-cc');if(k==null)return;
-      if(e.target.checked)csel[k]=true;else delete csel[k];
+      var t=e.target,k=t.getAttribute('data-cc');
+      if(t.hasAttribute('data-all')){csel={};if(t.checked)clients.forEach(function(c){csel[c.case_no]=true})}
+      else if(k==null)return;
+      // пока выбраны все, нажатие на человека оставляет только его семью
+      else if(allPicked()){csel={};csel[k]=true}
+      else if(t.checked)csel[k]=true;
+      else delete csel[k];
       renderClientFilter(pfx);render();
     });
   }
