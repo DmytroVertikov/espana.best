@@ -1977,6 +1977,9 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 .cards .ul .sl-s .ce.neg,.cards .ul .pl-s .ce.neg{color:var(--crit)}
 .cards .ul .sl-s.ro,.ul .ivax{justify-content:flex-end;text-align:right;padding:0 11px 0 0;margin:0}
 .ul.uh>span:nth-child(6){padding-right:11px}
+@media (min-width:1101px){.ul:not(.add)>.ul-pm{grid-template-columns:auto 190px minmax(0,1fr)}}
+@media (min-width:761px) and (max-width:1100px){.ul:not(.add)>.ul-pm{grid-template-columns:auto 140px minmax(0,1fr)}}
+.ul-lbl{align-self:center;padding:0 4px;font-size:13px;font-weight:700;color:var(--ok)}
 .ul-pm>[hidden]{display:none!important}
 .ul-pm>.lnadd{justify-self:start;align-self:center;text-align:left;padding:4px 2px;border:0;background:none;font:inherit;font-size:13px;color:var(--accent);white-space:nowrap;cursor:pointer}
 .ul-pm>.lnadd:hover{text-decoration:underline}
@@ -1999,6 +2002,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
   .ul>span:empty,.ul .sl-q:empty,.ul .ivax:empty{display:none}
   .ul-pm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .ul-pm>.lnadd{font-size:12px;white-space:normal}
+  .ul-lbl{grid-column:1/-1}
 }
 </style>
 </head>
@@ -2139,7 +2143,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="apps.js?v=m18"></script>
 <script src="dict.js?v=tp7"></script>
 <script src="docs.js?v=fm1"></script>
-<script src="bill.js?v=cards23"></script>
+<script src="bill.js?v=cards24"></script>
 <script src="history.js?v=h1"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>

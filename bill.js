@@ -301,7 +301,7 @@
     // пустые «способ» и «примечание» — ссылками, поле открывается по нажатию
     function more(f,label){return '<button type="button" class="lnadd" data-payshow="'+f+'">+ '+label+'</button>'}
     return '<div class="ul pay"><input class="ce dt" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="дд.мм.гггг" aria-label="Дата оплаты"'+at+'data-pf="paid_on" value="'+esc(p.paid_on?isoToRu(p.paid_on):'')+'">'
-      +'<span class="ul-pm">'+(p.method?'':more('method','Добавить способ оплаты'))+'<select class="ce"'+(p.method?'':' hidden')+' aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
+      +'<span class="ul-pm"><span class="ul-lbl">Оплата</span>'+(p.method?'':more('method','Добавить способ оплаты'))+'<select class="ce"'+(p.method?'':' hidden')+' aria-label="Способ оплаты"'+at+'data-pf="method">'+methodOpts(p.method||'','способ не указан')+'</select>'
       +(p.note?'':more('note','Добавить примечание'))+'<input class="ce nt"'+(p.note?'':' hidden')+' type="text" autocomplete="off" placeholder="примечание" aria-label="Примечание"'+at+'data-pf="note" value="'+esc(p.note||'')+'"></span>'
       +'<span class="pl-s"><input class="ce mn'+(parseMoney(p.amount).v<0?' neg':'')+'" type="text" autocomplete="off" aria-label="Сумма оплаты, €"'+at+'data-pf="amount" value="'+esc(money(p.amount))+'"> €</span>'
       +'<button type="button" class="lnx" data-delpay="'+pkey(p)+'" data-c="'+c.id+'" title="Удалить оплату" aria-label="Удалить оплату">×</button></div>';
