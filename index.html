@@ -520,12 +520,14 @@ body[data-tab="dict"] .left,body[data-tab="dict"] .mnav{display:none}
 .hform{display:grid;gap:8px;margin:10px 0;padding:10px;border:1px dashed var(--line2);border-radius:8px}
 .hform label{display:grid;gap:3px;font-size:13px;color:var(--muted)}
 .hform input[type=text],.hform select,.hform textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:6px 8px}
-.hf1{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.hgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-.hgroups fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:6px 10px;display:grid;gap:2px}
-.hgroups legend{font-weight:600;font-size:13px;padding:0 4px}
-.hgroups fieldset label,.hform .hgroups label{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left;font-weight:400;line-height:1.3;padding:2px 0}
-.hgroups input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.hf1{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.htops{display:flex;flex-wrap:wrap;gap:6px}
+.hform .htops label{display:block;position:relative}
+.htops input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.htops span{display:block;padding:5px 14px;border:1px solid var(--line2);border-radius:999px;color:var(--ink);cursor:pointer}
+.htops input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
+.htops input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:760px){.hf1{grid-template-columns:minmax(0,1fr)}}
 .hbtns{display:flex;gap:8px}
 .hent{border-top:1px solid var(--line);padding:8px 0;font-size:13.5px}
 .hent.done{opacity:.7}
@@ -2174,7 +2176,7 @@ body.no-clients .body{grid-template-columns:minmax(0,1fr)}
 <script src="dict.js?v=banks2"></script>
 <script src="docs.js?v=fm1"></script>
 <script src="bill.js?v=cards29"></script>
-<script src="history.js?v=h1"></script>
+<script src="history.js?v=h2"></script>
 <script src="clientpick.js?v=sh1"></script>
 <script src="colflt.js?v=1"></script>
 <script src="commissions.js?v=m8-f12"></script>

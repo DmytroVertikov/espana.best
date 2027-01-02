@@ -1,6 +1,7 @@
 (function(){
   'use strict';
-  /* История обращений клиента: категории с галочками, описание, цены, договорённости, задачи.
+  /* История обращений клиента: тема, один текст (что обсудили и о чём договорились), напоминание.
+     Старые подробные темы (res:renew…) и поля comment/prices/next_steps показываются как прежде.
      Записи привязаны к номеру дела (вся семья), хранятся в таблице client_history.
      Автор и время ставятся в базе. Доступ: категория прав «История обращений» (acl.js). */
   var C=window.CRM;if(!C)return;
@@ -14,6 +15,14 @@
     ['Другое',[['legal','юридические услуги'],['other','другие вопросы']]]
   ];
   var TNAME={};GROUPS.forEach(function(g){g[1].forEach(function(t){TNAME[t[0]]=(t[0].indexOf(':')>0?g[0]+': ':'')+t[1]})});
+  // в форме только четыре темы; подробные из старых записей относятся к своей группе
+  var TOPICS=[['res','ВНЖ'],['ins','Страхование'],['re','Недвижимость'],['other','Другое']];
+  TOPICS.forEach(function(t){if(!TNAME[t[0]]||t[0]==='other')TNAME[t[0]]=t[1]});
+  function grp(k){return k==='legal'?'other':k.split(':')[0]}
+  // при правке старой записи все тексты собираются в одно поле, ничего не теряется
+  function fullText(e){
+    return [e.summary,e.comment,e.prices&&'Цены: '+e.prices,e.next_steps&&'Договорённости: '+e.next_steps].filter(Boolean).join('\n');
+  }
   var cn=null,list=[],box=null,form=null,loading=false,loadSeq=0;
   var $=function(id){return document.getElementById(id)};
   function can(a){var A=window.ACL;return !A||A.can('clients',a)}
@@ -34,18 +43,13 @@
     });
   }
   function formHtml(e){
-    var t=e.topics||[];
+    var on=(e.topics||[]).map(grp);
     return '<div class="hform">'
       +'<div class="hf1"><label>Тип записи<select id="hKind">'+KINDS.map(function(k){return '<option value="'+k[0]+'"'+(e.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('')+'</select></label>'
-      +'<label>Дата<input id="hDate" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(isoToRu(e.happened_on))+'"></label></div>'
-      +'<div class="hgroups">'+GROUPS.map(function(g){
-        return '<fieldset><legend>'+g[0]+'</legend>'+g[1].map(function(x){return '<label class="chk2"><input type="checkbox" data-t="'+x[0]+'"'+(t.indexOf(x[0])>=0?' checked':'')+'> '+x[1]+'</label>'}).join('')+'</fieldset>';
-      }).join('')+'</div>'
-      +'<label>Комментарий к категориям<input id="hComment" type="text" autocomplete="off" value="'+esc(e.comment||'')+'"></label>'
-      +'<label>Содержание: что интересовало, что предложили, какие варианты обсуждали, к чему пришли<textarea id="hSummary" rows="4">'+esc(e.summary||'')+'</textarea></label>'
-      +'<label>Какие цены называли<textarea id="hPrices" rows="2">'+esc(e.prices||'')+'</textarea></label>'
-      +'<label>Договорённости и дальнейшие действия<textarea id="hNext" rows="2">'+esc(e.next_steps||'')+'</textarea></label>'
-      +'<label>Срок следующего действия<input id="hFollow" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(e.follow_up_on?isoToRu(e.follow_up_on):'')+'"></label>'
+      +'<label>Дата<input id="hDate" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(isoToRu(e.happened_on))+'"></label>'
+      +'<label>Напомнить (необязательно)<input id="hFollow" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(e.follow_up_on?isoToRu(e.follow_up_on):'')+'"></label></div>'
+      +'<div class="htops" role="group" aria-label="Тема">'+TOPICS.map(function(x){return '<label><input type="checkbox" data-t="'+x[0]+'"'+(on.indexOf(x[0])>=0?' checked':'')+'><span>'+x[1]+'</span></label>'}).join('')+'</div>'
+      +'<label>Что обсудили и о чём договорились<textarea id="hSummary" rows="4">'+esc(fullText(e))+'</textarea></label>'
       +'<div class="hbtns"><button class="btn small" type="button" data-h="save">Сохранить запись</button><button class="btn small ghost" type="button" data-h="cancel">Отмена</button></div>'
       +'</div>';
   }
@@ -58,7 +62,7 @@
       +(can('edit')?'<button type="button" class="lnkb" data-h="edit" data-id="'+e.id+'">изменить</button>':'')
       +(can('del')?'<button type="button" class="lnkb" data-h="del" data-id="'+e.id+'">удалить</button>':'')+'</header>'
       +(e.topics&&e.topics.length?'<div class="hchips">'+chips(e.topics)+'</div>':'')
-      +para('Комментарий:',e.comment)+para('Содержание:',e.summary)+para('Цены:',e.prices)+para('Договорённости:',e.next_steps)
+      +(e.summary?'<div class="hrow">'+esc(e.summary).replace(/\n/g,'<br>')+'</div>':'')+para('Комментарий:',e.comment)+para('Цены:',e.prices)+para('Договорённости:',e.next_steps)
       +(task?'<label class="chk2 hfu'+(overdue?' over':'')+'"><input type="checkbox" data-h="done" data-id="'+e.id+'"'+(e.done?' checked':'')+(can('edit')?'':' disabled')+'> Сделать до '+isoToRu(e.follow_up_on)+(e.done?' — выполнено':(overdue?' — просрочено':''))+'</label>':'')
       +'</article>';
   }
@@ -78,10 +82,14 @@
     if(!d){toast('Дата в формате ДД.ММ.ГГГГ');return null}
     var f=$('hFollow').value.trim(),fi=null;
     if(f){fi=ruToIso(f);if(!fi){toast('Срок действия в формате ДД.ММ.ГГГГ');return null}}
-    var topics=[].map.call(box.querySelectorAll('input[data-t]:checked'),function(i){return i.getAttribute('data-t')});
-    var v=function(id){return $(id).value.trim()||null};
-    var row={kind:$('hKind').value,happened_on:d,topics:topics,comment:v('hComment'),summary:v('hSummary'),prices:v('hPrices'),next_steps:v('hNext'),follow_up_on:fi};
-    if(!row.comment&&!row.summary&&!row.prices&&!row.next_steps&&!topics.length){toast('Заполните хотя бы категорию или описание');return null}
+    var old=form.topics||[],topics=[];
+    [].forEach.call(box.querySelectorAll('input[data-t]:checked'),function(i){
+      var g=i.getAttribute('data-t'),kept=old.filter(function(k){return grp(k)===g});
+      topics=topics.concat(kept.length?kept:g);
+    });
+    var text=$('hSummary').value.trim()||null;
+    var row={kind:$('hKind').value,happened_on:d,topics:topics,comment:null,summary:text,prices:null,next_steps:null,follow_up_on:fi};
+    if(!text&&!topics.length){toast('Выберите тему или напишите, что обсудили');return null}
     return row;
   }
   function save(){
