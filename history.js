@@ -1,12 +1,14 @@
 (function(){
   'use strict';
-  /* История обращений клиента: тема, один текст (что обсудили и о чём договорились), напоминание.
+  /* История обращений клиента: тема и один текст (что обсудили и о чём договорились).
      Старые подробные темы (res:renew…) и поля comment/prices/next_steps показываются как прежде.
      Записи привязаны к номеру дела (вся семья), хранятся в таблице client_history.
      Автор и время ставятся в базе. Доступ: категория прав «История обращений» (acl.js). */
   var C=window.CRM;if(!C)return;
   var sb=C.sb,esc=C.esc,toast=C.toast,isoToRu=C.isoToRu,ruToIso=C.ruToIso,maskDate=C.maskDate;
-  var KINDS=[['inquiry','Обращение'],['call','Звонок'],['message','Переписка'],['meeting','Встреча'],['offer','Предложение'],['service','Оказана услуга'],['task','Задача'],['note','Заметка']];
+  var KINDS=[['inquiry','Обращение'],['call','Звонок'],['message','Переписка'],['meeting','Встреча'],['offer','Предложение'],['service','Оказана услуга'],['task','Задача'],['note','Другое']];
+  // в форме выбираются только эти; остальные типы остались у старых записей
+  var PICK=['call','message','meeting','note'];
   var KNAME={};KINDS.forEach(function(k){KNAME[k[0]]=k[1]});
   var GROUPS=[
     ['ВНЖ',[['res:first','первичное оформление'],['res:renew','продление'],['res:mod','модификация'],['res:type','смена типа резиденции']]],
@@ -45,9 +47,9 @@
   function formHtml(e){
     var on=(e.topics||[]).map(grp);
     return '<div class="hform">'
-      +'<div class="hf1"><label>Тип записи<select id="hKind">'+KINDS.map(function(k){return '<option value="'+k[0]+'"'+(e.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('')+'</select></label>'
+      +'<div class="hf1"><label>Тип записи<select id="hKind">'+KINDS.filter(function(k){return PICK.indexOf(k[0])>=0||k[0]===e.kind}).map(function(k){return '<option value="'+k[0]+'"'+(e.kind===k[0]?' selected':'')+'>'+k[1]+'</option>'}).join('')+'</select></label>'
       +'<label>Дата<input id="hDate" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(isoToRu(e.happened_on))+'"></label>'
-      +'<label>Напомнить (необязательно)<input id="hFollow" type="text" inputmode="numeric" maxlength="10" placeholder="ДД.ММ.ГГГГ" value="'+esc(e.follow_up_on?isoToRu(e.follow_up_on):'')+'"></label></div>'
+      +'</div>'
       +'<div class="htops" role="group" aria-label="Тема">'+TOPICS.map(function(x){return '<label><input type="checkbox" data-t="'+x[0]+'"'+(on.indexOf(x[0])>=0?' checked':'')+'><span>'+x[1]+'</span></label>'}).join('')+'</div>'
       +'<label>Что обсудили и о чём договорились<textarea id="hSummary" rows="4">'+esc(fullText(e))+'</textarea></label>'
       +'<div class="hbtns"><button class="btn small" type="button" data-h="save">Сохранить запись</button><button class="btn small ghost" type="button" data-h="cancel">Отмена</button></div>'
@@ -80,15 +82,13 @@
   function collect(){
     var d=ruToIso($('hDate').value.trim());
     if(!d){toast('Дата в формате ДД.ММ.ГГГГ');return null}
-    var f=$('hFollow').value.trim(),fi=null;
-    if(f){fi=ruToIso(f);if(!fi){toast('Срок действия в формате ДД.ММ.ГГГГ');return null}}
     var old=form.topics||[],topics=[];
     [].forEach.call(box.querySelectorAll('input[data-t]:checked'),function(i){
       var g=i.getAttribute('data-t'),kept=old.filter(function(k){return grp(k)===g});
       topics=topics.concat(kept.length?kept:g);
     });
     var text=$('hSummary').value.trim()||null;
-    var row={kind:$('hKind').value,happened_on:d,topics:topics,comment:null,summary:text,prices:null,next_steps:null,follow_up_on:fi};
+    var row={kind:$('hKind').value,happened_on:d,topics:topics,comment:null,summary:text,prices:null,next_steps:null};
     if(!text&&!topics.length){toast('Выберите тему или напишите, что обсудили');return null}
     return row;
   }
@@ -105,7 +105,7 @@
   function onClick(ev){
     var b=ev.target.closest('[data-h]');if(!b||!box.contains(b))return;
     var a=b.getAttribute('data-h'),id=+b.getAttribute('data-id');
-    if(a==='new'){form={kind:'inquiry',happened_on:today(),topics:[]};paint();var f=$('hSummary');if(f)f.focus()}
+    if(a==='new'){form={kind:'call',happened_on:today(),topics:[]};paint();var f=$('hSummary');if(f)f.focus()}
     else if(a==='cancel'){form=null;paint()}
     else if(a==='save')save();
     else if(a==='edit'){form=list.filter(function(e){return e.id===id})[0];if(form){form=Object.assign({},form);paint();box.scrollIntoView({block:'start'})}}
@@ -118,7 +118,7 @@
   }
   function onInput(ev){
     var t=ev.target;
-    if(t.id==='hDate'||t.id==='hFollow'){var v=maskDate(t.value);if(v!==t.value)t.value=v}
+    if(t.id==='hDate'){var v=maskDate(t.value);if(v!==t.value)t.value=v}
   }
   window.HIST={
     // нарисовать историю дела cn в контейнере el
