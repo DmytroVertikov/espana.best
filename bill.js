@@ -335,7 +335,7 @@
     var d=drf(c.id),at=' data-c="'+c.id+'" ';
     return '<div class="ul pay add"><input class="inl" type="text" inputmode="numeric" maxlength="10" data-d="pdate"'+at+'aria-label="Дата новой оплаты" placeholder="дд.мм.гггг" value="'+esc(d.pdate)+'">'
       +'<span class="ul-pm"><select class="inl" data-d="method"'+at+'aria-label="Способ новой оплаты">'+methodOpts(d.method,'способ оплаты…')+'</select>'
-      +'<input class="inl" type="text" autocomplete="off" data-d="note"'+at+'aria-label="Примечание к новой оплате" placeholder="примечание (возврат — сумма с минусом)" value="'+esc(d.note)+'"></span>'
+      +'<input class="inl" type="text" autocomplete="off" data-d="note"'+at+'aria-label="Примечание к новой оплате" placeholder="примечание" value="'+esc(d.note)+'"></span>'
       +'<span class="pl-s"><input class="inl" type="text" autocomplete="off" data-d="psum"'+at+'aria-label="Сумма новой оплаты" placeholder="оплата" value="'+esc(d.psum)+'"> €</span>'
       +'<button type="button" class="btn small" data-addpay="'+c.id+'">Добавить оплату</button></div>';
   }
@@ -343,7 +343,7 @@
   function addHtml(c){
     var pay=drf(c.id).mode==='pay';
     function tab(m,label){var on=(m==='pay')===pay;return '<button type="button" class="'+(on?'on':'')+'" aria-pressed="'+on+'" data-addmode="'+m+'" data-c="'+c.id+'">'+label+'</button>'}
-    return '<div class="addbox'+(pay?' pay':'')+'"><div class="addsw" role="group" aria-label="Что добавить">'+tab('svc','Услуга')+tab('pay','Оплата')+'</div>'+(pay?addPayHtml(c):addSvcHtml(c))+'</div>';
+    return '<div class="addbox'+(pay?' pay':'')+'"><div class="ul addhead"><div class="addsw" role="group" aria-label="Что добавить">'+tab('svc','Услуга')+tab('pay','Оплата')+'</div>'+(pay?'<span class="payhint">возврат — сумма с минусом</span>':'')+'</div>'+(pay?addPayHtml(c):addSvcHtml(c))+'</div>';
   }
   // услуги и оплаты одним списком по датам; записи без даты — сверху, в прежнем порядке
   function ledgerHtml(c,lines,nt){
